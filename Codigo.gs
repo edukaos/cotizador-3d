@@ -42,15 +42,23 @@ function configurar() {
   Logger.log('Tu CLAVE para el cotizador es: ' + clave());
   Logger.log('Listo. Ahora implementá como aplicación web.');
 }
+/** Si tu clave se filtró (por ejemplo, alguien vio el QR), ejecutá esta función: crea una clave nueva y la muestra
+ *  en el «Registro de ejecución». La anterior deja de funcionar al instante; conectá tus dispositivos con la nueva.
+ *  (Si escribiste una clave fija arriba, en CLAVE, cambiala ahí en lugar de usar esta función.) */
+function nuevaClave() {
+  if (CLAVE) { Logger.log('Tenés la clave escrita arriba (const CLAVE). Cambiala ahí y guardá.'); return; }
+  PropertiesService.getScriptProperties().setProperty('clave', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().slice(0, 8));
+  Logger.log('Tu CLAVE nueva es: ' + clave() + '  (la anterior ya no funciona)');
+}
 function clave() { return CLAVE || PropertiesService.getScriptProperties().getProperty('clave') || ''; }
 
 function doGet(e) {
   // Ojo: Google reserva el parámetro «c» en las aplicaciones web, por eso el token viaja como «t».
   const c = e && e.parameter && (e.parameter.t || e.parameter.c);
   if (c) {
-    try { return json(seguimiento(String(c))); } catch (err) { return json({ ok: false, error: 'servidor' }); }
+    try { return json(seguimiento(String(c), !!e.parameter.ni)); } catch (err) { return json({ ok: false, error: 'servidor' }); }
   }
-  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, mensaje: 'El servidor del cotizador está funcionando.' });
+  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, version: 2, mensaje: 'El servidor del cotizador está funcionando.' });
 }
 
 /* ---------- aviso de pago que manda el cliente desde su link ----------
@@ -98,7 +106,7 @@ function avisarPago(req) {
 /* ---------- link de seguimiento para clientes (solo lectura) ----------
  * Cada cliente de la agenda puede tener un «token» largo y al azar. Con ese token se ven solo
  * sus pedidos: piezas, precios, estado, entrega y pagos. Nunca costos, notas ni otros clientes. */
-function seguimiento(t) {
+function seguimiento(t, sinImagenes) {   // sinImagenes: el link ya las tiene, solo manda los datos
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return { ok: false, error: 'link' };
   const cli = clientePorToken(t);
   if (!cli) return { ok: false, error: 'link' };
@@ -106,7 +114,12 @@ function seguimiento(t) {
   const cfg = {};
   filas('Config').forEach(r => { try { cfg[r[0]] = JSON.parse(r[1]); } catch (e) {} });
   const taller = cfg.settings || {};
-  const pedidos = filas('Pedidos').map(r => leer(r[r.length - 1], r[0])).filter(o => o && n(o.client) === quien && o.status !== 'Cancelado');
+  // Los pedidos nuevos guardan el id del cliente de la agenda; los viejos (sin id) se buscan por nombre.
+  // (si el id es de un cliente que ya borraste de la agenda, también se busca por nombre).
+  const ids = {};
+  filas('Clientes').forEach(r => { ids[String(r[0])] = 1; });
+  const pedidos = filas('Pedidos').map(r => leer(r[r.length - 1], r[0]))
+    .filter(o => o && o.status !== 'Cancelado' && (o.clientId && ids[o.clientId] ? o.clientId === cli.id : n(o.client) === quien));
   const quiere = {};
   pedidos.forEach(o => (o.items || []).forEach(i => { if (!i.thumb && i.quoteId) quiere[i.quoteId] = 1; }));
   const imgs = {};
@@ -134,7 +147,7 @@ function seguimiento(t) {
     .map(a => ({ amount: a.amount, date: a.date, note: a.note || '', status: a.status }));
   return {
     ok: true, client: cli.name, notices: notices, notify: 1, biz: taller.bizName || 'Quirón 3D', contact: taller.bizContact || '', payInfo: taller.payInfo || '',
-    orders: orders, thumbs: thumbs, at: new Date().toISOString()
+    orders: orders, thumbs: sinImagenes ? {} : thumbs, at: new Date().toISOString()
   };
 }
 
@@ -157,7 +170,9 @@ function doPost(e) {
     if (!lectura) lock.waitLock(25000);
     return json(Object.assign({ ok: true }, fn(req) || {}));
   } catch (err) {
-    return json({ ok: false, error: String((err && err.message) || err) });
+    console.error(err);                                   // el detalle queda en «Ejecuciones» del script, no se manda afuera
+    const m = String((err && err.message) || '');
+    return json({ ok: false, error: m === 'aviso' ? 'aviso' : 'servidor' });
   } finally {
     if (!lectura) try { lock.releaseLock(); } catch (e2) {}
   }
@@ -197,6 +212,12 @@ const ACCIONES = {
 
   saveOrder: req => {
     const d = req.data || {}, s = req.summary || {};
+    // Si el cotizador armó el cambio sobre una versión vieja (otro dispositivo guardó antes), no se pisa: se devuelve la actual.
+    if (req.base) {
+      const sh = hoja('Pedidos'), r = filaDe(sh, req.id);
+      const cur = r ? leer(sh.getRange(r, HOJAS.Pedidos.length).getValue(), req.id) : null;
+      if (cur && cur.updatedAt && cur.updatedAt !== req.base) return { conflict: 1, current: cur };
+    }
     let ev = d.calEventId || '';
     if (req.calOn) ev = agendar(d, ev, req.calTitle || 'Entrega', req.calDesc || '');
     d.calEventId = ev || null;
