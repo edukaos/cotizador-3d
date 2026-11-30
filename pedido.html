@@ -135,7 +135,7 @@ function render(){
 }
 function load(){
   if(busy||!URLS||!P.c)return;busy=true;
-  fetch(URLS+'?c='+encodeURIComponent(P.c),{cache:'no-store',credentials:'omit'}).then(function(r){return r.json();}).then(function(r){
+  fetch(URLS+'?t='+encodeURIComponent(P.c),{cache:'no-store',credentials:'omit'}).then(function(r){return r.json();}).then(function(r){
     busy=false;
     if(r&&r.ok&&Array.isArray(r.orders)){data=r;render();return;}
     if(r&&r.error==='link'){data=null;msg('Este link ya no funciona','Pedile a quien te lo mandó un link nuevo.');return;}
