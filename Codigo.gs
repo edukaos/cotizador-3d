@@ -43,7 +43,8 @@ function configurar() {
 function clave() { return CLAVE || PropertiesService.getScriptProperties().getProperty('clave') || ''; }
 
 function doGet(e) {
-  const c = e && e.parameter && e.parameter.c;
+  // Ojo: Google reserva el parámetro «c» en las aplicaciones web, por eso el token viaja como «t».
+  const c = e && e.parameter && (e.parameter.t || e.parameter.c);
   if (c) {
     try { return json(seguimiento(String(c))); } catch (err) { return json({ ok: false, error: 'servidor' }); }
   }
