@@ -575,7 +575,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
       </div>
     </div>
 
-    <div class="cfbar" id="clientFilter" hidden><p class="hint" id="cfText"></p><span class="cfa"><button type="button" class="btn sm" id="cfPay">Registrar pago</button><button type="button" class="btn sm" id="cfShare">Compartir resumen</button></span></div>
+    <div class="cfbar" id="clientFilter" hidden><p class="hint" id="cfText"></p><span class="cfa"><button type="button" class="btn sm" id="cfPay">Registrar pago</button><button type="button" class="btn sm" id="cfLink">Link para el cliente</button><button type="button" class="btn sm" id="cfShare">Compartir resumen</button></span></div>
     <div id="cfPays" hidden></div>
     <div class="empty" id="ordersEmpty"><strong>No hay pedidos</strong>Marcá piezas en la lista de precios y tocá «Crear pedido», o empezá uno con «Nuevo pedido».</div>
     <div class="ogrid" id="orders"></div>
@@ -839,7 +839,7 @@ function ask(title,body,okText,opts){
   opts=opts||{};
   $('gen-title').textContent=title;var gb=$('genBody');gb.innerHTML='';
   (Array.isArray(body)?body:[body]).forEach(function(n){if(n)gb.appendChild(typeof n==='string'?el('p',{class:'hint',style:'font-size:14px;color:var(--ink2)',text:n}):n);});
-  $('genOk').textContent=okText||'Aceptar';$('genCancel').textContent=opts.cancel||'Cancelar';$('genErr').hidden=true;
+  $('genOk').textContent=okText||'Aceptar';$('genCancel').textContent=opts.cancel||'Cancelar';$('genErr').hidden=true;$('genCancel').hidden=false;
   genValidate=opts.validate||null;
   $('genDlg').showModal();
   return new Promise(function(res){genResolve=res;});
@@ -1581,7 +1581,7 @@ function renderOrders(){
   resOrders=vis.filter(function(o){return o.status!=='Cancelado';});
   var names={};resOrders.forEach(function(o){names[(o.client||'').trim().toLowerCase()]=1;});
   var one=resOrders.length&&Object.keys(names).length===1;
-  $('cfShare').hidden=!one;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
+  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!gas||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
   if(one&&cq)renderClientPays(resOrders[0].client);else $('cfPays').hidden=true;
   $('ordersEmpty').hidden=vis.length>0||!$('oform').hidden;
   $('ordersEmpty').querySelector('strong').textContent=state.orders.length?'No hay pedidos con este filtro':'No hay pedidos';
@@ -1755,6 +1755,39 @@ async function drawCatalog(items){
   x.fillStyle='#8193AB';x.font='400 20px '+SANS;x.fillText('Precios sujetos a cambios. Consultá por cantidades.',P,y+30);
   return finishCanvas(c,y+70);
 }
+// --- link de seguimiento para el cliente (solo lectura, lo sirve el script de Google) ---
+function newToken(){var a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',b=new Uint8Array(28),s='';crypto.getRandomValues(b);for(var i=0;i<b.length;i++)s+=a[b[i]%62];return s;}
+function trackUrl(c){
+  var m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/.exec(gas.url),s=m?m[1]:encodeURIComponent(gas.url);
+  return 'https://cotizador.quiron3d.com/pedido#s='+s+'&c='+c.token;
+}
+async function clientWithToken(name,fresh){
+  var c=findClient(name);
+  if(c&&c.token&&!fresh)return c;
+  c=Object.assign({},c||Object.assign({name:String(name).trim()},contactToClient((state.orders.find(function(o){return normName(o.client)===normName(name);})||{}).contact)),{token:newToken()});
+  return writeClient(c);
+}
+async function shareLink(name){
+  if(!gas){toast('El link de seguimiento necesita el cotizador conectado a tu Google.',5000);return;}
+  if(clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  var c;try{c=await clientWithToken(name);}catch(e){toast('No se pudo crear el link. Revisá la conexión.');return;}
+  if(c.localOnly){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  var inp=el('input',{id:'lk-u',type:'text',readonly:'readonly'}),warn=el('p',{class:'err',hidden:'hidden'});
+  var copy=el('button',{type:'button',class:'btn sm',text:'Copiar link'}),open=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Ver como el cliente'}),wa=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Mandar por WhatsApp'});
+  var regen=el('button',{type:'button',class:'linkbtn',text:'Cambiar el link (el anterior deja de andar)'});
+  function fill(){var u=trackUrl(c),first=(c.name||'').split(' ')[0],num=(c.whatsapp||'').replace(/\D/g,'');
+    inp.value=u;open.href=u;
+    wa.href='https://wa.me/'+(num.length>=8?num:'')+'?text='+encodeURIComponent('Hola '+first+'! Acá podés ver tus pedidos, en qué etapa está cada uno y tus pagos: '+u);}
+  fill();
+  copy.onclick=function(){inp.select();(navigator.clipboard?navigator.clipboard.writeText(inp.value):Promise.reject()).then(function(){toast('Link copiado');},function(){try{document.execCommand('copy');toast('Link copiado');}catch(e){}});};
+  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
+  ask('Link de seguimiento de '+c.name,['Mandale este link y va a ver solo sus pedidos: piezas, precios, etapa, entrega y pagos. No ve costos, tus notas ni otros clientes, y no puede cambiar nada. Se actualiza cuando guardás cambios.',
+    el('div',{class:'box'},[inp]),el('div',{class:'cfa',style:'margin-top:10px'},[copy,wa,open]),warn,el('div',{style:'margin-top:10px'},[regen])],'Listo').then(function(){$('genCancel').hidden=false;});
+  $('genCancel').hidden=true;
+  fetch(gas.url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
+}
+$('cfLink').onclick=function(){var o=resOrders[0];if(o)shareLink(o.client);};
+
 // --- pagos de un cliente (varios pedidos juntos) ---
 function receiptField(id){
   var f=el('input',{id:id,type:'file',accept:'image/*,application/pdf'});
@@ -2050,6 +2083,7 @@ function renderClients(){
     var acts=el('div',{class:'ca'});
     if(os.length){var vb=el('button',{type:'button',class:'btn sm',text:'Ver pedidos'});vb.onclick=function(){$('clientsDlg').close();state.oquery=c.name;$('oq').value=c.name;setFilter('all');$('orders-title').scrollIntoView({behavior:'smooth'});};acts.appendChild(vb);}
     var wa=(c.whatsapp||'').replace(/\D/g,'');if(wa.length>=8)acts.appendChild(el('a',{class:'btn sm',href:'https://wa.me/'+wa,target:'_blank',rel:'noopener',text:'WhatsApp'}));
+    if(gas&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){$('clientsDlg').close();shareLink(c.name);};acts.appendChild(lb);}
     if(canWrite){var eb=iconBtn('','Editar a '+c.name,'edit');eb.onclick=function(){editClient(c);};
       var db_=iconBtn('del','Borrar a '+c.name+' de la agenda','del');db_.onclick=function(){armConfirm(db_,c.id,'Tocá de nuevo para borrar a '+c.name+' (sus pedidos no se borran)',function(){removeClient(c);});};
       acts.appendChild(eb);acts.appendChild(db_);}

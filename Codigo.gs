@@ -42,8 +42,51 @@ function configurar() {
 }
 function clave() { return CLAVE || PropertiesService.getScriptProperties().getProperty('clave') || ''; }
 
-function doGet() {
-  return json({ ok: true, app: 'quiron-cotizador-3d', mensaje: 'El servidor del cotizador está funcionando.' });
+function doGet(e) {
+  const c = e && e.parameter && e.parameter.c;
+  if (c) {
+    try { return json(seguimiento(String(c))); } catch (err) { return json({ ok: false, error: 'servidor' }); }
+  }
+  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, mensaje: 'El servidor del cotizador está funcionando.' });
+}
+
+/* ---------- link de seguimiento para clientes (solo lectura) ----------
+ * Cada cliente de la agenda puede tener un «token» largo y al azar. Con ese token se ven solo
+ * sus pedidos: piezas, precios, estado, entrega y pagos. Nunca costos, notas ni otros clientes. */
+function seguimiento(t) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return { ok: false, error: 'link' };
+  const cli = filas('Clientes').map(r => leer(r[r.length - 1], r[0])).filter(Boolean).find(x => x.token === t);
+  if (!cli) return { ok: false, error: 'link' };
+  const n = s => String(s || '').trim().toLowerCase(), quien = n(cli.name);
+  const cfg = {};
+  filas('Config').forEach(r => { try { cfg[r[0]] = JSON.parse(r[1]); } catch (e) {} });
+  const taller = cfg.settings || {};
+  const pedidos = filas('Pedidos').map(r => leer(r[r.length - 1], r[0])).filter(o => o && n(o.client) === quien && o.status !== 'Cancelado');
+  const quiere = {};
+  pedidos.forEach(o => (o.items || []).forEach(i => { if (!i.thumb && i.quoteId) quiere[i.quoteId] = 1; }));
+  const imgs = {};
+  if (Object.keys(quiere).length) filas('Imagenes').forEach(r => { if (quiere[r[0]]) imgs[r[0]] = r.slice(1).join(''); });
+  const num = v => Number(v) || 0, thumbs = {};
+  const orders = pedidos.map(o => {
+    let pays = Array.isArray(o.payments) ? o.payments : [];
+    if (!pays.length && num(o.deposit)) pays = [{ date: String(o.createdAt || '').slice(0, 10), amount: num(o.deposit), note: 'Seña' }];
+    return {
+      id: o.id, status: o.status || 'Presupuesto', due: o.due || '', created: String(o.createdAt || '').slice(0, 10),
+      delivered: o.deliveredAt || '', shipping: num(o.shipping),
+      items: (o.items || []).map(i => {
+        const q = Math.max(1, Math.round(num(i.qty)) || 1), d = num(i.discPct), u = num(i.priceUnit) * (1 - d / 100);
+        let img = '';
+        const src = i.thumb || imgs[i.quoteId] || '';
+        if (src) { img = i.thumb ? o.id + ':' + i.name : String(i.quoteId); thumbs[img] = src; }
+        return { name: i.name || 'Pieza', qty: q, unit: Math.round(u), disc: d, line: Math.round(u * q), img: img };
+      }),
+      payments: pays.filter(p => num(p.amount)).map(p => ({ date: p.date || '', amount: num(p.amount), note: p.note || '', group: p.group || '' }))
+    };
+  });
+  return {
+    ok: true, client: cli.name, biz: taller.bizName || 'Quirón 3D', contact: taller.bizContact || '', payInfo: taller.payInfo || '',
+    orders: orders, thumbs: thumbs, at: new Date().toISOString()
+  };
 }
 
 function doPost(e) {
