@@ -26,6 +26,7 @@ const HOJAS = {
   Pedidos: ['id', 'Cliente', 'Contacto', 'Entrega', 'Estado', 'Total', 'Cobrado', 'Saldo', 'Envío', 'Piezas', 'Notas', 'Evento Calendar', 'Actualizado', 'datos'],
   Clientes: ['id', 'Nombre', 'WhatsApp', 'Instagram', 'Mail', 'Dirección', 'Notas', 'Actualizado', 'datos'],
   Gastos: ['id', 'Fecha', 'Concepto', 'Monto', 'Notas', 'Actualizado', 'datos'],
+  Avisos: ['id', 'Fecha', 'Cliente', 'Monto', 'Nota', 'Comprobante', 'Estado', 'Actualizado', 'datos'],
   Config: ['clave', 'datos'],
   Imagenes: ['id', 'parte1', 'parte2', 'parte3', 'parte4']
 };
@@ -35,6 +36,7 @@ function configurar() {
   Object.keys(HOJAS).forEach(hoja);
   carpeta();
   cal().getName();
+  MailApp.getRemainingDailyQuota();          // pide el permiso para avisarte por mail
   const p = PropertiesService.getScriptProperties();
   if (!clave()) p.setProperty('clave', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().slice(0, 8));
   Logger.log('Tu CLAVE para el cotizador es: ' + clave());
@@ -48,7 +50,49 @@ function doGet(e) {
   if (c) {
     try { return json(seguimiento(String(c))); } catch (err) { return json({ ok: false, error: 'servidor' }); }
   }
-  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, mensaje: 'El servidor del cotizador está funcionando.' });
+  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, mensaje: 'El servidor del cotizador está funcionando.' });
+}
+
+/* ---------- aviso de pago que manda el cliente desde su link ----------
+ * Queda «pendiente» hasta que lo aceptás o rechazás en el cotizador. No descuenta nada solo. */
+const AVISO_MAX_MB = 5, AVISOS_PENDIENTES_MAX = 3;
+function clientePorToken(t) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(t || ''))) return null;
+  return filas('Clientes').map(r => leer(r[r.length - 1], r[0])).filter(Boolean).find(x => x.token === t) || null;
+}
+function guardarAviso(id, d) {
+  guardar('Avisos', id, [id, d.date ? "'" + d.date : '', d.client || '', Number(d.amount) || 0, d.note || '',
+    d.receipt ? d.receipt.url : '', d.status || '', new Date(), JSON.stringify(d)]);
+}
+function avisarPago(req) {
+  const cli = clientePorToken(req.t);
+  if (!cli) return { ok: false, error: 'link' };
+  const amount = Math.round(Number(req.amount) || 0);
+  if (amount <= 0 || amount > 100000000) return { ok: false, error: 'monto' };
+  const mime = String(req.mime || '');
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(mime) && mime !== 'application/pdf') return { ok: false, error: 'archivo' };
+  const b64 = String(req.b64 || '');
+  if (!b64 || b64.length > AVISO_MAX_MB * 1024 * 1024 * 4 / 3 + 16) return { ok: false, error: 'grande' };
+  const pend = filas('Avisos').map(r => leer(r[r.length - 1], r[0])).filter(a => a && a.clientId === cli.id && a.status === 'pendiente');
+  if (pend.length >= AVISOS_PENDIENTES_MAX) return { ok: false, error: 'muchos' };
+  const tz = Session.getScriptTimeZone(), ahora = new Date();
+  const date = Utilities.formatDate(ahora, tz, 'yyyy-MM-dd');
+  const ext = mime === 'application/pdf' ? 'pdf' : mime.split('/')[1].replace('jpeg', 'jpg');
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, 'Comprobante ' + cli.name + ' ' + date + '.' + ext);
+  const f = carpeta().createFile(blob);
+  const id = 'av' + ahora.getTime().toString(36) + Math.random().toString(36).slice(2, 6);
+  const note = String(req.note || '').slice(0, 200);
+  const d = { clientId: cli.id, client: cli.name, amount: amount, note: note, date: date, at: ahora.toISOString(),
+    receipt: { name: f.getName(), url: f.getUrl(), id: f.getId() }, status: 'pendiente' };
+  guardarAviso(id, d);
+  try {
+    const yo = Session.getEffectiveUser().getEmail();
+    const plata = '$ ' + amount.toLocaleString('es-AR');
+    if (yo) MailApp.sendEmail(yo, cli.name + ' te avisó un pago de ' + plata,
+      cli.name + ' avisó desde su link que te pagó ' + plata + ' el ' + date + '.' + (note ? '\nNota: ' + note : '') +
+      '\n\nComprobante: ' + f.getUrl() + '\n\nRevisalo en Mercado Pago o en tu banco y después aceptalo o rechazalo en el cotizador. Hasta que lo aceptes, no se descuenta del saldo.');
+  } catch (err) {}
+  return { ok: true };
 }
 
 /* ---------- link de seguimiento para clientes (solo lectura) ----------
@@ -56,7 +100,7 @@ function doGet(e) {
  * sus pedidos: piezas, precios, estado, entrega y pagos. Nunca costos, notas ni otros clientes. */
 function seguimiento(t) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return { ok: false, error: 'link' };
-  const cli = filas('Clientes').map(r => leer(r[r.length - 1], r[0])).filter(Boolean).find(x => x.token === t);
+  const cli = clientePorToken(t);
   if (!cli) return { ok: false, error: 'link' };
   const n = s => String(s || '').trim().toLowerCase(), quien = n(cli.name);
   const cfg = {};
@@ -84,8 +128,12 @@ function seguimiento(t) {
       payments: pays.filter(p => num(p.amount)).map(p => ({ date: p.date || '', amount: num(p.amount), note: p.note || '', group: p.group || '' }))
     };
   });
+  const hace30 = new Date(Date.now() - 30 * 864e5).toISOString();
+  const notices = filas('Avisos').map(r => leer(r[r.length - 1], r[0]))
+    .filter(a => a && a.clientId === cli.id && (a.status === 'pendiente' || (a.status === 'rechazado' && (a.resolvedAt || '') > hace30)))
+    .map(a => ({ amount: a.amount, date: a.date, note: a.note || '', status: a.status }));
   return {
-    ok: true, client: cli.name, biz: taller.bizName || 'Quirón 3D', contact: taller.bizContact || '', payInfo: taller.payInfo || '',
+    ok: true, client: cli.name, notices: notices, notify: 1, biz: taller.bizName || 'Quirón 3D', contact: taller.bizContact || '', payInfo: taller.payInfo || '',
     orders: orders, thumbs: thumbs, at: new Date().toISOString()
   };
 }
@@ -93,6 +141,12 @@ function seguimiento(t) {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: 'json' }); }
+  if (req && req.action === 'informPayment') {            // lo usa el cliente desde su link, sin clave
+    const lock = LockService.getScriptLock();
+    try { lock.waitLock(25000); return json(avisarPago(req)); }
+    catch (err) { return json({ ok: false, error: 'servidor' }); }
+    finally { try { lock.releaseLock(); } catch (e2) {} }
+  }
   const k = clave();
   if (!req || !k || req.key !== k) return json({ ok: false, error: 'clave' });
   const fn = ACCIONES[req.action];
@@ -117,9 +171,10 @@ const ACCIONES = {
     const orders = filas('Pedidos').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
     const clients = filas('Clientes').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
     const expenses = filas('Gastos').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
+    const notices = filas('Avisos').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
     const config = {};
     filas('Config').forEach(r => { try { config[r[0]] = JSON.parse(r[1]); } catch (e) {} });
-    return { quotes, orders, clients, expenses, config };
+    return { quotes, orders, clients, expenses, notices, config };
   },
 
   thumbs: () => {
@@ -177,6 +232,18 @@ const ACCIONES = {
   },
 
   deleteExpense: req => { borrar('Gastos', req.id); return {}; },
+
+  resolveNotice: req => {
+    const fila = filas('Avisos').find(r => String(r[0]) === String(req.id));
+    if (!fila) throw new Error('aviso');
+    const d = leer(fila[fila.length - 1], req.id) || {};
+    d.status = req.status === 'aceptado' ? 'aceptado' : 'rechazado';
+    if (req.amount) d.accepted = Number(req.amount) || 0;
+    d.resolvedAt = new Date().toISOString();
+    delete d.id;
+    guardarAviso(req.id, d);
+    return {};
+  },
 
   saveConfig: req => { guardar('Config', req.name, [req.name, JSON.stringify(req.value)]); return {}; },
 
@@ -237,7 +304,7 @@ function filaLibre(sh) {
 }
 /** Opcional: ejecutala una vez para juntar las filas que quedaron separadas por filas vacías. */
 function ordenarFilas() {
-  ['Cotizaciones', 'Pedidos', 'Clientes', 'Gastos'].forEach(function (nombre) {
+  ['Cotizaciones', 'Pedidos', 'Clientes', 'Gastos', 'Avisos'].forEach(function (nombre) {
     const sh = hoja(nombre), n = sh.getLastRow();
     if (n < 2) return;
     const ancho = HOJAS[nombre].length, rango = sh.getRange(2, 1, n - 1, ancho);

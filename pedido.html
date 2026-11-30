@@ -65,6 +65,24 @@ details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:6
 .sk:first-child{margin-top:-20px;height:110px}
 @keyframes sk{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
+.btnp{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;width:100%;font:600 16px "IBM Plex Sans",system-ui,sans-serif;border:0;border-radius:12px;background:var(--sun);color:#10213A;padding:12px 16px;cursor:pointer}
+.btnp:disabled{opacity:.6;cursor:default}
+.btn2{font:600 15px "IBM Plex Sans",system-ui,sans-serif;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:11px 16px;cursor:pointer}
+.chip{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;margin-top:3px}
+.chip.wait{background:var(--sunSoft);color:var(--sunInk)}
+.chip.no{background:rgba(229,72,77,.14);color:#C2322F}
+dialog{border:0;border-radius:20px;padding:0;width:min(440px,calc(100vw - 24px));background:var(--card);color:var(--ink);box-shadow:0 24px 60px -20px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(8,16,30,.55)}
+.dl{padding:20px}
+.dl h3{margin:0 0 4px;font-size:20px}
+.dl label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+.dl input[type=number],.dl input[type=text]{width:100%;font:16px "IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.dl input[type=file]{width:100%;font-size:14px;color:var(--mut)}
+.dl .acts{display:flex;gap:10px;margin-top:18px}
+.dl .acts .btnp{margin:0;flex:1}
+.err{color:#C2322F;font-size:14px;margin:10px 0 0}
+.okk{text-align:center;padding:10px 0}
+.okk b{display:block;font-size:20px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -74,6 +92,7 @@ details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:6
   <p id="sub">Impresión 3D</p>
 </div></header>
 <main><div class="wrap" id="app"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></main>
+<dialog id="pd" aria-label="Avisar un pago"><div class="dl"></div></dialog>
 <script>
 (function(){
 'use strict';
@@ -115,7 +134,11 @@ function render(){
   var h='';
   if(total)h+='<div class="due">'+(left?'<div class="row"><small>Te falta pagar</small><small>de '+money(total)+'</small></div><div class="big">'+money(left)+'</div>':
     '<div class="row"><small>Está todo pagado</small><small>'+money(total)+'</small></div><div class="big paid">¡Gracias!</div>')+
-    '<div class="bar"><b style="width:'+pct+'%"></b></div><small>Pagaste '+money(paid)+' · '+pct+'%</small></div>';
+    '<div class="bar"><b style="width:'+pct+'%"></b></div><small>Pagaste '+money(paid)+' · '+pct+'%</small>'+
+    (left&&d.notify?'<button type="button" class="btnp" id="tell">Avisar un pago</button>':'')+'</div>';
+  var nts=(d.notices||[]);
+  if(nts.length)h+='<h2>Pagos que avisaste</h2><div class="pays">'+nts.map(function(n){return '<div class="pay"><span>'+esc(fdate(n.date,true)||'Pago')+(n.note?'<small class="mut">'+esc(n.note)+'</small>':'')+
+    '<br><span class="chip '+(n.status==='pendiente'?'wait">Esperando confirmación':'no">No se pudo confirmar, escribinos')+'</span></span><b>'+money(n.amount)+'</b></div>';}).join('')+'</div>';
   else h+='<div class="due"><small>Presupuestos para confirmar</small><div class="big">'+money(os.reduce(function(a,o){return a+tot(o).total;},0))+'</div></div>';
   if(act.length)h+='<h2>'+(done.length?'En curso':'Tus pedidos')+'</h2>'+act.map(card).join('');
   if(done.length){var dh=done.map(card).join('');h+=act.length?'<details class="old"><summary>Entregados ('+done.length+')</summary>'+dh+'</details>':'<h2>Entregados</h2>'+dh;}
@@ -129,9 +152,52 @@ function render(){
   var open=app.querySelector('details.old');open=open&&open.open;
   app.innerHTML=h;
   if(open){var dd=app.querySelector('details.old');if(dd)dd.open=true;}
+  var tb=document.getElementById('tell');if(tb)tb.onclick=function(){openTell(left);};
   var cp=document.getElementById('cp');
   if(cp)cp.onclick=function(){var s=d.payInfo;var ok=function(){cp.textContent='Copiado';setTimeout(function(){cp.textContent='Copiar';},1800);};
     if(navigator.clipboard)navigator.clipboard.writeText(s).then(ok,function(){});};
+}
+// --- avisar un pago ---
+var dlg=document.getElementById('pd');
+function openTell(left){
+  var b=dlg.querySelector('.dl');
+  b.innerHTML='<h3>Avisar un pago</h3><small>La fecha de hoy se carga sola. '+esc(data.biz||'El taller')+' lo revisa y, cuando lo confirma, se descuenta de tu saldo.</small>'+
+    '<label for="pa">¿Cuánto pagaste?</label><input id="pa" type="number" inputmode="decimal" min="1" step="any" placeholder="'+Math.round(left)+'">'+
+    '<label for="pf">Comprobante (foto o PDF)</label><input id="pf" type="file" accept="image/*,application/pdf">'+
+    '<label for="pn">Nota (opcional)</label><input id="pn" type="text" maxlength="200" placeholder="N.º de operación, medio de pago…">'+
+    '<p class="err" id="pe" hidden></p><div class="acts"><button type="button" class="btn2" id="px">Cancelar</button><button type="button" class="btnp" id="ps">Enviar aviso</button></div>';
+  document.getElementById('px').onclick=function(){dlg.close();};
+  document.getElementById('ps').onclick=send;
+  dlg.showModal();
+}
+function err(t){var e=document.getElementById('pe');e.textContent=t;e.hidden=false;}
+function shrink(file){
+  return new Promise(function(res){
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){res(file);return;}
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){var k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+      c.toBlob(function(b){res(b&&b.size<file.size?new File([b],'comprobante.jpg',{type:'image/jpeg'}):file);},'image/jpeg',0.85);};
+    im.onerror=function(){URL.revokeObjectURL(u);res(file);};im.src=u;});
+}
+function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'');};r.onerror=rej;r.readAsDataURL(blob);});}
+async function send(){
+  var a=Math.round(Number(document.getElementById('pa').value)||0),f=document.getElementById('pf').files[0],n=document.getElementById('pn').value.trim(),bt=document.getElementById('ps');
+  if(a<=0){err('Poné el monto que pagaste.');return;}
+  if(!f){err('Adjuntá el comprobante.');return;}
+  if(!/^image\/|^application\/pdf$/.test(f.type)){err('El comprobante tiene que ser una foto o un PDF.');return;}
+  bt.disabled=true;bt.textContent='Enviando…';
+  try{
+    var g=await shrink(f);
+    if(g.size>5*1024*1024){err('El comprobante pesa más de 5 MB. Probá con una captura de pantalla.');bt.disabled=false;bt.textContent='Enviar aviso';return;}
+    var r=await fetch(URLS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',
+      body:JSON.stringify({action:'informPayment',t:P.c,amount:a,note:n,mime:g.type,b64:await b64(g)})}).then(function(x){return x.json();});
+    if(!r||!r.ok){var m={muchos:'Ya tenés 3 avisos esperando confirmación. Esperá a que los revisen.',grande:'El comprobante es muy pesado.',archivo:'El comprobante tiene que ser una foto o un PDF.',link:'Este link ya no funciona.',monto:'Revisá el monto.'};
+      err(m[r&&r.error]||'No se pudo enviar. Probá de nuevo en un rato.');bt.disabled=false;bt.textContent='Enviar aviso';return;}
+    dlg.querySelector('.dl').innerHTML='<div class="okk"><b>¡Listo, gracias!</b><span class="mut">Le avisamos a '+esc(data.biz||'el taller')+'. Vas a ver el pago en tu saldo cuando lo confirme.</span></div><div class="acts"><button type="button" class="btnp" id="pk">Cerrar</button></div>';
+    document.getElementById('pk').onclick=function(){dlg.close();};
+    load();
+  }catch(e){err('No se pudo enviar. Revisá tu conexión.');bt.disabled=false;bt.textContent='Enviar aviso';}
 }
 function load(){
   if(busy||!URLS||!P.c)return;busy=true;
