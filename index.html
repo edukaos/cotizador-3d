@@ -94,6 +94,8 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 .ib{width:44px;height:44px;border:0;border-radius:8px;background:transparent;color:var(--ink2);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .ib:hover{background:var(--field)}.ib.del{color:var(--accentInk)}
 .ib.armed{background:var(--danger);color:#fff}
+.linkbtn.armed{color:var(--danger);font-weight:600}
+.btn.armed{border-color:var(--danger);color:var(--danger)}
 button:focus-visible,a:focus-visible,input[type=checkbox]:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cinfo{margin:-4px 0 0;padding:8px 12px;border-radius:10px;background:var(--field);font-size:13px;color:var(--muted);white-space:pre-line}
 .ctools{display:flex;gap:8px;flex-wrap:wrap}.ctools .search{flex:1 1 200px;width:auto}
@@ -816,9 +818,13 @@ function refreshAlert(){
   $('cloudLbl').textContent=gas?'Google conectado':'Conectar con Google';
 }
 function armConfirm(btn,key,msg,fn){
-  if(btn.dataset.armed===key){btn.dataset.armed='';btn.classList.remove('armed');fn();return;}
-  btn.dataset.armed=key;btn.classList.add('armed');toast(msg);
-  setTimeout(function(){if(btn.dataset.armed===key){btn.dataset.armed='';btn.classList.remove('armed');}},3000);
+  // Los botones con texto cambian su texto (el aviso flotante queda tapado cuando hay un diálogo abierto).
+  var txt=!btn.querySelector('svg');
+  function off(){btn.dataset.armed='';btn.classList.remove('armed');if(txt&&btn.dataset.txt!=null){btn.textContent=btn.dataset.txt;delete btn.dataset.txt;}}
+  if(btn.dataset.armed===key){off();fn();return;}
+  btn.dataset.armed=key;btn.classList.add('armed');
+  if(txt){if(btn.dataset.txt==null)btn.dataset.txt=btn.textContent;btn.textContent=msg;}else toast(msg);
+  setTimeout(function(){if(btn.dataset.armed===key)off();},4000);
 }
 var I={
   edit:'<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
