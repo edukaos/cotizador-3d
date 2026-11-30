@@ -235,7 +235,8 @@ td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
 .ocard .acts{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
 .ocard .acts .l{display:flex;flex-wrap:wrap;gap:6px}
 /* summary */
-.month{display:flex;align-items:center;gap:4px}
+.month{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+@media (max-width:640px){.month{width:100%}.month b{flex:1;min-width:0}}
 .month b{min-width:150px;text-align:center}
 .stat .sub{font-size:12.5px;color:var(--muted);margin-top:2px}.stat .sub .up{color:var(--ok)}.stat .sub .dn{color:var(--danger)}
 .mchart{padding:14px 16px 10px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
@@ -340,6 +341,9 @@ dialog.sheet{border-radius:24px 0 0 24px}
 .qfoot a{color:var(--muted)}
 
 .secret{-webkit-text-security:disc;text-security:disc}
+.snack{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);padding:8px 8px 8px 16px;border-radius:16px;background:var(--panel);color:var(--panelInk);box-shadow:0 16px 40px rgba(2,9,20,.4);font-size:14px}
+.snack span{flex:1 1 auto}.snack .ib{color:var(--panelMuted);width:36px;height:36px}
+@media (max-width:959px){body:has(.mbar.show) .snack{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
 
 /* ===== Mejoras nov 2026 ===== */
 .bkwarn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px 8px 14px;border-radius:12px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--accent);font-size:13px;color:var(--ink2)}
@@ -596,6 +600,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
         <button type="button" class="ib" id="mPrev" aria-label="Mes anterior"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
         <b id="mLabel" aria-live="polite"></b>
         <button type="button" class="ib" id="mNext" aria-label="Mes siguiente"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="btn sm" id="mCsv" title="Descargar el mes en una planilla (CSV)">Descargar</button>
       </div>
     </div>
     <div class="stats" id="mStats"></div>
@@ -609,6 +614,8 @@ dialog.sheet{border-radius:24px 0 0 24px}
   </section>
   <footer class="qfoot"><span>Una app de</span><a class="qbrand" href="https://apps.quiron3d.com" title="Quirón · más apps"><svg class="qbrand-svg" xmlns="http://www.w3.org/2000/svg" viewBox="160 102 692 283" role="img" aria-label="Quirón"><path fill="#E600FF" d="M398.4,376.5l-84.3-84.3l-0.0,0.0l-0.0-0.0c-9.4,4.1-20.0,6.2-31.2,5.7 c-36.4-1.6-65.8-31.4-67.0-67.8c-1.3-41.1,32.7-74.6,74.0-72.4c34.6,1.8,63,29.2,66.0,63.7 c0.6,7.7,0.1,15.2-1.5,22.3l-0.7,2.2c-4.5,14.4-13.0,27.3-24.6,37.0l-1.7,1.5l0,0c-0.0,0.0-0.1,0.0-0.1,0.1 l34.1,34.1c25.9-21.4,42.5-53.6,42.9-89.8c0.7-64.8-51.6-118.5-116.4-119.4c-66.0-0.9-119.8,52.3-119.8,118.1 c0,65.2,52.9,118.1,118.1,118.1c4.4,0,8.7-0.2,13.0-0.7l31.4,31.4L398.4,376.5z"></path><path fill="#A928C9" d="M314.1,291.9L314.1,292l-0.0-0.0c-8.5,3.7-18.0,5.8-28.0,5.8c-38.8,0-70.2-31.4-70.2-70.2 c0-17.1,6.1-32.8,16.3-45.0l-62.4,65.7c8.5,48.6,46.9,86.9,95.5,95.6l49.1-51.7L314.1,291.9z"></path><g fill="currentColor" transform="translate(444.0 187.5) scale(1.672) translate(-168 -391)"><path d="M207.0,457.7l-7.5-9.0c-2.0,0.5-4.2,0.7-6.4,0.7c-4.6,0-8.9-1.0-12.7-3.2 c-3.8-2.1-6.9-5.2-9.2-9.0c-2.2-3.8-3.4-8.2-3.4-13.1c0-4.8,1.1-9.1,3.4-13.0c2.2-3.8,5.3-6.8,9.2-9.0 c3.8-2.1,8.1-3.2,12.7-3.2c4.6,0,8.9,1.0,12.8,3.2c3.8,2.1,6.9,5.2,9.1,9.0c2.2,3.8,3.3,8.2,3.3,13.0 c0,4.4-0.9,8.4-2.8,12.0c-1.8,3.6-4.4,6.5-7.6,8.8l11.3,12.7H207.0z M179.8,432.8c1.2,2.5,3.0,4.4,5.3,5.7 c2.3,1.3,4.9,2.0,7.9,2.0s5.6-0.6,7.8-2.0c2.2-1.3,4.0-3.2,5.3-5.7c1.2-2.5,1.9-5.4,1.9-8.7 c0-3.3-0.6-6.2-1.9-8.7c-1.2-2.4-3.0-4.3-5.3-5.7c-2.2-1.3-4.9-1.9-7.8-1.9s-5.6,0.6-7.9,1.9 c-2.3,1.3-4.0,3.2-5.3,5.7c-1.2,2.4-1.9,5.3-1.9,8.7C177.8,427.4,178.5,430.3,179.8,432.8z"></path><path d="M263.1,409.6v39.3h-10.0v-4.9c-1.2,1.7-2.9,3.0-5.0,4.0c-2.0,0.9-4.3,1.4-6.7,1.4 c-3.0,0-5.8-0.6-8.1-1.9c-2.3-1.3-4.2-3.2-5.5-5.7c-1.3-2.5-2.0-5.5-2.0-9.0v-23.1h9.9v21.6 c0,3.1,0.7,5.5,2.3,7.2c1.5,1.6,3.7,2.5,6.4,2.5c2.7,0,4.9-0.8,6.4-2.5c1.5-1.6,2.3-4.0,2.3-7.2v-21.6H263.1 z"></path><path d="M273.6,403.3c-1.1-1.1-1.7-2.5-1.7-4.1c0-1.6,0.5-3.0,1.7-4.1c1.1-1.1,2.6-1.6,4.3-1.6 c1.7,0,3.2,0.5,4.3,1.6c1.1,1.1,1.7,2.5,1.7,4.1c0,1.6-0.5,3.0-1.7,4.1c-1.1,1.1-2.6,1.6-4.3,1.6 C276.2,404.9,274.8,404.4,273.6,403.3z M282.9,409.6v39.3h-9.9v-39.3H282.9z"></path><path d="M307.7,410.8c2.0-1.1,4.4-1.7,7.0-1.7v10.4h-2.6c-3.1,0-5.4,0.7-7.0,2.2 c-1.5,1.4-2.3,4.0-2.3,7.6v19.6h-9.9v-39.3h9.9v6.1C303.9,413.6,305.6,412.0,307.7,410.8z"></path><path d="M328.7,447.1c-3.0-1.6-5.4-4.0-7.1-7.1c-1.7-3.0-2.5-6.6-2.5-10.6 c0-4.0,0.8-7.5,2.6-10.6c1.7-3.0,4.2-5.4,7.2-7.1c3.0-1.6,6.5-2.5,10.3-2.5c3.7,0,7.2,0.8,10.3,2.5 c3.0,1.6,5.5,4.0,7.2,7.1c1.7,3.0,2.6,6.6,2.6,10.6c0,4.0-0.9,7.5-2.7,10.6c-1.8,3.0-4.2,5.4-7.3,7.1 c-3.1,1.6-6.5,2.5-10.4,2.5C335.1,449.6,331.7,448.8,328.7,447.1z M344.0,439.6c1.5-0.8,2.8-2.1,3.8-3.9 c0.9-1.7,1.4-3.8,1.4-6.4c0-3.7-0.9-6.6-2.9-8.6c-1.9-2.0-4.3-3.0-7.2-3.0c-2.8,0-5.2,1.0-7.1,3.0 c-1.9,2.0-2.8,4.8-2.8,8.6c0,3.7,0.9,6.6,2.8,8.6c1.8,2.0,4.2,3.0,7.0,3.0 C340.7,441.0,342.4,440.5,344.0,439.6z M347.4,398.9l-16.3,7.4v-7.1l16.3-8.4V398.9z"></path><path d="M400,413.5c2.8,2.9,4.3,7.1,4.3,12.4v23.1h-9.9v-21.7c0-3.1-0.7-5.5-2.3-7.2 c-1.5-1.6-3.7-2.5-6.4-2.5c-2.7,0-4.9,0.8-6.5,2.5c-1.5,1.6-2.3,4.0-2.3,7.2v21.7h-9.9v-39.3h9.9v4.9 c1.3-1.7,3.0-3.0,5.0-4.0c2.0-0.9,4.3-1.4,6.7-1.4C393.3,409.0,397.1,410.5,400,413.5z"></path></g></svg></a><span>·</span><a href="https://apps.quiron3d.com">Más apps</a></footer>
 </div>
+
+<div class="snack" id="snack" role="status" hidden><span id="snackTxt"></span><button type="button" class="btn sm primary" id="snackBtn"></button><button type="button" class="ib" id="snackX" aria-label="Cerrar">✕</button></div>
 
 <div class="mbar" id="mbar" aria-hidden="true">
   <div><div class="s">Precio por unidad</div><div class="p" id="mPrice">—</div></div>
@@ -831,6 +838,14 @@ function refreshAlert(){
   $('cloudDot').style.background=gas&&cloud==='ok'?'var(--ok)':gas?'var(--accent)':'var(--muted)';
   $('cloudLbl').textContent=gas?'Google conectado':'Conectar con Google';
 }
+/* Aviso abajo con un botón (Deshacer, Avisarle…). Se va solo a los ms indicados. */
+var snackT;
+function snack(text,label,fn,ms){
+  $('snackTxt').textContent=text;$('snackBtn').textContent=label;$('snack').hidden=false;clearTimeout(snackT);
+  $('snackBtn').onclick=function(){$('snack').hidden=true;clearTimeout(snackT);fn();};
+  snackT=setTimeout(function(){$('snack').hidden=true;},ms||9000);
+}
+$('snackX').onclick=function(){$('snack').hidden=true;clearTimeout(snackT);};
 function armConfirm(btn,key,msg,fn){
   // Los botones con texto cambian su texto (el aviso flotante queda tapado cuando hay un diálogo abierto).
   var txt=!btn.querySelector('svg');
@@ -1288,7 +1303,9 @@ function deleteQuote(it){
   delete state.sel[it.id];
   if(state.editingId===it.id){state.editingId=null;newQuote();}
   var prev=state.list.slice();state.list=state.list.filter(function(x){return x.id!==it.id;});if(!gas)saveLocal();else saveCache();renderList();
-  if(gas)api('deleteQuote',{id:it.id}).catch(function(){state.list=prev;renderList();toast('No se pudo eliminar en tu Google. Probá de nuevo.');});
+  var p=gas?api('deleteQuote',{id:it.id}):Promise.resolve();
+  p.then(function(){snack('«'+it.name+'» eliminada de la lista.','Deshacer',function(){writeQuote(it.id,it).then(function(){toast('«'+it.name+'» volvió a la lista');},function(){toast('No se pudo recuperar. Probá de nuevo.');});});},
+    function(){state.list=prev;renderList();toast('No se pudo eliminar en tu Google. Probá de nuevo.');});
 }
 var FORM_KEYS=['perPlate','grams','hours','minutes','postMin','extras','kgPrice','density','watts','kwh','printerCost','lifeHours','laborRate','failPct','marginPct','feePct','roundTo','minPrice'];
 function snapForm(f){var o={};FORM_KEYS.forEach(function(k){o[k]=String(f[k]==null?'':f[k]);});return o;}
@@ -1595,7 +1612,8 @@ function renderStats(){
   });
 }
 async function setStatus(o,status){
-  try{await writeOrder(o.id,orderBody(Object.assign({},o,{status:status})));}catch(e){toast(errMsg(e,'No se pudo cambiar el estado.'),6000);renderOrders();}
+  try{await writeOrder(o.id,orderBody(Object.assign({},o,{status:status})));
+    if(status==='Listo'&&o.status!=='Listo'){var oo=state.orders.find(function(z){return z.id===o.id;});if(oo)snack('Pedido de '+o.client+' listo.','Avisarle',function(){openMsg(oo);},12000);}}catch(e){toast(errMsg(e,'No se pudo cambiar el estado.'),6000);renderOrders();}
 }
 function payDialog(o){
   var t=oTotals(o);
@@ -1658,7 +1676,9 @@ function renderOrders(){
       db_.onclick=function(){armConfirm(db_,o.id,'Tocá de nuevo para eliminar el pedido de '+o.client,function(){
         unsyncCal(o);
         var prev=state.orders.slice();state.orders=state.orders.filter(function(x){return x.id!==o.id;});if(!gas)saveLocal();else saveCache();renderOrders();
-        if(gas)api('deleteOrder',{id:o.id}).catch(function(){state.orders=prev;renderOrders();toast('No se pudo eliminar en tu Google.');});});};
+        var p=gas?api('deleteOrder',{id:o.id}):Promise.resolve();
+        p.then(function(){snack('Pedido de '+o.client+' eliminado.','Deshacer',function(){writeOrder(o.id,Object.assign({},o,{calEventId:null})).then(function(){toast('Pedido de '+o.client+' recuperado');},function(){toast('No se pudo recuperar. Probá de nuevo.');});});},
+          function(){state.orders=prev;renderOrders();toast('No se pudo eliminar en tu Google.');});});};
       right.appendChild(eb);right.appendChild(db_);
     }
     g.appendChild(el('article',{class:'ocard','aria-label':'Pedido de '+o.client},[
@@ -1704,6 +1724,7 @@ function buildMsg(o,kind){
     lines.push('');
     if(t.saldo>0){lines.push('*Saldo a pagar: '+money(t.saldo)+'*');if(pay)lines.push('Formas de pago: '+pay);}else lines.push('Ya está todo pago.');
     lines.push('','¿Coordinamos la entrega?');
+    var tk=findClient(o.client);if(gas&&tk&&tk.token)lines.push('','Tus pedidos y pagos: '+trackUrl(tk));
   }else if(kind==='gracias'){
     lines=['¡Hola '+name+'! Gracias por tu compra'+(biz?' en '+biz:'')+'. Ojalá te encante.','',
       'Si querés, mandanos una foto o etiquetanos'+(state.t.bizContact?' ('+state.t.bizContact+')':'')+': nos ayuda muchísimo.','','¡Hasta la próxima!'];
@@ -1934,10 +1955,14 @@ function clientPayDialog(name){
   });
 }
 async function removeClientPayment(name,entry){
-  var os=ordersOfClient(name),n=0;
+  var os=ordersOfClient(name),n=0,before=[];
   for(var i=0;i<os.length;i++){var o=os[i],ps=payments(o),keep=ps.filter(function(p,j){return entry.group?p.group!==entry.group:!(o.id===entry.orderId&&j===entry.idx);});
-    if(keep.length===ps.length)continue;try{var b=orderBody(Object.assign({},o,{payments:keep}));await writeOrder(o.id,b);syncCal(o.id,b);n++;}catch(e){}}
-  toast(n?'Pago borrado':'No se pudo borrar el pago.');
+    if(keep.length===ps.length)continue;try{var b=orderBody(Object.assign({},o,{payments:keep}));await writeOrder(o.id,b);syncCal(o.id,b);n++;before.push({o:o,ps:ps});}catch(e){}}
+  if(!n){toast('No se pudo borrar el pago.');return;}
+  snack('Pago de '+money(entry.amount)+' borrado.','Deshacer',async function(){var k=0;
+    for(var i=0;i<before.length;i++){var cur=state.orders.find(function(z){return z.id===before[i].o.id;})||before[i].o;
+      try{await writeOrder(cur.id,orderBody(Object.assign({},cur,{payments:before[i].ps})));k++;}catch(e){}}
+    toast(k===before.length?'Pago recuperado':'No se pudo recuperar del todo. Revisá los pagos.');});
 }
 function renderClientPays(name){
   var box=$('cfPays');box.innerHTML='';
@@ -2130,7 +2155,8 @@ async function writeClient(c){
 }
 async function removeClient(c){
   state.clients=state.clients.filter(function(x){return x.id!==c.id;});if(!gas)saveLocal();else saveCache();renderClients();
-  if(gas&&!clientsOld)try{await api('deleteClient',{id:c.id});}catch(e){toast('No se pudo borrar en tu Google.');}
+  if(gas&&!clientsOld)try{await api('deleteClient',{id:c.id});}catch(e){toast('No se pudo borrar en tu Google.');return;}
+  snack(c.name+' borrado de la agenda.','Deshacer',function(){writeClient(c).then(function(){toast(c.name+' volvió a la agenda');},function(){toast('No se pudo recuperar.');});});
 }
 /* Devuelve el cliente de la agenda con ese nombre (lo crea si no está). Si no se puede guardar, devuelve null y el pedido se guarda igual. */
 async function ensureClient(name,contact){
@@ -2289,7 +2315,8 @@ async function writeExpense(x){
 }
 async function removeExpense(x){
   state.expenses=state.expenses.filter(function(y){return y.id!==x.id;});if(!gas)saveLocal();else saveCache();renderMonth();
-  if(gas&&!clientsOld&&!x.localOnly)try{await api('deleteExpense',{id:x.id});}catch(e){toast('No se pudo borrar en tu Google.');}
+  if(gas&&!clientsOld&&!x.localOnly)try{await api('deleteExpense',{id:x.id});}catch(e){toast('No se pudo borrar en tu Google.');return;}
+  snack('Gasto «'+(x.concept||'')+'» borrado.','Deshacer',function(){writeExpense(x).then(function(){toast('Gasto recuperado');},function(){toast('No se pudo recuperar.');});});
 }
 async function editExpense(x){
   var mk=state.month||monthKey(new Date()),def=mk===monthKey(new Date())?today():mk+'-01';
@@ -2309,6 +2336,18 @@ async function editExpense(x){
 }
 $('addExp').onclick=function(){editExpense(null);};
 function shiftMonth(n){var p=(state.month||monthKey(new Date())).split('-');state.month=monthKey(new Date(+p[0],+p[1]-1+n,1));renderMonth();}
+/* Descarga el mes en CSV (se abre en Excel o Google Sheets): pedidos, gastos y totales. */
+$('mCsv').onclick=function(){
+  var mk=state.month||monthKey(new Date()),q=function(v){v=String(v==null?'':v);return /[;"\n]/.test(v)||/^[=+\-@]/.test(v)?'"'+v.replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"':v;},n=function(v){return String(Math.round(num(v)));};
+  var rows=[['Tipo','Fecha','Cliente / concepto','Estado','Piezas','Ventas','Envío','Costo','Comisión','Cobrado','Saldo']];
+  state.orders.filter(function(o){return o.status!=='Cancelado'&&o.status!=='Presupuesto'&&oMonth(o)===mk;}).forEach(function(o){var t=oTotals(o);
+    rows.push(['Pedido',o.deliveredAt||o.due||'',o.client,o.status,o.items.map(function(i){return iQty(i)+'× '+i.name;}).join(' | '),n(t.items),n(t.ship),n(t.cost),n(t.items*num(o.feePct)/100),n(t.paid),n(t.saldo)]);});
+  state.expenses.filter(function(x){return (x.date||'').slice(0,7)===mk;}).forEach(function(x){rows.push(['Gasto',x.date,x.concept,'',x.notes||'','','',n(x.amount),'','','']);});
+  var mn=monthNums(mk);rows.push([]);rows.push(['Total ventas','','','','',n(mn.sales)]);rows.push(['Ganancia (ya descuenta costos, comisiones y gastos)','','','','',n(mn.gain)]);
+  var csv='\ufeff'+rows.map(function(r){return r.map(q).join(';');}).join('\r\n'),name='resumen-'+mk+'.csv',blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  if(downloads)return downloads.save({filename:name,data:blob}).catch(function(){});
+  var a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(u);},4000);
+};
 $('mPrev').onclick=function(){shiftMonth(-1);};$('mNext').onclick=function(){shiftMonth(1);};
 
 // ================= Mi taller =================
