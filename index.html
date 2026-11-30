@@ -210,6 +210,7 @@ td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
 .ocard .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .ocard .cl{padding:0;border:0;background:none;color:var(--ink);font:700 16px var(--sans);cursor:pointer;text-align:left}
 .ocard .cl:hover{text-decoration:underline}
+.ocard .pu{display:block;font-size:12px;color:var(--muted);margin-top:1px}
 .ocard .meta{font-size:13px;color:var(--muted)}
 .ocard .due{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ocard .due.late{color:var(--danger)}
@@ -1516,7 +1517,7 @@ function renderOrders(){
     STATUSES.forEach(function(s){st.appendChild(el('option',{value:s,text:s}));});st.value=o.status||'Presupuesto';st.disabled=!canWrite;
     st.onchange=function(){setStatus(o,st.value);};
     var ul=el('ul');
-    o.items.forEach(function(i){var qt=qThumb(i.quoteId);ul.appendChild(el('li',null,[el('span',{class:'pn',style:'align-items:center'},[qt?el('img',{class:'th sm',src:qt,alt:''}):null,el('span',{text:iQty(i)+'× '+i.name+(num(i.discPct)?' (−'+num(i.discPct)+'%)':'')})]),el('span',{class:'mono',text:money(iLine(i))})]));});
+    o.items.forEach(function(i){var qt=qThumb(i.quoteId);ul.appendChild(el('li',null,[el('span',{class:'pn',style:'align-items:center'},[qt?el('img',{class:'th sm',src:qt,alt:''}):null,el('span',null,[el('span',{text:iQty(i)+'× '+i.name}),el('span',{class:'pu',text:money(i.priceUnit)+' c/u'+(num(i.discPct)?' · −'+num(i.discPct)+'%':'')})])]),el('span',{class:'mono',text:money(iLine(i))})]));});
     if(t.ship)ul.appendChild(el('li',null,[el('span',{text:'Envío / embalaje'}),el('span',{class:'mono',text:money(t.ship)})]));
     var cl=el('button',{type:'button',class:'cl',text:o.client,title:'Ver todos los pedidos de '+o.client});
     cl.onclick=function(){state.oquery=o.client;$('oq').value=o.client;setFilter('all');};
