@@ -249,6 +249,7 @@ dialog.wide{width:min(760px,calc(100% - 32px))}
 .olist{display:flex;flex-direction:column;gap:8px}
 .olist button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .olist button:hover{border-color:var(--accent)}
+.cfbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
 .budget{width:100%;border-radius:10px;border:1px solid var(--line);display:block;min-height:120px;background:var(--field)}
 .swl{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
 .dfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
@@ -555,7 +556,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
       </div>
     </div>
 
-    <p class="hint" id="clientFilter" hidden></p>
+    <div class="cfbar" id="clientFilter" hidden><p class="hint" id="cfText"></p><button type="button" class="btn sm" id="cfShare">Compartir resumen</button></div>
     <div class="empty" id="ordersEmpty"><strong>No hay pedidos</strong>Marcá piezas en la lista de precios y tocá «Crear pedido», o empezá uno con «Nuevo pedido».</div>
     <div class="ogrid" id="orders"></div>
   </section>
@@ -701,6 +702,15 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <p class="hint" id="catHint"></p>
     <img id="catImg" class="budget" alt="Generando catálogo…">
     <div class="dfoot"><button type="button" class="btn primary" id="catDl">Descargar imagen</button></div>
+  </div>
+</dialog>
+
+<dialog class="modal wide" id="resDlg" aria-labelledby="res-dlg-title">
+  <div class="dhd"><h2 id="res-dlg-title">Resumen para el cliente</h2><button type="button" class="ib" data-close aria-label="Cerrar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dbd">
+    <p class="hint" id="resHint"></p>
+    <img id="resImg" class="budget" alt="Generando resumen…">
+    <div class="dfoot"><button type="button" class="btn" id="resPdf">Descargar PDF</button><button type="button" class="btn primary" id="resDl">Descargar imagen</button></div>
   </div>
 </dialog>
 
@@ -1490,8 +1500,11 @@ function renderOrders(){
   vis.sort(function(a,b){return f==='done'?(b.due||'').localeCompare(a.due||''):(a.due||'9999').localeCompare(b.due||'9999');});
   var cf=$('clientFilter');
   if(cq){var all=state.orders.filter(function(o){return (o.client||'').toLowerCase().indexOf(cq)!==-1&&o.status!=='Cancelado';}),tot=all.reduce(function(a,o){return a+oTotals(o).total;},0);
-    cf.hidden=false;cf.textContent=all.length+(all.length===1?' pedido':' pedidos')+' de «'+state.oquery.trim()+'» en total, por '+money(tot)+'.';}
+    cf.hidden=false;$('cfText').textContent=all.length+(all.length===1?' pedido':' pedidos')+' de «'+state.oquery.trim()+'» en total, por '+money(tot)+'.';}
   else cf.hidden=true;
+  resOrders=vis.filter(function(o){return o.status!=='Cancelado';});
+  var names={};resOrders.forEach(function(o){names[(o.client||'').trim().toLowerCase()]=1;});
+  $('cfShare').hidden=!resOrders.length||Object.keys(names).length!==1;
   $('ordersEmpty').hidden=vis.length>0||!$('oform').hidden;
   $('ordersEmpty').querySelector('strong').textContent=state.orders.length?'No hay pedidos con este filtro':'No hay pedidos';
   var g=$('orders');g.innerHTML='';
@@ -1664,6 +1677,108 @@ async function drawCatalog(items){
   x.fillStyle='#8193AB';x.font='400 20px '+SANS;x.fillText('Precios sujetos a cambios. Consultá por cantidades.',P,y+30);
   return finishCanvas(c,y+70);
 }
+// --- resumen de todos los pedidos de un cliente (imagen y PDF) ---
+var resOrders=[],resShot=null,RES_MAX=40;
+var ST_COL={'Listo':['#DDF3E4','#1E6B3A'],'En producción':[BR.sunSoft,BR.sunInk],'Confirmado':['#E3ECFA','#1F4E8C'],'Entregado':[BR.soft,BR.muted],'Presupuesto':[BR.soft,BR.ink]};
+async function drawSummary(orders){
+  await fontsReady();
+  var logo=await brandImg('#FFFFFF'),client=orders[0].client||'';
+  var imgs=await Promise.all(orders.map(function(o){return Promise.all(o.items.map(function(i){return loadImg(qThumb(i.quoteId));}));}));
+  var W=1080,P=64,CP=32,ROW=116,SANS='"IBM Plex Sans",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
+  function noteLines(o){return String(o.notes||'').split('\n').map(function(l){return l.trim();}).filter(Boolean).slice(0,3);}
+  function cardH(o){var t=oTotals(o);return 112+o.items.length*ROW+(t.ship?52:0)+noteLines(o).length*38+(noteLines(o).length?14:0)+76+(t.paid?40:0);}
+  var est=420+orders.reduce(function(a,o){return a+cardH(o)+28;},0)+700;
+  var c=document.createElement('canvas');c.width=W;c.height=est;var x=c.getContext('2d');
+  x.fillStyle='#F4F7FB';x.fillRect(0,0,W,c.height);
+  drawHead(x,W,P,logo,'RESUMEN DE PEDIDOS',state.t.bizName||'Quirón 3D','Para '+client+' · '+new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}));
+  var y=242+36,breaks=[],tot=0,paid=0,units=0;
+  orders.forEach(function(o){var t=oTotals(o);tot+=t.total;paid+=t.paid;units+=t.units;});
+  x.fillStyle=BR.muted;x.font='400 26px '+SANS;
+  x.fillText(orders.length+(orders.length===1?' pedido':' pedidos')+' · '+units+(units===1?' pieza':' piezas'),P,y+28);y+=64;
+  breaks.push(y-16);
+  orders.forEach(function(o,k){
+    var t=oTotals(o),h=cardH(o),X=P,CW=W-2*P,st=o.status||'Presupuesto',col=ST_COL[st]||ST_COL.Presupuesto;
+    x.save();x.shadowColor='rgba(16,33,58,.08)';x.shadowBlur=16;x.shadowOffsetY=4;rr(x,X,y,CW,h,20);x.fillStyle='#FFFFFF';x.fill();x.restore();
+    var cy=y,L=X+CP,R=X+CW-CP;
+    x.fillStyle=BR.ink;x.font='700 30px '+SANS;x.fillText('Pedido '+(k+1),L,cy+50);
+    x.font='600 22px '+SANS;var pw=x.measureText(st).width+36;rr(x,R-pw,cy+22,pw,40,20);x.fillStyle=col[0];x.fill();
+    x.fillStyle=col[1];x.textAlign='center';x.fillText(st,R-pw/2,cy+49);x.textAlign='left';
+    x.fillStyle=BR.muted;x.font='400 24px '+SANS;x.fillText(o.due?'Entrega: '+fmtDate(o.due,true):'Entrega: a confirmar',L,cy+88);
+    cy+=112;
+    o.items.forEach(function(i,n){
+      var tw=112,th=84,ty=cy+(ROW-th)/2-6,im=imgs[k][n];
+      if(im)drawCover(x,im,L,ty,tw,th,12);else drawPlaceholder(x,L,ty,tw,th);
+      var tx=L+tw+24;
+      x.fillStyle=BR.ink;x.font='600 28px '+SANS;x.fillText(fit(x,iQty(i)+'× '+i.name,R-tx-220),tx,ty+36);
+      x.fillStyle=BR.muted;x.font='400 22px '+SANS;
+      x.fillText(fit(x,money(i.priceUnit)+' c/u'+(i.material?' · '+i.material:'')+(num(i.discPct)?' · −'+num(i.discPct)+'%':''),R-tx-220),tx,ty+72);
+      x.fillStyle=BR.ink;x.font='600 28px '+MONO;x.textAlign='right';x.fillText(money(iLine(i)),R,ty+52);x.textAlign='left';
+      cy+=ROW;
+    });
+    if(t.ship){x.fillStyle='#33496A';x.font='400 24px '+SANS;x.fillText('Envío / embalaje',L,cy+32);x.font='600 26px '+MONO;x.textAlign='right';x.fillText(money(t.ship),R,cy+32);x.textAlign='left';cy+=52;}
+    var nl=noteLines(o);if(nl.length){cy+=4;x.fillStyle=BR.muted;x.font='italic 400 22px '+SANS;nl.forEach(function(l){x.fillText(fit(x,l,R-L),L,cy+26);cy+=38;});cy+=10;}
+    x.fillStyle=BR.line;x.fillRect(L,cy+8,R-L,2);
+    x.fillStyle=BR.ink;x.font='600 26px '+SANS;x.fillText('Total del pedido',L,cy+52);
+    x.font='700 30px '+MONO;x.textAlign='right';x.fillText(money(t.total),R,cy+54);x.textAlign='left';cy+=76;
+    if(t.paid){x.fillStyle=BR.muted;x.font='400 22px '+SANS;x.textAlign='right';x.fillText('Abonado '+money(t.paid)+' · Saldo '+money(t.saldo),R,cy+18);x.textAlign='left';}
+    y+=h+28;breaks.push(y-14);
+  });
+  function row(label,val,bold){x.fillStyle=bold?BR.ink:'#33496A';x.font=(bold?'600 ':'400 ')+'26px '+SANS;x.fillText(label,P,y+34);x.font='600 28px '+MONO;x.textAlign='right';x.fillText(val,W-P,y+34);x.textAlign='left';y+=54;}
+  y+=8;rr(x,P,y,W-2*P,120,18);x.fillStyle=BR.sunSoft;x.fill();
+  x.fillStyle=BR.sunInk;x.font='600 28px '+SANS;x.fillText(orders.length>1?'Total de los '+orders.length+' pedidos':'Total',P+32,y+72);
+  x.fillStyle=BR.navy;x.font='700 52px '+MONO;x.textAlign='right';x.fillText(money(tot),W-P-32,y+80);x.textAlign='left';y+=144;
+  if(paid){row('Abonado',money(paid));row('Saldo',money(Math.max(0,tot-paid)),true);}
+  if((state.t.payInfo||'').trim()){x.fillStyle='#33496A';x.font='400 26px '+SANS;x.fillText(fit(x,'Formas de pago: '+state.t.payInfo.trim(),W-2*P),P,y+30);y+=46;}
+  y+=30;x.fillStyle=BR.line;x.fillRect(0,y,W,1);
+  x.fillStyle=BR.muted;x.font='400 24px '+SANS;x.fillText(fit(x,'¡Gracias por tu pedido!'+(state.t.bizContact?' · '+state.t.bizContact:''),W-2*P),P,y+54);
+  var H=Math.ceil(y+90),out=document.createElement('canvas');out.width=W;out.height=H;var ox=out.getContext('2d');ox.drawImage(c,0,0);
+  return {canvas:out,url:out.toDataURL('image/png'),breaks:breaks,client:client};
+}
+/* PDF hecho a mano (sin librerías, anda sin conexión): A4, una imagen JPEG por página, cortando entre pedidos. */
+function shotToPdf(shot){
+  var cv=shot.canvas,W=cv.width,PW=595.28,PH=841.89,TOP=Math.round(W*28/PW),MAXH=Math.floor(W*PH/PW)-TOP;
+  var cuts=[],from=0;
+  while(from<cv.height){
+    var lim=from+(from?MAXH:MAXH+TOP),to=cv.height;
+    if(lim<cv.height){to=0;shot.breaks.forEach(function(b){if(b>from+200&&b<=lim)to=b;});if(!to)to=lim;}
+    cuts.push([from,to]);from=to;
+  }
+  var enc=new TextEncoder(),parts=[],len=0,offs=[];
+  function put(d){var b=typeof d==='string'?enc.encode(d):d;parts.push(b);len+=b.length;}
+  function obj(n,head,stream){offs[n]=len;put(n+' 0 obj\n'+head);if(stream){put('\nstream\n');put(stream);put('\nendstream');}put('\nendobj\n');}
+  put('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+  var n=cuts.length,kids=[];for(var i=0;i<n;i++)kids.push((3+i*3)+' 0 R');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+n+' >>');
+  cuts.forEach(function(cu,i){
+    var h=cu[1]-cu[0],pc=document.createElement('canvas');pc.width=W;pc.height=h;var px=pc.getContext('2d');
+    px.fillStyle='#F4F7FB';px.fillRect(0,0,W,h);px.drawImage(cv,0,cu[0],W,h,0,0,W,h);
+    var b64=pc.toDataURL('image/jpeg',0.9).split(',')[1],bin=atob(b64),jpg=new Uint8Array(bin.length);for(var j=0;j<bin.length;j++)jpg[j]=bin.charCodeAt(j);
+    var pg=3+i*3,ih=h*PW/W,ty=i?TOP*PW/W:0,cs='q\n'+PW.toFixed(2)+' 0 0 '+ih.toFixed(2)+' 0 '+(PH-ty-ih).toFixed(2)+' cm\n/Im0 Do\nQ',bg='0.957 0.969 0.984 rg 0 0 '+PW+' '+PH+' re f\n';
+    obj(pg,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im0 '+(pg+2)+' 0 R >> >> /Contents '+(pg+1)+' 0 R >>');
+    var content=enc.encode(bg+cs);obj(pg+1,'<< /Length '+content.length+' >>',content);
+    obj(pg+2,'<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>',jpg);
+  });
+  var total=2+n*3,xref=len,s='xref\n0 '+(total+1)+'\n0000000000 65535 f \n';
+  for(var k=1;k<=total;k++)s+=String(offs[k]).padStart(10,'0')+' 00000 n \n';
+  put(s+'trailer\n<< /Size '+(total+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+$('cfShare').onclick=async function(){
+  var os=resOrders.slice(0,RES_MAX);if(!os.length)return;
+  $('resHint').textContent='Con los '+os.length+' pedidos que estás viendo'+(state.ofilter==='all'?'':(state.ofilter==='done'?' (entregados)':' (en curso)'))+'. Los cancelados no aparecen.'+(resOrders.length>RES_MAX?' Entran hasta '+RES_MAX+'.':'')+' Descargalo y mandáselo por WhatsApp o por mail.';
+  $('resImg').removeAttribute('src');$('resImg').alt='Generando resumen…';resShot=null;
+  $('resDlg').showModal();
+  resShot=await drawSummary(os);$('resImg').src=resShot.url;$('resImg').alt='Resumen de los pedidos de '+resShot.client+' con piezas, estados, fechas de entrega y totales';
+};
+$('resDl').onclick=function(){if(resShot)saveDataUrl(resShot.url,'pedidos-'+slug(resShot.client)+'-'+today()+'.png');};
+$('resPdf').onclick=function(){
+  if(!resShot)return;var name='pedidos-'+slug(resShot.client)+'-'+today()+'.pdf';
+  try{var b=shotToPdf(resShot);
+    if(downloads)return downloads.save({filename:name,data:b}).catch(function(){toast('No se pudo descargar.');});
+    var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(u);},4000);
+  }catch(e){toast('No se pudo armar el PDF.');}
+};
 var catUrl=null;
 $('catBtn').onclick=async function(){
   var sel=selectedQuotes(),q=state.query.trim().toLowerCase();
