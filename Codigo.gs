@@ -24,6 +24,8 @@ const PLANILLA_ID = '';                     // vacío = la planilla del script (
 const HOJAS = {
   Cotizaciones: ['id', 'Fecha', 'Pieza', 'Material', 'Impresora', 'Piezas/placa', 'Gramos', 'Tiempo (h)', 'Costo u.', 'Precio u.', 'Archivos', 'Actualizado', 'datos'],
   Pedidos: ['id', 'Cliente', 'Contacto', 'Entrega', 'Estado', 'Total', 'Cobrado', 'Saldo', 'Envío', 'Piezas', 'Notas', 'Evento Calendar', 'Actualizado', 'datos'],
+  Clientes: ['id', 'Nombre', 'WhatsApp', 'Instagram', 'Mail', 'Dirección', 'Notas', 'Actualizado', 'datos'],
+  Gastos: ['id', 'Fecha', 'Concepto', 'Monto', 'Notas', 'Actualizado', 'datos'],
   Config: ['clave', 'datos'],
   Imagenes: ['id', 'parte1', 'parte2', 'parte3', 'parte4']
 };
@@ -69,9 +71,11 @@ const ACCIONES = {
   load: () => {
     const quotes = filas('Cotizaciones').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
     const orders = filas('Pedidos').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
+    const clients = filas('Clientes').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
+    const expenses = filas('Gastos').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
     const config = {};
     filas('Config').forEach(r => { try { config[r[0]] = JSON.parse(r[1]); } catch (e) {} });
-    return { quotes, orders, config };
+    return { quotes, orders, clients, expenses, config };
   },
 
   thumbs: () => {
@@ -112,6 +116,23 @@ const ACCIONES = {
     }
     return {};
   },
+
+  saveClient: req => {
+    const d = req.data || {};
+    guardar('Clientes', req.id, [req.id, d.name || '', d.whatsapp || '', d.instagram || '', d.email || '', d.address || '', d.notes || '',
+      new Date(), JSON.stringify(d)]);
+    return {};
+  },
+
+  deleteClient: req => { borrar('Clientes', req.id); return {}; },
+
+  saveExpense: req => {
+    const d = req.data || {};
+    guardar('Gastos', req.id, [req.id, d.date ? "'" + d.date : '', d.concept || '', Number(d.amount) || 0, d.notes || '', new Date(), JSON.stringify(d)]);
+    return {};
+  },
+
+  deleteExpense: req => { borrar('Gastos', req.id); return {}; },
 
   saveConfig: req => { guardar('Config', req.name, [req.name, JSON.stringify(req.value)]); return {}; },
 
@@ -172,7 +193,7 @@ function filaLibre(sh) {
 }
 /** Opcional: ejecutala una vez para juntar las filas que quedaron separadas por filas vacías. */
 function ordenarFilas() {
-  ['Cotizaciones', 'Pedidos'].forEach(function (nombre) {
+  ['Cotizaciones', 'Pedidos', 'Clientes', 'Gastos'].forEach(function (nombre) {
     const sh = hoja(nombre), n = sh.getLastRow();
     if (n < 2) return;
     const ancho = HOJAS[nombre].length, rango = sh.getRange(2, 1, n - 1, ancho);
