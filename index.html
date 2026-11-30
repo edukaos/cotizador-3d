@@ -196,7 +196,8 @@ td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
 .oitems{min-width:560px}
 .oitems td,.oitems th{padding:8px 10px}
 .qty{width:72px;height:40px;padding:0 8px;border:1px solid var(--fieldline);border-radius:6px;background:var(--field);color:var(--ink);font:14px var(--sans);text-align:right}
-.disc{font-size:12px;color:var(--ok);white-space:nowrap}
+.dsel{display:block;height:32px;width:84px;margin:4px 0 0 auto;padding:0 4px;font-size:12px}
+.oi-q .qty{width:84px}
 .sugg{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--field);border:1px solid var(--line);font-size:14px}
 .pays{display:flex;flex-direction:column;gap:8px}
 .payrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.5fr) 44px;gap:8px;align-items:center}
@@ -244,9 +245,6 @@ dialog.wide{width:min(760px,calc(100% - 32px))}
 .etab td{padding:6px 6px;border-top:1px solid var(--line)}
 .etab th{padding:8px 6px;font-size:13px}
 .etab .box input{height:40px;font-size:14px;padding:0 8px}
-.tiers{display:flex;flex-direction:column;gap:8px}
-.tier{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
-.tier .box{width:110px}
 .olist{display:flex;flex-direction:column;gap:8px}
 .olist button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .olist button:hover{border-color:var(--accent)}
@@ -348,6 +346,12 @@ dialog.sheet{border-radius:24px 0 0 24px}
   .oitems td[colspan]{grid-column:1/-1}
   .oitems td.oi-pu{text-align:left;color:var(--muted);font-size:13px;white-space:nowrap}
   .oitems td.oi-pu::after{content:" c/u"}
+  .oitems td.oi-pu{grid-column:1/-1;margin-top:-4px}
+  .oitems tr{grid-template-columns:auto minmax(0,1fr) auto}
+  .oitems td.oi-q{display:flex;align-items:center;gap:6px}
+  .oitems .dsel{margin:0;flex:none}
+  .oitems .qty{flex:none;width:64px}
+  .oitems .dsel{width:72px}
   .oitems td.oi-sub{font-weight:600}
   .tw:has(.oitems){overflow:visible}
   #oform .grid{grid-template-columns:1fr 1fr;gap:12px}
@@ -623,12 +627,6 @@ dialog.sheet{border-radius:24px 0 0 24px}
           <select id="t-roundTo" class="sel"><option value="0">Sin redondeo</option><option value="10">$10</option><option value="50">$50</option><option value="100">$100</option><option value="500">$500</option><option value="1000">$1.000</option></select></div>
         <div id="tg-min" style="display:contents"></div>
       </div>
-      <div class="lbl">Descuento por cantidad (en pedidos)</div>
-      <div class="tiers">
-        <div class="tier">Desde <div class="box"><input id="t-d1q" type="number" min="0" step="1" inputmode="numeric" aria-label="Cantidad mínima, primer descuento"><span>u.</span></div> → <div class="box"><input id="t-d1p" type="number" min="0" step="any" inputmode="decimal" aria-label="Porcentaje del primer descuento"><span>%</span></div></div>
-        <div class="tier">Desde <div class="box"><input id="t-d2q" type="number" min="0" step="1" inputmode="numeric" aria-label="Cantidad mínima, segundo descuento"><span>u.</span></div> → <div class="box"><input id="t-d2p" type="number" min="0" step="any" inputmode="decimal" aria-label="Porcentaje del segundo descuento"><span>%</span></div></div>
-      </div>
-      <p class="hint">Dejá en 0 para no aplicar descuento.</p>
     </div>
     <div class="dsec">
       <h3>Entregas</h3>
@@ -844,12 +842,7 @@ function calc(f){
   var r=num(f.roundTo);if(r>0&&price>0){[1000,500,100,50,10,1].forEach(function(st){if(r>st&&r>price*0.1)r=st;});price=Math.ceil(price/r-1e-9)*r;}
   return {pp:pp,hours:h,grams:g,material:material,energy:energy,amort:amort,labor:labor,extras:extras,subtotal:subtotal,failAmt:failAmt,cost:cost,raw:raw,feeAmt:withFee-raw,withFee:withFee,price:price,adj:price-withFee,minHit:raw>0&&num(f.minPrice)>withFee};
 }
-function discFor(qty){
-  var t=state.t;
-  if(num(t.d2q)&&qty>=num(t.d2q))return num(t.d2p);
-  if(num(t.d1q)&&qty>=num(t.d1q))return num(t.d1p);
-  return 0;
-}
+var DISC_OPTS=[0,5,10,15];   // descuento por cantidad: se elige a mano en cada pieza del pedido
 
 // ================= quote form =================
 var QF=['name','perPlate','grams','hours','minutes','postMin','extras'];
@@ -1366,7 +1359,6 @@ function openOrder(o,items){
   if(o){oDraft=clone(o);oDraft.payments=payments(o);}
   else{
     oDraft={client:'',contact:'',status:'Presupuesto',shipping:'',payments:[],notes:'',items:items||selectedQuotes().map(itemFromQuote),due:''};
-    oDraft.items.forEach(function(i){i.discPct=discFor(iQty(i));});
     oDraft.due=suggestDue(oTotals(oDraft).hours);oDraft.dueAuto=true;
   }
   $('ofTitle').textContent=o?'Editar pedido de '+o.client:'Nuevo pedido';
@@ -1383,9 +1375,12 @@ function renderOrderForm(){
   if(!oDraft.items.length)tb.appendChild(el('tr',null,[el('td',{colspan:'5',class:'hint',text:'Sin piezas. Marcalas en la lista de precios y tocá «Agregar las marcadas».'})]));
   oDraft.items.forEach(function(i,idx){
     var q=el('input',{type:'number',min:'1',step:'1',inputmode:'numeric',class:'qty','aria-label':'Cantidad de '+i.name});q.value=i.qty;
-    var sub=el('td',{class:'r mono oi-sub'}),dz=el('div',{class:'disc'});
-    function upd(){sub.textContent=money(iLine(i));dz.textContent=num(i.discPct)?'−'+num(i.discPct)+'% por cantidad':'';}
-    q.oninput=function(){i.qty=q.value;i.discPct=discFor(iQty(i));upd();renderOrderTotals();};
+    var sub=el('td',{class:'r mono oi-sub'}),dz=el('select',{class:'sel dsel','aria-label':'Descuento por cantidad de '+i.name});
+    var dv=num(i.discPct),opts=DISC_OPTS.indexOf(dv)===-1?DISC_OPTS.concat([dv]).sort(function(a,b){return a-b;}):DISC_OPTS;
+    opts.forEach(function(v){dz.appendChild(el('option',{value:String(v),text:v?'−'+v+'%':'Sin desc.'}));});dz.value=String(dv);
+    function upd(){sub.textContent=money(iLine(i));}
+    q.oninput=function(){i.qty=q.value;upd();renderOrderTotals();};
+    dz.onchange=function(){i.discPct=num(dz.value);upd();renderOrderTotals();};
     upd();
     var rm=iconBtn('del','Quitar '+i.name,'del');rm.onclick=function(){oDraft.items.splice(idx,1);renderOrderForm();};
     var qt=qThumb(i.quoteId);
@@ -1554,7 +1549,7 @@ $('toOrderBtn').onclick=function(){
     var b=el('button',{type:'button'},[el('span',null,[el('strong',{text:o.client}),el('br'),el('span',{class:'hint',text:o.items.length+(o.items.length===1?' pieza':' piezas')+' · '+o.status})]),el('span',{class:'hint',text:fmtDate(o.due)})]);
     b.onclick=async function(){
       $('toOrderDlg').close();var e=await saveQuote();if(!e)return;
-      var it=itemFromQuote(e);it.discPct=discFor(1);
+      var it=itemFromQuote(e);
       var body=orderBody(Object.assign({},o,{items:o.items.concat([it])}));
       try{await writeOrder(o.id,body);toast('«'+e.name+'» sumado al pedido de '+o.client);syncCal(o.id,body);}catch(err){toast('Se guardó en la lista, pero no se pudo sumar al pedido.');}
     };
@@ -1871,7 +1866,7 @@ function buildTaller(){
       g.appendChild(el('div',{class:'f'},[el('label',{for:'t-'+d[0],text:d[1]}),el('div',{class:'box'},[i,el('span',{text:d[2]})])]));
     });
   });
-  ['roundTo','d1q','d1p','d2q','d2p','bizName','bizContact','payInfo'].forEach(function(k){var i=$('t-'+k);i.addEventListener(i.tagName==='SELECT'?'change':'input',function(){state.t[k]=i.value;onTallerChange();});});
+  ['roundTo','bizName','bizContact','payInfo'].forEach(function(k){var i=$('t-'+k);i.addEventListener(i.tagName==='SELECT'?'change':'input',function(){state.t[k]=i.value;onTallerChange();});});
   $('t-calOn').addEventListener('change',function(){state.t.calOn=$('t-calOn').checked?'1':'0';refreshAlert();saveTallerSoon();});
 }
 function fillTaller(){
