@@ -103,8 +103,7 @@ button:focus-visible,a:focus-visible,input[type=checkbox]:focus-visible,summary:
 .crow .ca{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:none}
 .cform{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cform .wide{grid-column:1/-1}
 @media (max-width:520px){.cform{grid-template-columns:1fr}.crow{flex-direction:column}.crow .ca{justify-content:flex-start}}
-.lnk{padding:0;border:0;background:none;color:var(--accentInk);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.lnk:disabled{opacity:.6;cursor:default}
+.linkbtn:disabled{opacity:.6;cursor:default}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* files */
 .drop{display:flex;align-items:center;gap:14px;padding:16px;border:1.5px dashed var(--fieldline);border-radius:10px;background:var(--field);cursor:pointer;color:var(--ink2)}
@@ -1289,6 +1288,14 @@ async function saveQuote(){
   var btn=$('addBtn');if(btn.disabled)return null;
   var f=flat(),name=String(state.q.name||'').trim()||'Pieza sin nombre',m=curMat(),p=curPrn();
   var existing=state.editingId&&state.list.find(function(x){return x.id===state.editingId;});
+  if(existing&&normName(existing.name)!==normName(name)){
+    var rNew=el('input',{type:'radio',name:'svmode',class:'chk'}),rRep=el('input',{type:'radio',name:'svmode',class:'chk'});rNew.checked=true;
+    var go=await ask('¿Pieza nueva o cambio?',['Le cambiaste el nombre a «'+existing.name+'». ¿Qué querés hacer?',
+      el('label',{class:'swl'},[rNew,el('span',null,['Crear una pieza nueva, «'+name+'». «'+existing.name+'» queda como estaba.'])]),
+      el('label',{class:'swl'},[rRep,el('span',null,['Reemplazar «'+existing.name+'» por esta. Cambia en la lista y te pregunto por los pedidos que la tienen.'])])],'Guardar');
+    if(!go)return null;
+    if(rNew.checked)existing=null;
+  }
   var now=new Date(),date=existing?existing.date:now.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
   var attachments=(existing&&existing.attachments||[]).slice(),skipped=[];
   btn.disabled=true;$('mAdd').disabled=true;
@@ -1326,14 +1333,18 @@ async function offerOrderUpdate(changes){
     if(n)hits.push({o:o,n:n});
   });
   if(!hits.length)return;
-  var body=['Cambió el precio de piezas que están en pedidos en curso. Marcá en cuáles querés usar el precio nuevo:'];
+  var body=['Estas piezas cambiaron de precio en tu lista y están en pedidos en curso. Los pedidos no cambian solos: marcá solo los que quieras pasar al precio nuevo.'];
   var boxes=[];
   hits.forEach(function(h){
-    var t0=oTotals(h.o),o2=clone(h.o);o2.items.forEach(function(i){var c=changes[i.quoteId];if(c){i.priceUnit=c.price;i.costUnit=c.cost;i.hoursUnit=Math.round(c.hours*1000)/1000;}});
-    var t1=oTotals(o2),cb=el('input',{type:'checkbox',class:'chk'});cb.checked=true;boxes.push({cb:cb,o:h.o,o2:o2});
-    body.push(el('label',{class:'swl'},[cb,el('span',null,[el('strong',{text:h.o.client}),' · '+h.n+(h.n===1?' pieza':' piezas')+' · total '+money(t0.total)+' → ',el('strong',{text:money(t1.total)})])]));
+    var t0=oTotals(h.o),o2=clone(h.o),lines=[];
+    o2.items.forEach(function(i){var c=changes[i.quoteId];if(c&&Math.round(num(i.priceUnit))!==c.price){lines.push(iQty(i)+'× '+i.name+': '+money(i.priceUnit)+' → '+money(c.price)+' c/u');}
+      if(c){i.priceUnit=c.price;i.costUnit=c.cost;i.hoursUnit=Math.round(c.hours*1000)/1000;}});
+    var t1=oTotals(o2),cb=el('input',{type:'checkbox',class:'chk'});boxes.push({cb:cb,o:h.o,o2:o2});
+    body.push(el('label',{class:'swl',style:'align-items:flex-start'},[cb,el('span',null,[el('strong',{text:'Pedido de '+h.o.client+(h.o.due?' ('+fmtDate(h.o.due)+')':'')}),
+      el('span',{class:'hint',style:'display:block;white-space:pre-line',text:lines.join('\n')}),
+      el('span',{style:'display:block;font-size:13px'},['Total del pedido: '+money(t0.total)+' → ',el('strong',{text:money(t1.total)})])])]));
   });
-  var ok=await ask('Actualizar pedidos',body,'Actualizar los marcados',{cancel:'Dejarlos como están'});
+  var ok=await ask('¿Actualizar pedidos en curso?',body,'Actualizar los marcados',{cancel:'Dejarlos como están'});
   if(!ok)return;
   var n=0;
   for(var k=0;k<boxes.length;k++){if(!boxes[k].cb.checked)continue;var b=orderBody(boxes[k].o2);try{await writeOrder(boxes[k].o.id,b);syncCal(boxes[k].o.id,b);n++;}catch(e){}}
@@ -1438,12 +1449,12 @@ function renderOrderForm(){
     upd();
     var rm=iconBtn('del','Quitar '+i.name,'del');rm.onclick=function(){oDraft.items.splice(idx,1);renderOrderForm();};
     var qt=iThumb(i),fi=el('input',{type:'file',class:'sr',accept:'image/*,.stl,.3mf,.gcode,.gco','aria-label':'Imagen para '+i.name});
-    var ib=el('button',{type:'button',class:'lnk',text:'Cambiar imagen'});ib.onclick=function(){fi.click();};
+    var ib=el('button',{type:'button',class:'linkbtn',text:'Cambiar imagen'});ib.onclick=function(){fi.click();};
     fi.onchange=async function(){var f=fi.files[0];fi.value='';if(!f)return;ib.disabled=true;ib.textContent='Cargando…';
       var t=await fileToThumb(f);if(!oDraft)return;
       if(t){i.thumb=t;toast('Imagen cambiada en este pedido. Se guarda al tocar «Guardar pedido».');}else toast('No pude sacar una imagen de «'+f.name+'».');
       renderOrderForm();};
-    var rb=null;if(i.thumb&&i.quoteId&&qThumb(i.quoteId)){rb=el('button',{type:'button',class:'lnk',text:'Usar la de la lista'});rb.onclick=function(){delete i.thumb;renderOrderForm();};}
+    var rb=null;if(i.thumb&&i.quoteId&&qThumb(i.quoteId)){rb=el('button',{type:'button',class:'linkbtn',text:'Usar la de la lista'});rb.onclick=function(){delete i.thumb;renderOrderForm();};}
     tb.appendChild(el('tr',null,[el('td',{class:'oi-name'},[el('div',{class:'pn'},[qt?el('img',{class:'th sm',src:qt,alt:''}):null,el('div',null,[el('div',{style:'font-weight:600',text:i.name}),el('div',{class:'hint',style:'font-size:12px'},[i.material||null,i.material?' · ':null,ib,rb?' · ':null,rb,fi])])])]),
       el('td',{class:'r mono oi-pu',text:money(i.priceUnit)}),el('td',{class:'r oi-q'},[q,dz]),sub,el('td',{class:'r oi-rm'},[rm])]));
   });
