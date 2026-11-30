@@ -265,6 +265,8 @@ dialog.wide{width:min(760px,calc(100% - 32px))}
 .olist button:hover{border-color:var(--accent)}
 .cfbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
 .cfa{display:flex;gap:8px;flex-wrap:wrap}
+.abk{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:6px 0 14px;display:flex;flex-direction:column;gap:6px}
+.abk .hint{margin:0}
 .qrbox{background:#fff;border-radius:14px;padding:10px;width:min(260px,100%);aspect-ratio:1;margin:6px auto;display:grid;place-items:center;color:#172C47;font-size:13px;text-align:center}
 .qrbox svg{width:100%;height:100%}
 .notices{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
@@ -672,7 +674,16 @@ dialog.sheet{border-radius:24px 0 0 24px}
     </div>
     <div class="dsec">
       <h3>Copia de seguridad</h3>
-      <p class="hint">Descargá todo (lista, pedidos y taller) en un archivo. Si algún día lo necesitás, lo restaurás desde acá.</p>
+      <p class="hint">Si conectaste tu Google, todo ya queda guardado en tu planilla. Si no, tus datos viven solo en este navegador: si borrás el historial o el caché, se pierden. Para eso, guardá una copia en un archivo.</p>
+      <div class="abk" id="abk">
+        <b>Copia automática</b>
+        <p class="hint">Elegís una vez dónde guardar el archivo y, desde ahí, cada cambio que hagas se guarda solo. Funciona en Chrome y Edge de computadora.</p>
+        <p class="hint" id="abkSt" role="status"></p>
+        <p class="hint" id="abkNo" hidden>Este navegador no permite la copia automática (pasa en celulares y en Safari). Usá «Descargar copia» de vez en cuando.</p>
+        <div class="tools"><button type="button" class="btn primary" id="abkPick">Elegir archivo y activar</button><button type="button" class="btn primary" id="abkResume" hidden>Seguir copiando</button><button type="button" class="btn" id="abkStop" hidden>Desactivar</button></div>
+      </div>
+      <b>Copia manual</b>
+      <p class="hint">Descarga un archivo con todo (lista, pedidos, clientes, gastos y taller) en el momento. Con «Restaurar desde archivo» lo cargás en otro navegador o después de borrar el caché.</p>
       <div class="tools"><button type="button" class="btn" id="bkDl">Descargar copia</button><label class="btn" for="bkIn">Restaurar desde archivo</label><input id="bkIn" type="file" accept=".json,application/json" class="sr"></div>
     </div>
   </div>
@@ -2320,11 +2331,44 @@ $('bkNow').onclick=function(){$('bkDl').click();};
 $('bkLater').onclick=function(){var d=new Date();d.setDate(d.getDate()+7);bkSet({snooze:iso(d)});renderBkWarn();};
 $('bkDl').onclick=function(){
   bkSet({last:today()});setTimeout(renderBkWarn,0);
-  var data={app:'quiron-cotizador-3d',version:3,exportedAt:new Date().toISOString(),taller:state.t,materials:state.mats,printers:state.printers,quotes:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses};
+  var data=bkData();
   var name='cotizador-3d-copia-'+today()+'.json',blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   if(downloads)downloads.save({filename:name,data:blob}).catch(function(){});
   else{try{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();}catch(e){toast('No se pudo descargar.');}}
 };
+// --- copia automática a un archivo (Chrome y Edge de computadora: File System Access) ---
+var abk={ok:!!window.showSaveFilePicker,handle:null,state:'off',last:null,t:null};
+function bkData(){return {app:'quiron-cotizador-3d',version:3,exportedAt:new Date().toISOString(),taller:state.t,materials:state.mats,printers:state.printers,quotes:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses};}
+function idb(fn){return new Promise(function(res,rej){var r=indexedDB.open('quiron-cotizador-3d',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv');};
+  r.onsuccess=function(){var tx,q;try{tx=r.result.transaction('kv','readwrite');q=fn(tx.objectStore('kv'));}catch(e){rej(e);return;}tx.oncomplete=function(){res(q&&q.result);};tx.onerror=function(){rej(tx.error);};};r.onerror=function(){rej(r.error);};});}
+async function abkWrite(){
+  if(!abk.handle||abk.state!=='on')return;
+  try{var w=await abk.handle.createWritable();await w.write(JSON.stringify(bkData()));await w.close();abk.last=new Date();bkSet({last:today()});renderAbk();try{renderBkWarn();}catch(e){}}
+  catch(e){abk.state='paused';renderAbk();}
+}
+function autoBkSoon(){if(!abk||abk.state!=='on')return;clearTimeout(abk.t);abk.t=setTimeout(abkWrite,2500);}
+function renderAbk(){
+  var box=$('abk');if(!box)return;var st=$('abkSt');
+  $('abkPick').hidden=!abk.ok||abk.state!=='off';$('abkResume').hidden=abk.state!=='paused';$('abkStop').hidden=abk.state==='off';$('abkNo').hidden=abk.ok;
+  if(!abk.ok){st.textContent='';return;}
+  st.textContent=abk.state==='on'?'Activada: cada cambio se guarda solo en «'+abk.handle.name+'»'+(abk.last?' (última vez a las '+abk.last.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+')':'')+'.':
+    abk.state==='paused'?'En pausa: el navegador pide tu permiso cada vez que abrís el cotizador. Tocá «Seguir copiando» para que vuelva a guardar en «'+abk.handle.name+'».':
+    'Desactivada.';
+}
+$('abkPick').onclick=async function(){
+  try{abk.handle=await window.showSaveFilePicker({suggestedName:'cotizador-3d-copia.json',types:[{description:'Copia del cotizador',accept:{'application/json':['.json']}}]});}catch(e){return;}
+  abk.state='on';try{await idb(function(s){return s.put(abk.handle,'bk');});}catch(e){}
+  await abkWrite();toast('Listo: la copia se va a actualizar sola.');
+};
+$('abkResume').onclick=async function(){
+  try{var p=await abk.handle.requestPermission({mode:'readwrite'});if(p==='granted'){abk.state='on';await abkWrite();toast('La copia automática siguió.');}}catch(e){}renderAbk();
+};
+$('abkStop').onclick=async function(){abk.state='off';abk.handle=null;try{await idb(function(s){return s.delete('bk');});}catch(e){}renderAbk();toast('Copia automática desactivada. El archivo queda donde estaba.');};
+(async function(){
+  if(!abk.ok){renderAbk();return;}
+  try{var h=await idb(function(s){return s.get('bk');});if(h){abk.handle=h;var p=await h.queryPermission({mode:'readwrite'});abk.state=p==='granted'?'on':'paused';}}catch(e){}
+  renderAbk();if(abk.state==='on')autoBkSoon();
+})();
 $('bkIn').addEventListener('change',async function(){
   var f=$('bkIn').files[0];$('bkIn').value='';if(!f)return;
   var data;try{data=JSON.parse(await f.text());}catch(e){toast('Ese archivo no es una copia válida.');return;}
@@ -2351,7 +2395,7 @@ if(window.IntersectionObserver){
 }
 
 // ================= persistence =================
-function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify({t:state.t,mats:state.mats,printers:state.printers,list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses}));}catch(e){}try{renderBkWarn();}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify({t:state.t,mats:state.mats,printers:state.printers,list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses}));}catch(e){}try{renderBkWarn();}catch(e){}autoBkSoon();}
 function loadLocal(){
   try{var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');
     if(d){state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];}}catch(e){}
@@ -2377,7 +2421,7 @@ $('themeSel').addEventListener('change',function(){var t=$('themeSel').value;try
 var CACHE_KEY='quiron-cotizador-3d-cache',THUMB_KEY='quiron-cotizador-3d-cache-img';
 var cacheT;
 function saveCache(){
-  if(!gas)return;clearTimeout(cacheT);
+  if(!gas)return;clearTimeout(cacheT);autoBkSoon();
   cacheT=setTimeout(function(){
     try{localStorage.setItem(CACHE_KEY,JSON.stringify({t:state.t,mats:state.mats,printers:state.printers,
       list:state.list.map(function(q){var c=Object.assign({},q);delete c.thumb;return c;}),orders:state.orders,clients:state.clients,expenses:state.expenses,clientsOld:clientsOld,at:Date.now()}));}catch(e){}
