@@ -42,6 +42,14 @@ function configurar() {
   Logger.log('Tu CLAVE para el cotizador es: ' + clave());
   Logger.log('Listo. Ahora implementá como aplicación web.');
 }
+/** Si tu clave se filtró (por ejemplo, alguien vio el QR), ejecutá esta función: crea una clave nueva y la muestra
+ *  en el «Registro de ejecución». La anterior deja de funcionar al instante; conectá tus dispositivos con la nueva.
+ *  (Si escribiste una clave fija arriba, en CLAVE, cambiala ahí en lugar de usar esta función.) */
+function nuevaClave() {
+  if (CLAVE) { Logger.log('Tenés la clave escrita arriba (const CLAVE). Cambiala ahí y guardá.'); return; }
+  PropertiesService.getScriptProperties().setProperty('clave', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().slice(0, 8));
+  Logger.log('Tu CLAVE nueva es: ' + clave() + '  (la anterior ya no funciona)');
+}
 function clave() { return CLAVE || PropertiesService.getScriptProperties().getProperty('clave') || ''; }
 
 function doGet(e) {
@@ -106,7 +114,12 @@ function seguimiento(t) {
   const cfg = {};
   filas('Config').forEach(r => { try { cfg[r[0]] = JSON.parse(r[1]); } catch (e) {} });
   const taller = cfg.settings || {};
-  const pedidos = filas('Pedidos').map(r => leer(r[r.length - 1], r[0])).filter(o => o && n(o.client) === quien && o.status !== 'Cancelado');
+  // Los pedidos nuevos guardan el id del cliente de la agenda; los viejos (sin id) se buscan por nombre.
+  // (si el id es de un cliente que ya borraste de la agenda, también se busca por nombre).
+  const ids = {};
+  filas('Clientes').forEach(r => { ids[String(r[0])] = 1; });
+  const pedidos = filas('Pedidos').map(r => leer(r[r.length - 1], r[0]))
+    .filter(o => o && o.status !== 'Cancelado' && (o.clientId && ids[o.clientId] ? o.clientId === cli.id : n(o.client) === quien));
   const quiere = {};
   pedidos.forEach(o => (o.items || []).forEach(i => { if (!i.thumb && i.quoteId) quiere[i.quoteId] = 1; }));
   const imgs = {};
@@ -157,7 +170,9 @@ function doPost(e) {
     if (!lectura) lock.waitLock(25000);
     return json(Object.assign({ ok: true }, fn(req) || {}));
   } catch (err) {
-    return json({ ok: false, error: String((err && err.message) || err) });
+    console.error(err);                                   // el detalle queda en «Ejecuciones» del script, no se manda afuera
+    const m = String((err && err.message) || '');
+    return json({ ok: false, error: m === 'aviso' ? 'aviso' : 'servidor' });
   } finally {
     if (!lectura) try { lock.releaseLock(); } catch (e2) {}
   }

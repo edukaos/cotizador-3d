@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#081424">
 <script>/* La dirección oficial es cotizador.quiron3d.com: la copia de GitHub Pages lleva ahí, con la conexión y el tema. */
@@ -10,9 +11,9 @@
 if(location.hostname==='edukaos.github.io'){var m={},k=['quiron-cotizador-3d-nube','quiron-cotizador-3d-tema'];
 for(var i=0;i<k.length;i++){var v=localStorage.getItem(k[i]);if(v)m[k[i]]=v;}
 location.replace('https://'+H+'/'+(Object.keys(m).length?'#migrar='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(m))))):''));return;}
-var g=location.hash.match(/^#migrar=(.+)$/);if(g){var d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(g[1])))));
+var g=location.hash.match(/^#migrar=(.+)$/);if(g&&/^https:\/\/edukaos\.github\.io\//.test(document.referrer)){/* solo si viene de la copia vieja de GitHub: un link armado no puede cambiar tu conexión */var d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(g[1])))));
 for(var n in d)if(/^quiron-cotizador-3d-/.test(n)&&!localStorage.getItem(n))localStorage.setItem(n,d[n]);
-history.replaceState(null,'',location.pathname+location.search);}}catch(e){}})();</script>
+history.replaceState(null,'',location.pathname+location.search);}else if(location.hash.indexOf('#migrar=')===0)history.replaceState(null,'',location.pathname+location.search);}catch(e){}})();</script>
 <script>(function(){try{var t=localStorage.getItem("quiron-cotizador-3d-tema");if(t&&t!=="auto")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -782,8 +783,8 @@ var CFG_KEY='quiron-cotizador-3d-nube';
 var UP_MAX=15*1024*1024;
 var DRIVE='Google Drive', CAL='Google Calendar', FOLDER_NAME='Quirón 3D – Pedidos';
 var DRIVE_MAX=10*1024*1024, ASSET_MAX=20*1024*1024;
-var THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-var JSZIP_URL='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+var THREE_URL='js/lib/three-r128.min.js';   // librerías servidas desde el propio cotizador (no dependen de otro sitio)
+var JSZIP_URL='js/lib/jszip-3.10.1.min.js';
 var STATUSES=['Presupuesto','Confirmado','En producción','Listo','Entregado','Cancelado'];
 var T_DEFAULT={kwh:'150',laborRate:'8000',failPct:'10',marginPct:'100',feePct:'0',
   roundTo:'100',minPrice:'0',d1q:'0',d1p:'0',d2q:'0',d2p:'0',hoursPerDay:'10',bufferDays:'2',calOn:'1',
@@ -816,6 +817,7 @@ function fmtSize(b){return b>1048576?(b/1048576).toFixed(1).replace('.',',')+' M
 function dec(v,d){return Number(v).toFixed(d).replace('.',',');}
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(attrs[k]==null)continue;if(k==='text')e.textContent=attrs[k];else e.setAttribute(k,attrs[k]);}(kids||[]).forEach(function(c){if(c!=null&&c!==false)e.appendChild(typeof c==='string'?document.createTextNode(c):c);});return e;}
+function safeUrl(u){u=String(u||'');return /^https:\/\//i.test(u)?u:'';}   // solo links https (una copia trucha no puede meter javascript:)
 function ext(name){var m=/\.([a-z0-9]+)$/i.exec(name||'');return m?m[1].toLowerCase():'';}
 function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -1234,8 +1236,8 @@ function attLinks(atts){
   if(!atts||!atts.length)return null;
   var box=el('div',{class:'att'});
   atts.forEach(function(f){
-    var vis=(f.kind==='image'&&f.where==='claude')?el('img',{src:f.url,alt:''}):el('span',{class:'tag',text:(ext(f.name)||'arch').toUpperCase().slice(0,4)});
-    box.appendChild(el('a',{href:f.url,target:'_blank',rel:'noopener',title:f.name+(f.where==='drive'?' (Google Drive)':'')},[vis,el('span',{text:f.name})]));
+    var vis=(f.kind==='image'&&f.where==='claude'&&safeUrl(f.url))?el('img',{src:f.url,alt:''}):el('span',{class:'tag',text:(ext(f.name)||'arch').toUpperCase().slice(0,4)});
+    if(!safeUrl(f.url))return;box.appendChild(el('a',{href:f.url,target:'_blank',rel:'noopener',title:f.name+(f.where==='drive'?' (Google Drive)':'')},[vis,el('span',{text:f.name})]));
   });
   return box;
 }
@@ -1528,7 +1530,7 @@ $('oAddSel').onclick=function(){
   state.sel={};renderList();renderOrderForm();
 };
 function orderBody(d){
-  var b={client:String(d.client||'').trim(),contact:d.contact||'',due:d.due||'',status:d.status||'Presupuesto',shipping:String(d.shipping||''),notes:d.notes||'',
+  var b={client:String(d.client||'').trim(),clientId:d.clientId||null,contact:d.contact||'',due:d.due||'',status:d.status||'Presupuesto',shipping:String(d.shipping||''),notes:d.notes||'',
     payments:payments(d).filter(function(p){return num(p.amount);}).map(function(p){var q={date:p.date||today(),amount:num(p.amount),note:p.note||''};if(p.group){q.group=p.group;q.groupTotal=num(p.groupTotal);}if(p.receipt)q.receipt=p.receipt;return q;}),
     items:(d.items||[]).map(function(i){return {quoteId:i.quoteId||null,name:i.name,material:i.material||'',priceUnit:num(i.priceUnit),costUnit:Math.round(iCostU(i)),hoursUnit:num(i.hoursUnit),gramsUnit:iGramsU(i),qty:iQty(i),discPct:num(i.discPct),thumb:i.thumb||undefined};}),
     feePct:d.feePct!=null?num(d.feePct):num(state.t.feePct),
@@ -1553,7 +1555,7 @@ $('oSave').onclick=async function(){
   var btn=$('oSave');
   if(JSON.stringify(orderBody(oDraft)).length>45000){err.textContent='El pedido tiene demasiadas imágenes propias para guardarse. Volvé a usar la de la lista en alguna pieza.';err.hidden=false;return;}
   btn.disabled=true;
-  try{var id=oDraft.id||uid('o'),body=orderBody(oDraft);await writeOrder(id,body);state.sel={};renderList();closeOrder();toast('Pedido de '+body.client+' guardado');syncCal(id,body);ensureClient(body.client,body.contact);}
+  try{var id=oDraft.id||uid('o'),body=orderBody(oDraft),cl=await ensureClient(body.client,body.contact);body.clientId=cl&&cl.id||null;await writeOrder(id,body);state.sel={};renderList();closeOrder();toast('Pedido de '+body.client+' guardado');syncCal(id,body);}
   catch(e){err.textContent=e&&e.code==='quota_exceeded'?'Se llegó al máximo de registros. Eliminá pedidos viejos.':'No se pudo guardar el pedido. Probá de nuevo.';err.hidden=false;}
   btn.disabled=false;
 };
@@ -1791,15 +1793,16 @@ async function setNotice(n,status,amount){
   await api('resolveNotice',{id:n.id,status:status,amount:amount||0});
   n.status=status;n.resolvedAt=new Date().toISOString();if(amount)n.accepted=amount;saveCache();renderNotices();
 }
+function noticeClient(n){var c=n.clientId&&state.clients.find(function(x){return x.id===n.clientId;});return c?c.name:n.client;}
 function reviewNotice(n){
-  var os=ordersOfClient(n.client),saldo=os.reduce(function(a,o){return a+oTotals(o).saldo;},0);
+  var os=ordersOfClient(noticeClient(n)),saldo=os.reduce(function(a,o){return a+oTotals(o).saldo;},0);
   var a=el('input',{id:'nv-a',type:'number',step:'any',min:'0',inputmode:'decimal'});a.value=Math.min(n.amount,saldo)||n.amount;
   var pv=el('div',{class:'cpv'});
   function preview(){pv.innerHTML='';var v=num(a.value);if(!v)return;var al=allocate(os,v);
     al.parts.forEach(function(x){pv.appendChild(el('div',{class:'cpr'},[el('span',null,[x.o.items.map(function(i){return iQty(i)+'× '+i.name;}).join(', '),el('span',{class:'hint',style:'display:block;font-size:12px',text:'Entrega '+fmtDate(x.o.due)+' · saldo '+money(x.saldo)})]),el('b',{class:'mono',text:money(x.part)})]));});
     if(al.left>0)pv.appendChild(el('p',{class:'err',text:'Supera lo que debe por '+money(al.left)+'.'}));}
   a.oninput=preview;preview();
-  var rec=n.receipt&&n.receipt.url?el('a',{class:'btn sm',href:n.receipt.url,target:'_blank',rel:'noopener',text:'Ver comprobante'}):null;
+  var rec=n.receipt&&safeUrl(n.receipt.url)?el('a',{class:'btn sm',href:n.receipt.url,target:'_blank',rel:'noopener',text:'Ver comprobante'}):null;
   var rej=el('button',{type:'button',class:'linkbtn',text:'Rechazar este pago'});
   rej.onclick=function(){armConfirm(rej,'rj'+n.id,'Tocá de nuevo: el cliente va a ver «No se pudo confirmar»',async function(){$('genDlg').close();try{await setNotice(n,'rechazado');toast('Pago rechazado');}catch(e){toast('No se pudo guardar. Revisá la conexión.');}});};
   var g=el('div',{class:'grid'},[el('div',{class:'f wide'},[el('label',{for:'nv-a',text:'Monto a registrar'}),el('div',{class:'box'},[a,el('span',{text:'$'})])])]);
@@ -1808,7 +1811,7 @@ function reviewNotice(n){
       if(!v){e.textContent='Poné el monto.';e.hidden=false;return false;}
       if(Math.round(v)>Math.round(saldo)){e.textContent='Es más que el saldo ('+money(saldo)+'). Bajá el monto.';e.hidden=false;return false;}return true;}});
   p.then(async function(ok){
-    if(!ok)return;var v=Math.round(num(a.value)),al=allocate(ordersOfClient(n.client),v),grp=uid('pg'),done=0;
+    if(!ok)return;var v=Math.round(num(a.value)),al=allocate(ordersOfClient(noticeClient(n)),v),grp=uid('pg'),done=0;
     for(var i=0;i<al.parts.length;i++){var x=al.parts[i];
       var pay={date:n.date||today(),amount:x.part,note:'Avisado por el cliente'+(n.note?': '+n.note:''),group:grp,groupTotal:v};if(n.receipt)pay.receipt={name:n.receipt.name,url:n.receipt.url};
       var b=orderBody(Object.assign({},x.o,{payments:payments(x.o).concat([pay])}));
@@ -1873,7 +1876,7 @@ function clientPayments(orders){
   });});
   return list.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
 }
-function ordersOfClient(name){var k=normName(name);return state.orders.filter(function(o){return normName(o.client)===k&&o.status!=='Cancelado';});}
+function ordersOfClient(name){var k=normName(name),c=findClient(name);return state.orders.filter(function(o){return isClientOrder(o,c,k)&&o.status!=='Cancelado';});}
 function allocate(orders,amount){
   var os=orders.filter(function(o){return oTotals(o).saldo>0;}).sort(function(a,b){return (a.due||'9999').localeCompare(b.due||'9999')||(a.createdAt||'').localeCompare(b.createdAt||'');});
   var rem=Math.round(amount),out=[];
@@ -1928,7 +1931,7 @@ function renderClientPays(name){
   if(!list.length)det.appendChild(el('p',{class:'hint',text:'Todavía no hay pagos. Con «Registrar pago» anotás cada pago con su fecha.'}));
   list.forEach(function(x){
     var acts=el('span',{class:'xa'});
-    if(x.receipt&&x.receipt.url)acts.appendChild(el('a',{class:'linkbtn',href:x.receipt.url,target:'_blank',rel:'noopener',text:'Comprobante'}));
+    if(x.receipt&&safeUrl(x.receipt.url))acts.appendChild(el('a',{class:'linkbtn',href:x.receipt.url,target:'_blank',rel:'noopener',text:'Comprobante'}));
     if(canWrite){var db_=iconBtn('del','Borrar el pago del '+fmtDate(x.date),'del');db_.onclick=function(){armConfirm(db_,x.key,'Tocá de nuevo para borrar este pago'+(x.n>1?' de los '+x.n+' pedidos':''),function(){removeClientPayment(name,x);});};acts.appendChild(db_);}
     det.appendChild(el('div',{class:'cpr'},[el('span',null,[el('b',{text:fmtDate(x.date,true)}),el('span',{class:'hint',style:'display:block;font-size:12px',text:[x.note,x.n>1?'repartido en '+x.n+' pedidos':''].filter(Boolean).join(' · ')||'Pago'})]),
       el('span',{class:'xa'},[el('b',{class:'mono',text:money(x.amount)}),acts])]));
@@ -2097,7 +2100,7 @@ function findClient(name){var k=normName(name);return k?state.clients.find(funct
 function clientContact(c){return c.whatsapp||c.instagram||c.email||'';}
 function contactToClient(contact){var s=String(contact||'').trim(),o={};if(!s)return o;
   if(/^@/.test(s))o.instagram=s;else if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s))o.email=s;else if(s.replace(/\D/g,'').length>=6)o.whatsapp=s;else o.notes=s;return o;}
-function clientOrders(c){var k=normName(c.name);return state.orders.filter(function(o){return normName(o.client)===k&&o.status!=='Cancelado';});}
+function clientOrders(c){var k=normName(c.name);return state.orders.filter(function(o){return isClientOrder(o,c,k)&&o.status!=='Cancelado';});}
 async function writeClient(c){
   c=Object.assign({},c);var now=new Date().toISOString();c.updatedAt=now;if(!c.createdAt)c.createdAt=now;if(!c.id)c.id=uid('c');delete c.localOnly;
   if(gas&&!clientsOld){var d=Object.assign({},c);delete d.id;
@@ -2110,10 +2113,19 @@ async function removeClient(c){
   state.clients=state.clients.filter(function(x){return x.id!==c.id;});if(!gas)saveLocal();else saveCache();renderClients();
   if(gas&&!clientsOld)try{await api('deleteClient',{id:c.id});}catch(e){toast('No se pudo borrar en tu Google.');}
 }
-function ensureClient(name,contact){
-  name=String(name||'').trim();if(!name)return;var c=findClient(name),info=contactToClient(contact);
-  if(!c){writeClient(Object.assign({name:name},info)).catch(function(){});return;}
-  if(!clientContact(c)&&(info.whatsapp||info.instagram||info.email))writeClient(Object.assign({},c,info)).catch(function(){});
+/* Devuelve el cliente de la agenda con ese nombre (lo crea si no está). Si no se puede guardar, devuelve null y el pedido se guarda igual. */
+async function ensureClient(name,contact){
+  name=String(name||'').trim();if(!name)return null;var c=findClient(name),info=contactToClient(contact);
+  try{
+    if(!c)return await writeClient(Object.assign({name:name},info));
+    if(!clientContact(c)&&(info.whatsapp||info.instagram||info.email))return await writeClient(Object.assign({},c,info));
+  }catch(e){return c||null;}
+  return c;
+}
+/* ¿El pedido es de este cliente? Por id si el pedido lo tiene (y ese cliente sigue en la agenda); si no, por nombre. */
+function isClientOrder(o,c,k){
+  if(o.clientId&&state.clients.some(function(x){return x.id===o.clientId;}))return !!c&&o.clientId===c.id;
+  return normName(o.client)===k;
 }
 function clientForm(c){
   c=c||{};var ins={},g=el('div',{class:'cform'});
@@ -2124,7 +2136,7 @@ function clientForm(c){
 }
 async function editClient(c){
   var fm=clientForm(c);
-  var p=ask(c?'Editar cliente':'Nuevo cliente',[fm.node,c?'Cambiar el nombre no cambia los pedidos que ya están hechos.':null],c?'Guardar':'Agregar',{validate:function(){
+  var p=ask(c?'Editar cliente':'Nuevo cliente',[fm.node,c?'Si le cambiás el nombre, también cambia en sus pedidos y su link sigue andando.':null],c?'Guardar':'Agregar',{validate:function(){
     var n=fm.ins.name.value.trim(),o=findClient(n);
     if(!n){$('genErr').textContent='Poné el nombre.';$('genErr').hidden=false;fm.ins.name.focus();return false;}
     if(o&&(!c||o.id!==c.id)){$('genErr').textContent='Ya tenés un cliente con ese nombre.';$('genErr').hidden=false;return false;}
@@ -2132,7 +2144,12 @@ async function editClient(c){
   setTimeout(function(){fm.ins.name.focus();},50);
   if(!(await p))return;
   var d=Object.assign({},c||{});C_FIELDS.forEach(function(f){d[f[0]]=fm.ins[f[0]].value.trim();});
-  try{await writeClient(d);toast(c?'Cliente guardado':'«'+d.name+'» agregado a tu agenda');}catch(e){toast('No se pudo guardar el cliente.');}
+  var mine=c?clientOrders(c):[];
+  try{d=await writeClient(d);}catch(e){toast('No se pudo guardar el cliente.');return;}
+  var n=0,renamed=c&&d.name!==c.name;
+  if(c)for(var i=0;i<mine.length;i++){var o=mine[i];if(o.client===d.name&&o.clientId===d.id)continue;
+    try{await writeOrder(o.id,orderBody(Object.assign({},o,{client:d.name,clientId:d.id})));n++;}catch(e){}}
+  toast(!c?'«'+d.name+'» agregado a tu agenda':renamed&&n?'Cliente guardado. Nombre cambiado en '+n+(n===1?' pedido':' pedidos')+'.':'Cliente guardado');
 }
 function renderClients(){
   if(!$('clientsDlg').open)return;
@@ -2493,14 +2510,14 @@ setInterval(function(){if(document.visibilityState==='visible'&&gas&&!oDraft&&!s
 // --- conectar otro dispositivo con un QR (sin copiar la URL ni la clave) ---
 function b64u(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function unb64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)));}
-function loadQrLib(){return window.qrcode?Promise.resolve():new Promise(function(res,rej){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+function loadQrLib(){return window.qrcode?Promise.resolve():new Promise(function(res,rej){var s=document.createElement('script');s.src='js/lib/qrcode-1.4.4.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
 $('c-dev').onclick=async function(){
   if(!gas)return;
   var link='https://cotizador.quiron3d.com/#conectar='+b64u(JSON.stringify({u:gas.url,k:gas.key}));
   var box=el('div',{class:'qrbox',text:'Generando el código…'});
   $('cloudDlg').close();
   ask('Conectar otro dispositivo',['Escaneá este código con la cámara del celular o de la otra compu. Se abre el cotizador y queda conectado a tu Google, sin copiar la URL ni la clave.',box,
-    'No le muestres este código a nadie: quien lo escanee puede ver y cambiar tus datos. Si alguna vez pasa, cambiá la clave del script.'],'Listo').then(function(){$('genCancel').hidden=false;});
+    'No le muestres este código a nadie: quien lo escanee puede ver y cambiar tus datos. Si alguna vez pasa, en tu script de Google ejecutá la función «nuevaClave», y conectá de nuevo tus dispositivos con la clave nueva.'],'Listo').then(function(){$('genCancel').hidden=false;});
   $('genCancel').hidden=true;
   try{await loadQrLib();var q=qrcode(0,'M');q.addData(link);q.make();box.innerHTML=q.createSvgTag({cellSize:5,margin:3,scalable:true});}
   catch(e){box.textContent='No se pudo generar el código. Revisá tu conexión.';}
