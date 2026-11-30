@@ -11,7 +11,9 @@ Calculadora de costos de impresión 3D con lista de precios, pedidos, pagos y pr
 - Piezas por placa, varias impresoras, catálogo de materiales, comisión de cobro, precio mínimo, redondeo y descuentos por cantidad.
 - Lista de precios con duplicar y **actualizar precios** cuando cambian tus costos.
 - **Pedidos:** cliente, fecha de entrega sugerida, estados, envío, pagos parciales, saldo y presupuesto en imagen.
-- **Resumen del mes:** ventas, costos, comisiones, ganancia, lo cobrado, piezas más vendidas y mejores clientes.
+- **Resumen del mes:** ventas, costos, comisiones, gastos del taller, ganancia con margen y por hora de impresión, comparación con el mes anterior, gráfico de 6 meses, lo cobrado y por cobrar, piezas más vendidas y mejores clientes.
+- **Clientes:** agenda con los datos de cada cliente, que se completan solos al armar un pedido.
+- **Resumen para el cliente:** todos sus pedidos en una imagen o un PDF para compartir.
 - Copia de seguridad en un archivo.
 
 Sin configurar nada, todo se guarda **solo en el navegador** de quien la usa.
@@ -40,6 +42,7 @@ Si después cambiás el código del script: **Implementar › Gestionar implemen
 - Hoja **Cotizaciones**: pieza, material, impresora, gramos, tiempo, costo, precio y links a los archivos.
 - Hoja **Pedidos**: cliente, contacto, entrega, estado, total, cobrado, saldo, envío, piezas y notas.
 - Hoja **Clientes**: tu agenda (nombre, WhatsApp, Instagram, mail, dirección y notas).
+- Hoja **Gastos**: gastos del taller que no son de un pedido (filamento, repuestos, publicidad). Se restan de la ganancia del mes.
 - Hojas ocultas **Config** e **Imagenes**: tu taller y las miniaturas de las piezas.
 - Carpeta de Drive **Quirón 3D – Pedidos** con los STL, gcode y fotos (hasta 15 MB por archivo).
 - Eventos de día completo en tu Calendar con la fecha de entrega y aviso el día anterior.
