@@ -44,8 +44,8 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:24px 4px 10px}
 .trk div{font-size:12px;color:var(--mut);text-align:center;line-height:1.2;opacity:.75}
 .trk div::before{content:"";display:block;height:7px;border-radius:4px;background:var(--soft);margin-bottom:6px}
 .trk .on{color:var(--ink);font-weight:600;opacity:1}
-.trk .on::before{background:var(--sun)}
-.trk .now::before{background:linear-gradient(90deg,var(--sun) 55%,var(--soft) 55%)}
+.trk .on::before{background:var(--c)}
+.trk .now::before{background:linear-gradient(90deg,var(--c) 55%,var(--soft) 55%)}
 .ot{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 .ot b{font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
 .pays{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 16px}
@@ -77,7 +77,7 @@ details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:6
 <script>
 (function(){
 'use strict';
-var STEPS=['Confirmado','En producción','Listo','Entregado'];
+var STEPS=['Confirmado','En producción','Listo','Entregado'],SC=['#E5484D','#F28C28','#F5C451','#30A46C'];
 var app=document.getElementById('app'),data=null,timer=null,busy=false;
 function q(){var h=location.hash.replace(/^#/,''),o={};h.split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)o[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1));});return o;}
 var P=q();
@@ -96,7 +96,7 @@ function card(o){
   var items=o.items.map(function(i){var src=i.img&&data.thumbs?safeImg(data.thumbs[i.img]||''):'';
     return '<div class="it">'+(src?'<img class="th" alt="" src="'+src+'">':'<span class="th" aria-hidden="true"></span>')+
       '<span>'+i.qty+'× '+esc(i.name)+'<small>'+money(i.unit)+' c/u'+(i.disc?' · −'+i.disc+'%':'')+'</small></span><span class="m">'+money(i.line)+'</span></div>';}).join('');
-  var trk=pres?'':'<div class="trk" aria-label="Etapa: '+esc(o.status)+'">'+STEPS.map(function(s,j){return '<div class="'+(j<k?'on':j===k?(j===1?'on now':'on'):'')+'">'+s+'</div>';}).join('')+'</div>';
+  var trk=pres?'':'<div class="trk" aria-label="Etapa: '+esc(o.status)+'">'+STEPS.map(function(s,j){return '<div style="--c:'+SC[j]+'" class="'+(j<k?'on':j===k?(j===1?'on now':'on'):'')+'">'+s+'</div>';}).join('')+'</div>';
   var foot='<div class="ot"><span class="mut">'+(o.shipping?'Envío '+money(o.shipping)+' · ':'')+(t.saldo?(t.paid?'Pagaste '+money(t.paid):'Sin pagos todavía'):'<span class="paid">Pagado</span>')+'</span><span>Total <b>'+money(t.total)+'</b></span></div>';
   return '<div class="ord">'+head+items+trk+foot+'</div>';
 }
