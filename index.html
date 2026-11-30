@@ -404,13 +404,6 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="hright">
       <div class="alert" id="alert" role="status" hidden><span class="dot"></span><span id="alertTxt"></span></div>
       <div class="bkwarn" id="bkWarn" hidden><span id="bkWarnTxt"></span><button type="button" class="btn sm primary" id="bkNow">Descargar copia</button><button type="button" class="btn sm" id="bkLater">Más tarde</button></div>
-      <label for="themeSel" class="sr">Tema de colores</label>
-      <select id="themeSel" class="sel themesel" title="Tema de colores">
-        <option value="auto">Tema: automático</option>
-        <option value="light">Tema: claro</option>
-        <option value="dark">Tema: oscuro</option>
-        <option value="dim">Tema: oscuro suave</option>
-      </select>
       <button type="button" class="btn" id="openCloud"><span class="dot" id="cloudDot" style="background:var(--muted)"></span><span id="cloudLbl">Conectar con Google</span></button>
       <button type="button" class="btn" id="openTaller">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
@@ -672,6 +665,11 @@ dialog.sheet{border-radius:24px 0 0 24px}
       </div>
       <div class="grid" id="tg-msg"></div>
       <p class="hint">La seña y la validez aparecen en el presupuesto y en el mensaje. Dejá la seña en 0 para no pedirla.</p>
+    </div>
+    <div class="dsec">
+      <h3>Apariencia</h3>
+      <div class="grid"><div class="f"><label for="themeSel">Tema de colores</label>
+        <select id="themeSel" class="sel"><option value="auto">Automático (como tu dispositivo)</option><option value="light">Claro</option><option value="dark">Oscuro</option><option value="dim">Oscuro suave</option></select></div></div>
     </div>
     <div class="dsec">
       <h3>Copia de seguridad</h3>
@@ -1222,7 +1220,7 @@ async function uploadOne(p,prefix){
 function calSummary(o){return (o.status==='Entregado'?'[Entregado] ':o.status==='Listo'?'[Listo] ':'')+'Entrega: '+o.client+' ('+(state.t.bizName||'Quirón 3D')+')';}
 function calDesc(o){
   var t=oTotals(o),l=o.items.map(function(i){return iQty(i)+'× '+i.name+' — '+money(iLine(i));});
-  if(num(o.shipping))l.push('Envío/embalaje — '+money(o.shipping));
+  if(num(o.shipping))l.push('Envío / embalaje — '+money(o.shipping));
   l.push('','Total: '+money(t.total),'Cobrado: '+money(t.paid),'Saldo: '+money(t.saldo));
   if(o.contact)l.push('','Contacto: '+o.contact);
   if(o.notes)l.push('','Notas: '+o.notes);
@@ -1244,7 +1242,7 @@ function attLinks(atts){
 function renderList(){
   var q=state.query.trim().toLowerCase();
   var vis=state.list.filter(function(it){return !q||(it.name+' '+(it.material||'')).toLowerCase().indexOf(q)!==-1;});
-  $('empty').hidden=state.list.length>0;$('tw').hidden=state.list.length===0;$('repriceBtn').hidden=!state.list.length||!canWrite;$('catBtn').hidden=!state.list.length;
+  $('empty').hidden=state.list.length>0;$('tw').hidden=state.list.length===0;$('repriceBtn').hidden=!state.list.length||!canWrite;$('mkOrder').hidden=!state.list.length;$('catBtn').hidden=!state.list.length;
   $('noMatch').hidden=!(state.list.length&&!vis.length);$('noMatch').textContent='Ninguna pieza coincide con «'+state.query+'».';
   var tb=$('tbody');tb.innerHTML='';
   vis.forEach(function(it){
@@ -1712,7 +1710,7 @@ function buildMsg(o,kind){
   }else{
     lines=['¡Hola '+name+'! Te paso el detalle de tu pedido'+(biz?' en '+biz:'')+':',''];items();
     lines.push('','*Total: '+money(t.total)+'*');
-    if(t.paid)lines.push('Ya abonado: '+money(t.paid),'Saldo: '+money(t.saldo));
+    if(t.paid)lines.push('Ya pagado: '+money(t.paid),'Saldo: '+money(t.saldo));
     var dep=depositOf(o);if(dep)lines.push('Para confirmarlo, la seña es de '+money(dep)+' ('+num(state.t.depositPct)+'%).');
     if(o.due)lines.push('','Entrega estimada: '+fmtDate(o.due,true)+'.');
     var vu=(o.status||'Presupuesto')==='Presupuesto'?validUntil(o):'';if(vu)lines.push('Este presupuesto vale hasta el '+fmtDate(vu,true)+'.');
@@ -1771,7 +1769,7 @@ async function drawBudget(o){
   y+=24;rr(x,P,y,W-2*P,120,18);x.fillStyle=BR.sunSoft;x.fill();
   x.fillStyle=BR.sunInk;x.font='600 28px '+SANS;x.fillText('Total',P+32,y+72);
   x.fillStyle=BR.navy;x.font='700 52px '+MONO;x.textAlign='right';x.fillText(money(t.total),W-P-32,y+80);x.textAlign='left';y+=144;
-  if(t.paid){row('Abonado',money(t.paid));row('Saldo',money(t.saldo),true);}
+  if(t.paid){row('Pagado',money(t.paid));row('Saldo',money(t.saldo),true);}
   var dep=depositOf(o);if(dep)row('Seña para confirmar ('+num(state.t.depositPct)+'%)',money(dep),true);
   y+=10;
   function note(txt,bold){x.fillStyle=bold?BR.ink:'#33496A';x.font=(bold?'600 ':'400 ')+'26px '+SANS;x.fillText(fit(x,txt,W-2*P),P,y+30);y+=46;}
@@ -2004,14 +2002,14 @@ async function drawSummary(orders){
     x.fillStyle=BR.line;x.fillRect(L,cy+8,R-L,2);
     x.fillStyle=BR.ink;x.font='600 26px '+SANS;x.fillText('Total del pedido',L,cy+52);
     x.font='700 30px '+MONO;x.textAlign='right';x.fillText(money(t.total),R,cy+54);x.textAlign='left';cy+=76;
-    if(t.paid){x.fillStyle=BR.muted;x.font='400 22px '+SANS;x.textAlign='right';x.fillText('Abonado '+money(t.paid)+' · Saldo '+money(t.saldo),R,cy+18);x.textAlign='left';}
+    if(t.paid){x.fillStyle=BR.muted;x.font='400 22px '+SANS;x.textAlign='right';x.fillText('Pagado '+money(t.paid)+' · Saldo '+money(t.saldo),R,cy+18);x.textAlign='left';}
     y+=h+28;breaks.push(y-14);
   });
   function row(label,val,bold){x.fillStyle=bold?BR.ink:'#33496A';x.font=(bold?'600 ':'400 ')+'26px '+SANS;x.fillText(label,P,y+34);x.font='600 28px '+MONO;x.textAlign='right';x.fillText(val,W-P,y+34);x.textAlign='left';y+=54;}
   y+=8;rr(x,P,y,W-2*P,120,18);x.fillStyle=BR.sunSoft;x.fill();
   x.fillStyle=BR.sunInk;x.font='600 28px '+SANS;x.fillText(orders.length>1?'Total de los '+orders.length+' pedidos':'Total',P+32,y+72);
   x.fillStyle=BR.navy;x.font='700 52px '+MONO;x.textAlign='right';x.fillText(money(tot),W-P-32,y+80);x.textAlign='left';y+=144;
-  if(paid){row('Abonado',money(paid));row('Saldo',money(Math.max(0,tot-paid)),true);}
+  if(paid){row('Pagado',money(paid));row('Saldo',money(Math.max(0,tot-paid)),true);}
   var cps=clientPayments(orders).slice(0,20).reverse();
   if(cps.length){y+=12;x.fillStyle=BR.ink;x.font='600 26px '+SANS;x.fillText('Pagos recibidos',P,y+30);y+=50;
     cps.forEach(function(cp){x.fillStyle='#33496A';x.font='400 24px '+SANS;x.fillText(fit(x,fmtDate(cp.date,true)+(cp.note?' · '+cp.note:''),W-2*P-220),P,y+28);
@@ -2426,6 +2424,16 @@ $('bkIn').addEventListener('change',async function(){
   for(var kx=0;kx<(data.expenses||[]).length;kx++){try{await writeExpense(data.expenses[kx]);n++;}catch(e){}}
   renderAll();toast('Copia restaurada ('+n+' registros).',6000);
 });
+
+// ================= precios con punto de miles =================
+/* En los campos de plata, «25.000» el navegador lo toma como 25. Si tiene forma de miles, se pasa a 25000 y se avisa. */
+document.addEventListener('change',function(e){
+  var i=e.target;if(!i||i.tagName!=='INPUT'||i.type!=='number')return;
+  var bx=i.closest('.box'),u=bx&&bx.querySelector('span'),isMoney=(u&&/\$/.test(u.textContent))||/precio|costo|monto|pago/i.test(i.getAttribute('aria-label')||'');
+  if(!isMoney||!/^\d{1,3}(\.\d{3})+$/.test(i.value))return;
+  var was=i.value;i.value=i.value.replace(/\./g,'');i.dispatchEvent(new Event('input',{bubbles:true}));
+  toast('Tomé «'+was+'» como '+money(num(i.value))+'.',5000);
+},true);
 
 // ================= mobile price bar =================
 if(window.IntersectionObserver){

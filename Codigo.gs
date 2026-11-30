@@ -56,7 +56,7 @@ function doGet(e) {
   // Ojo: Google reserva el parámetro «c» en las aplicaciones web, por eso el token viaja como «t».
   const c = e && e.parameter && (e.parameter.t || e.parameter.c);
   if (c) {
-    try { return json(seguimiento(String(c))); } catch (err) { return json({ ok: false, error: 'servidor' }); }
+    try { return json(seguimiento(String(c), !!e.parameter.ni)); } catch (err) { return json({ ok: false, error: 'servidor' }); }
   }
   return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, version: 2, mensaje: 'El servidor del cotizador está funcionando.' });
 }
@@ -106,7 +106,7 @@ function avisarPago(req) {
 /* ---------- link de seguimiento para clientes (solo lectura) ----------
  * Cada cliente de la agenda puede tener un «token» largo y al azar. Con ese token se ven solo
  * sus pedidos: piezas, precios, estado, entrega y pagos. Nunca costos, notas ni otros clientes. */
-function seguimiento(t) {
+function seguimiento(t, sinImagenes) {   // sinImagenes: el link ya las tiene, solo manda los datos
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return { ok: false, error: 'link' };
   const cli = clientePorToken(t);
   if (!cli) return { ok: false, error: 'link' };
@@ -147,7 +147,7 @@ function seguimiento(t) {
     .map(a => ({ amount: a.amount, date: a.date, note: a.note || '', status: a.status }));
   return {
     ok: true, client: cli.name, notices: notices, notify: 1, biz: taller.bizName || 'Quirón 3D', contact: taller.bizContact || '', payInfo: taller.payInfo || '',
-    orders: orders, thumbs: thumbs, at: new Date().toISOString()
+    orders: orders, thumbs: sinImagenes ? {} : thumbs, at: new Date().toISOString()
   };
 }
 

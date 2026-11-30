@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F3F6FB;--ink:#10213A;--mut:#5A6C86;--line:#DCE3ED;--card:#fff;--soft:#EEF2F8;--sun:#F5C451;--sunSoft:#FFF4D6;--sunInk:#5A3A00;--navy:#10213A;--ok:#1F7A4D}
-@media(prefers-color-scheme:dark){:root{--bg:#0B1626;--ink:#E8EEF7;--mut:#9DB0C9;--line:#22344F;--card:#12223A;--soft:#1A2C47;--sunSoft:#3A2E10;--sunInk:#FFE3A0;--ok:#5FD39A}}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1626;--ink:#E8EEF7;--mut:#9DB0C9;--line:#22344F;--card:#12223A;--soft:#1A2C47;--sunSoft:#3A2E10;--sunInk:#FFE3A0;--ok:#5FD39A;--no:#FF8A80}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,sans-serif}
@@ -57,7 +57,7 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:24px 4px 10px}
 .pay b{font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
 .how{background:var(--sunSoft);color:var(--sunInk);border-radius:16px;padding:14px 16px;margin-top:16px;font-size:14px}
 .how b{display:block;font:600 16px "IBM Plex Mono",ui-monospace,monospace;color:var(--ink);margin-top:3px;overflow-wrap:anywhere}
-.how button{margin-top:10px;font:600 14px inherit;font-family:inherit;border:0;border-radius:10px;background:var(--navy);color:#fff;padding:9px 14px;cursor:pointer}
+.how button{margin-top:10px;font:600 14px "IBM Plex Sans",system-ui,sans-serif;border:0;border-radius:10px;background:var(--navy);color:#fff;padding:9px 14px;cursor:pointer}
 .foot{text-align:center;font-size:13px;color:var(--mut);margin-top:22px}
 .foot a{color:inherit}
 details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:600;margin:20px 4px 10px}
@@ -72,7 +72,7 @@ details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:6
 .btn2{font:600 15px "IBM Plex Sans",system-ui,sans-serif;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:11px 16px;cursor:pointer}
 .chip{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;margin-top:3px}
 .chip.wait{background:var(--sunSoft);color:var(--sunInk)}
-.chip.no{background:rgba(229,72,77,.14);color:#C2322F}
+.chip.no{background:rgba(229,72,77,.14);color:var(--no,#C2322F)}
 dialog{border:0;border-radius:20px;padding:0;width:min(440px,calc(100vw - 24px));background:var(--card);color:var(--ink);box-shadow:0 24px 60px -20px rgba(0,0,0,.5)}
 dialog::backdrop{background:rgba(8,16,30,.55)}
 .dl{padding:20px}

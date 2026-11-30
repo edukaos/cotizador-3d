@@ -41,9 +41,9 @@ function card(o){
 function render(){
   var d=data,os=d.orders.slice();
   document.getElementById('biz').textContent=d.biz||'Tus pedidos';
-  document.getElementById('hi').textContent='Hola, '+(String(d.client||'').trim().split(/\s+/)[0]||'');
+  var fn=String(d.client||'').trim().split(/\s+/)[0]||'';document.getElementById('hi').textContent=fn?'Hola, '+fn:'Hola';
   document.getElementById('sub').textContent='Tus pedidos de impresión 3D';
-  document.title='Tus pedidos · '+(d.biz||'');
+  document.title='Tus pedidos'+(d.biz?' · '+d.biz:'');
   if(!os.length){msg('Todavía no hay pedidos','Cuando '+(d.biz||'el taller')+' cargue tu pedido, lo vas a ver acá.');return;}
   var conf=os.filter(function(o){return o.status!=='Presupuesto';});
   var total=0,paid=0;conf.forEach(function(o){var t=tot(o);total+=t.total;paid+=t.paid;});
@@ -59,7 +59,7 @@ function render(){
   if(pres.length)h+='<div class="due"><small>'+(pres.length===1?'Presupuesto para confirmar':pres.length+' presupuestos para confirmar')+'</small><div class="big">'+money(pres.reduce(function(a,o){return a+tot(o).total;},0))+'</div></div>';
   var nts=(d.notices||[]);
   if(nts.length)h+='<h2>Pagos que avisaste</h2><div class="pays">'+nts.map(function(n){return '<div class="pay"><span>'+esc(fdate(n.date,true)||'Pago')+(n.note?'<small class="mut">'+esc(n.note)+'</small>':'')+
-    '<br><span class="chip '+(n.status==='pendiente'?'wait">Esperando confirmación':'no">No se pudo confirmar, escribinos')+'</span></span><b>'+money(n.amount)+'</b></div>';}).join('')+'</div>';
+    '<br><span class="chip '+(n.status==='pendiente'?'wait">Esperando confirmación':'no">No se pudo confirmar. Escribinos.')+'</span></span><b>'+money(n.amount)+'</b></div>';}).join('')+'</div>';
   if(act.length)h+='<h2>'+(done.length?'En curso':'Tus pedidos')+'</h2>'+act.map(card).join('');
   if(done.length){var dh=done.map(card).join('');h+=act.length?'<details class="old"><summary>Entregados ('+done.length+')</summary>'+dh+'</details>':'<h2>Entregados</h2>'+dh;}
   var pays={},list=[];
@@ -75,7 +75,8 @@ function render(){
   var tb=document.getElementById('tell');if(tb)tb.onclick=function(){openTell(left);};
   var cp=document.getElementById('cp');
   if(cp)cp.onclick=function(){var s=d.payInfo;var ok=function(){cp.textContent='Copiado';setTimeout(function(){cp.textContent='Copiar';},1800);};
-    if(navigator.clipboard)navigator.clipboard.writeText(s).then(ok,function(){});};
+    var sel=function(){var r=document.createRange();r.selectNodeContents(document.getElementById('pi'));var w=getSelection();w.removeAllRanges();w.addRange(r);cp.textContent='Copialo a mano';setTimeout(function(){cp.textContent='Copiar';},2500);};
+    if(navigator.clipboard)navigator.clipboard.writeText(s).then(ok,sel);else sel();};
 }
 // --- avisar un pago ---
 var dlg=document.getElementById('pd');
@@ -121,14 +122,18 @@ async function send(){
 }
 function load(){
   if(busy||!URLS||!TOKEN_OK)return;busy=true;
-  fetch(URLS+'?t='+encodeURIComponent(P.c),{cache:'no-store',credentials:'omit'}).then(function(r){return r.json();}).then(function(r){
+  var light=!!(data&&!data.needImgs);   // las imágenes se piden la primera vez (o cuando aparece una nueva)
+  fetch(URLS+'?t='+encodeURIComponent(P.c)+(light?'&ni=1':''),{cache:'no-store',credentials:'omit'}).then(function(r){return r.json();}).then(function(r){
     busy=false;
-    if(r&&r.ok&&Array.isArray(r.orders)){data=clean(r);render();return;}
+    if(r&&r.ok&&Array.isArray(r.orders)){var old=data&&data.thumbs;data=clean(r);
+      if(light&&old)Object.keys(old).forEach(function(k){if(!data.thumbs[k])data.thumbs[k]=old[k];});
+      data.needImgs=data.orders.some(function(o){return o.items.some(function(i){return i.img&&!data.thumbs[i.img];});});
+      render();return;}
     if(r&&r.error==='link'){data=null;msg('Este link ya no funciona','Pedile a quien te lo mandó un link nuevo.');return;}
     if(!data)msg('No pudimos cargar tus pedidos','Probá de nuevo en un rato.');
   }).catch(function(){busy=false;if(!data)msg('No pudimos cargar tus pedidos','Revisá tu conexión y volvé a abrir el link.');});
 }
 if(!URLS||!TOKEN_OK)msg('Link incompleto','Abrí el link completo que te mandaron.');
-else{load();timer=setInterval(function(){if(!document.hidden)load();},60000);
+else{load();timer=setInterval(function(){if(!document.hidden)load();},180000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)load();});}
 })();
