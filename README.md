@@ -13,6 +13,8 @@ Calculadora de costos de impresión 3D con lista de precios, pedidos, pagos y pr
 - **Pedidos:** cliente, fecha de entrega sugerida, estados, envío, pagos parciales, saldo y presupuesto en imagen.
 - **Resumen del mes:** ventas, costos, comisiones, gastos del taller, ganancia con margen y por hora de impresión, comparación con el mes anterior, gráfico de 6 meses, lo cobrado y por cobrar, piezas más vendidas y mejores clientes.
 - **Clientes:** agenda con los datos de cada cliente, que se completan solos al armar un pedido.
+- **Pagos por cliente:** un pago se reparte entre los pedidos de ese cliente; cada pago guarda su fecha y, si querés, el comprobante (en tu Drive).
+- **Link para el cliente:** cada cliente puede tener su propio link (`/pedido#…`) para ver solo sus pedidos, etapas, pagos y saldo. Es de solo lectura, lo sirve tu script de Google y se puede cambiar cuando quieras para cortar el acceso.
 - **Resumen para el cliente:** todos sus pedidos en una imagen o un PDF para compartir.
 - Copia de seguridad en un archivo.
 

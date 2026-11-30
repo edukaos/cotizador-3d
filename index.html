@@ -262,6 +262,14 @@ dialog.wide{width:min(760px,calc(100% - 32px))}
 .olist button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .olist button:hover{border-color:var(--accent)}
 .cfbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.cfa{display:flex;gap:8px;flex-wrap:wrap}
+.cpays{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:10px 14px}
+.cpays summary{cursor:pointer;font-size:14px;padding:2px 0}
+.cpays[open] summary{margin-bottom:8px}
+.cpr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.cpv .cpr:first-child{border-top:0}
+.cpr .xa{display:flex;align-items:center;gap:8px;flex:none}.cpr .ib{width:28px;height:28px}
+.cpv{display:flex;flex-direction:column}
 .budget{width:100%;border-radius:10px;border:1px solid var(--line);display:block;min-height:120px;background:var(--field)}
 .swl{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
 .dfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
@@ -567,7 +575,8 @@ dialog.sheet{border-radius:24px 0 0 24px}
       </div>
     </div>
 
-    <div class="cfbar" id="clientFilter" hidden><p class="hint" id="cfText"></p><button type="button" class="btn sm" id="cfShare">Compartir resumen</button></div>
+    <div class="cfbar" id="clientFilter" hidden><p class="hint" id="cfText"></p><span class="cfa"><button type="button" class="btn sm" id="cfPay">Registrar pago</button><button type="button" class="btn sm" id="cfLink">Link para el cliente</button><button type="button" class="btn sm" id="cfShare">Compartir resumen</button></span></div>
+    <div id="cfPays" hidden></div>
     <div class="empty" id="ordersEmpty"><strong>No hay pedidos</strong>Marcá piezas en la lista de precios y tocá «Crear pedido», o empezá uno con «Nuevo pedido».</div>
     <div class="ogrid" id="orders"></div>
   </section>
@@ -830,7 +839,7 @@ function ask(title,body,okText,opts){
   opts=opts||{};
   $('gen-title').textContent=title;var gb=$('genBody');gb.innerHTML='';
   (Array.isArray(body)?body:[body]).forEach(function(n){if(n)gb.appendChild(typeof n==='string'?el('p',{class:'hint',style:'font-size:14px;color:var(--ink2)',text:n}):n);});
-  $('genOk').textContent=okText||'Aceptar';$('genCancel').textContent=opts.cancel||'Cancelar';$('genErr').hidden=true;
+  $('genOk').textContent=okText||'Aceptar';$('genCancel').textContent=opts.cancel||'Cancelar';$('genErr').hidden=true;$('genCancel').hidden=false;
   genValidate=opts.validate||null;
   $('genDlg').showModal();
   return new Promise(function(res){genResolve=res;});
@@ -1495,7 +1504,7 @@ $('oAddSel').onclick=function(){
 };
 function orderBody(d){
   var b={client:String(d.client||'').trim(),contact:d.contact||'',due:d.due||'',status:d.status||'Presupuesto',shipping:String(d.shipping||''),notes:d.notes||'',
-    payments:payments(d).filter(function(p){return num(p.amount);}).map(function(p){return {date:p.date||today(),amount:num(p.amount),note:p.note||''};}),
+    payments:payments(d).filter(function(p){return num(p.amount);}).map(function(p){var q={date:p.date||today(),amount:num(p.amount),note:p.note||''};if(p.group){q.group=p.group;q.groupTotal=num(p.groupTotal);}if(p.receipt)q.receipt=p.receipt;return q;}),
     items:(d.items||[]).map(function(i){return {quoteId:i.quoteId||null,name:i.name,material:i.material||'',priceUnit:num(i.priceUnit),costUnit:Math.round(iCostU(i)),hoursUnit:num(i.hoursUnit),gramsUnit:iGramsU(i),qty:iQty(i),discPct:num(i.discPct),thumb:i.thumb||undefined};}),
     feePct:d.feePct!=null?num(d.feePct):num(state.t.feePct),
     calEventId:d.calEventId||null,deliveredAt:d.status==='Entregado'?(d.deliveredAt||today()):null,
@@ -1548,11 +1557,15 @@ function payDialog(o){
     el('div',{class:'f'},[el('label',{for:'pd-a',text:'Monto'}),el('div',{class:'box'},[a,el('span',{text:'$'})])]),
     el('div',{class:'f'},[el('label',{for:'pd-d',text:'Fecha'}),el('div',{class:'box'},[d])]),
     el('div',{class:'f wide'},[el('label',{for:'pd-n',text:'Nota'}),el('div',{class:'box'},[n])])]);
+  var rf=receiptField('pd-f');g.appendChild(rf.node);
   var p=ask('Registrar pago de '+o.client,['Saldo actual: '+money(t.saldo),g],'Registrar pago',{validate:function(){if(!num(a.value)){$('genErr').textContent='Poné el monto.';$('genErr').hidden=false;a.focus();return false;}return true;}});
   setTimeout(function(){a.focus();a.select();},50);
   p.then(async function(ok){
     if(!ok)return;
-    var b=orderBody(Object.assign({},o,{payments:payments(o).concat([{date:d.value||today(),amount:num(a.value),note:n.value}])}));
+    var date=d.value||today(),rec=null,f=rf.input.files[0];
+    if(f){toast('Subiendo comprobante…',3000);try{rec=await uploadReceipt(f,o.client,date);}catch(e){toast('No se pudo subir el comprobante; el pago se registra igual.');}}
+    var pay={date:date,amount:num(a.value),note:n.value};if(rec)pay.receipt=rec;
+    var b=orderBody(Object.assign({},o,{payments:payments(o).concat([pay])}));
     try{await writeOrder(o.id,b);toast('Pago de '+money(num(a.value))+' registrado');syncCal(o.id,b);}catch(e){toast('No se pudo registrar el pago.');}
   });
 }
@@ -1567,7 +1580,9 @@ function renderOrders(){
   else cf.hidden=true;
   resOrders=vis.filter(function(o){return o.status!=='Cancelado';});
   var names={};resOrders.forEach(function(o){names[(o.client||'').trim().toLowerCase()]=1;});
-  $('cfShare').hidden=!resOrders.length||Object.keys(names).length!==1;
+  var one=resOrders.length&&Object.keys(names).length===1;
+  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!gas||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
+  if(one&&cq)renderClientPays(resOrders[0].client);else $('cfPays').hidden=true;
   $('ordersEmpty').hidden=vis.length>0||!$('oform').hidden;
   $('ordersEmpty').querySelector('strong').textContent=state.orders.length?'No hay pedidos con este filtro':'No hay pedidos';
   var g=$('orders');g.innerHTML='';
@@ -1740,6 +1755,125 @@ async function drawCatalog(items){
   x.fillStyle='#8193AB';x.font='400 20px '+SANS;x.fillText('Precios sujetos a cambios. Consultá por cantidades.',P,y+30);
   return finishCanvas(c,y+70);
 }
+// --- link de seguimiento para el cliente (solo lectura, lo sirve el script de Google) ---
+function newToken(){var a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',b=new Uint8Array(28),s='';crypto.getRandomValues(b);for(var i=0;i<b.length;i++)s+=a[b[i]%62];return s;}
+function trackUrl(c){
+  var m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/.exec(gas.url),s=m?m[1]:encodeURIComponent(gas.url);
+  return 'https://cotizador.quiron3d.com/pedido#s='+s+'&c='+c.token;
+}
+async function clientWithToken(name,fresh){
+  var c=findClient(name);
+  if(c&&c.token&&!fresh)return c;
+  c=Object.assign({},c||Object.assign({name:String(name).trim()},contactToClient((state.orders.find(function(o){return normName(o.client)===normName(name);})||{}).contact)),{token:newToken()});
+  return writeClient(c);
+}
+async function shareLink(name){
+  if(!gas){toast('El link de seguimiento necesita el cotizador conectado a tu Google.',5000);return;}
+  if(clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  var c;try{c=await clientWithToken(name);}catch(e){toast('No se pudo crear el link. Revisá la conexión.');return;}
+  if(c.localOnly){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  var inp=el('input',{id:'lk-u',type:'text',readonly:'readonly'}),warn=el('p',{class:'err',hidden:'hidden'});
+  var copy=el('button',{type:'button',class:'btn sm',text:'Copiar link'}),open=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Ver como el cliente'}),wa=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Mandar por WhatsApp'});
+  var regen=el('button',{type:'button',class:'linkbtn',text:'Cambiar el link (el anterior deja de andar)'});
+  function fill(){var u=trackUrl(c),first=(c.name||'').split(' ')[0],num=(c.whatsapp||'').replace(/\D/g,'');
+    inp.value=u;open.href=u;
+    wa.href='https://wa.me/'+(num.length>=8?num:'')+'?text='+encodeURIComponent('Hola '+first+'! Acá podés ver tus pedidos, en qué etapa está cada uno y tus pagos: '+u);}
+  fill();
+  copy.onclick=function(){inp.select();(navigator.clipboard?navigator.clipboard.writeText(inp.value):Promise.reject()).then(function(){toast('Link copiado');},function(){try{document.execCommand('copy');toast('Link copiado');}catch(e){}});};
+  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
+  ask('Link de seguimiento de '+c.name,['Mandale este link y va a ver solo sus pedidos: piezas, precios, etapa, entrega y pagos. No ve costos, tus notas ni otros clientes, y no puede cambiar nada. Se actualiza cuando guardás cambios.',
+    el('div',{class:'box'},[inp]),el('div',{class:'cfa',style:'margin-top:10px'},[copy,wa,open]),warn,el('div',{style:'margin-top:10px'},[regen])],'Listo').then(function(){$('genCancel').hidden=false;});
+  $('genCancel').hidden=true;
+  fetch(gas.url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
+}
+$('cfLink').onclick=function(){var o=resOrders[0];if(o)shareLink(o.client);};
+
+// --- pagos de un cliente (varios pedidos juntos) ---
+function receiptField(id){
+  var f=el('input',{id:id,type:'file',accept:'image/*,application/pdf'});
+  var wrap=el('div',{class:'f wide'},[el('label',{for:id,text:'Comprobante (opcional)'}),f,
+    el('p',{class:'hint',style:'font-size:12px;margin-top:4px',text:gas?'Foto o PDF. Se guarda en tu Drive.':'Para guardar comprobantes conectá tu Google.'})]);
+  if(!gas)f.disabled=true;return {node:wrap,input:f};
+}
+async function uploadReceipt(file,client,date){
+  if(!gas||!file)return null;if(file.size>UP_MAX)throw {code:'grande'};
+  var r=await api('upload',{name:'Comprobante '+client+' '+date+' – '+file.name,mime:file.type||mimeOf(file),b64:await toB64(file)});
+  return {name:file.name,url:r.url};
+}
+/* Pagos de varios pedidos, juntando las partes de un mismo pago repartido. Más nuevo primero. */
+function clientPayments(orders){
+  var map={},list=[];
+  orders.forEach(function(o){payments(o).forEach(function(p,i){
+    var k=p.group||(o.id+':'+i),e=map[k];
+    if(!e){e=map[k]={key:k,group:p.group||null,date:p.date||'',amount:0,note:p.note||'',receipt:p.receipt||null,n:0,orderId:o.id,idx:i};list.push(e);}
+    e.amount+=num(p.amount);e.n++;if(!e.receipt&&p.receipt)e.receipt=p.receipt;
+  });});
+  return list.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
+}
+function ordersOfClient(name){var k=normName(name);return state.orders.filter(function(o){return normName(o.client)===k&&o.status!=='Cancelado';});}
+function allocate(orders,amount){
+  var os=orders.filter(function(o){return oTotals(o).saldo>0;}).sort(function(a,b){return (a.due||'9999').localeCompare(b.due||'9999')||(a.createdAt||'').localeCompare(b.createdAt||'');});
+  var rem=Math.round(amount),out=[];
+  os.forEach(function(o){if(rem<=0)return;var s=oTotals(o).saldo,part=Math.min(s,rem);out.push({o:o,part:part,saldo:s});rem-=part;});
+  return {parts:out,left:rem};
+}
+function clientPayDialog(name){
+  var os=ordersOfClient(name),saldo=os.reduce(function(a,o){return a+oTotals(o).saldo;},0);
+  var a=el('input',{id:'cp-a',type:'number',step:'any',min:'0',inputmode:'decimal'}),d=el('input',{id:'cp-d',type:'date'}),n=el('input',{id:'cp-n',type:'text',placeholder:'Transferencia, efectivo…'});d.value=today();
+  var rf=receiptField('cp-f'),pv=el('div',{class:'cpv'});
+  var g=el('div',{class:'grid'},[el('div',{class:'f'},[el('label',{for:'cp-a',text:'Monto'}),el('div',{class:'box'},[a,el('span',{text:'$'})])]),
+    el('div',{class:'f'},[el('label',{for:'cp-d',text:'Fecha del pago'}),el('div',{class:'box'},[d])]),
+    el('div',{class:'f wide'},[el('label',{for:'cp-n',text:'Nota'}),el('div',{class:'box'},[n])]),rf.node]);
+  function preview(){
+    pv.innerHTML='';var v=num(a.value);if(!v){pv.appendChild(el('p',{class:'hint',text:'Se reparte entre sus pedidos con saldo, empezando por el que se entrega primero.'}));return;}
+    var al=allocate(os,v);
+    al.parts.forEach(function(x){var k=os.indexOf(x.o);pv.appendChild(el('div',{class:'cpr'},[el('span',null,[x.o.items.map(function(i){return iQty(i)+'× '+i.name;}).join(', '),el('span',{class:'hint',style:'display:block;font-size:12px',text:'Entrega '+fmtDate(x.o.due)+' · saldo '+money(x.saldo)})]),el('b',{class:'mono',text:money(x.part)+(x.part<x.saldo?' de '+money(x.saldo):'')})]));});
+    if(al.left>0)pv.appendChild(el('p',{class:'err',text:'El pago supera lo que debe por '+money(al.left)+'.'}));
+  }
+  a.oninput=preview;preview();
+  var p=ask('Registrar pago de '+name,['Debe en total '+money(saldo)+' entre '+os.filter(function(o){return oTotals(o).saldo>0;}).length+' pedidos.',g,pv],'Registrar pago',{validate:function(){
+    var v=num(a.value),e=$('genErr');
+    if(!v){e.textContent='Poné el monto.';e.hidden=false;a.focus();return false;}
+    if(Math.round(v)>Math.round(saldo)){e.textContent='El pago es mayor que el saldo ('+money(saldo)+').';e.hidden=false;return false;}
+    var f=rf.input.files[0];if(f&&f.size>UP_MAX){e.textContent='El comprobante pesa más de 15 MB.';e.hidden=false;return false;}return true;}});
+  setTimeout(function(){a.focus();},50);
+  p.then(async function(ok){
+    if(!ok)return;var v=Math.round(num(a.value)),date=d.value||today(),note=n.value.trim(),rec=null,f=rf.input.files[0];
+    if(f){toast('Subiendo comprobante…',3000);try{rec=await uploadReceipt(f,name,date);}catch(e){toast('No se pudo subir el comprobante; el pago se registra igual.');}}
+    var al=allocate(ordersOfClient(name),v),grp=uid('pg'),done=0;
+    for(var i=0;i<al.parts.length;i++){var x=al.parts[i];
+      var pay={date:date,amount:x.part,note:note,group:grp,groupTotal:v};if(rec)pay.receipt=rec;
+      var b=orderBody(Object.assign({},x.o,{payments:payments(x.o).concat([pay])}));
+      try{await writeOrder(x.o.id,b);syncCal(x.o.id,b);done++;}catch(e){}}
+    toast(done===al.parts.length?'Pago de '+money(v)+' registrado en '+done+(done===1?' pedido':' pedidos'):'Se registró en '+done+' de '+al.parts.length+' pedidos. Revisá la conexión.',5000);
+  });
+}
+async function removeClientPayment(name,entry){
+  var os=ordersOfClient(name),n=0;
+  for(var i=0;i<os.length;i++){var o=os[i],ps=payments(o),keep=ps.filter(function(p,j){return entry.group?p.group!==entry.group:!(o.id===entry.orderId&&j===entry.idx);});
+    if(keep.length===ps.length)continue;try{var b=orderBody(Object.assign({},o,{payments:keep}));await writeOrder(o.id,b);syncCal(o.id,b);n++;}catch(e){}}
+  toast(n?'Pago borrado':'No se pudo borrar el pago.');
+}
+function renderClientPays(name){
+  var box=$('cfPays');box.innerHTML='';
+  var os=ordersOfClient(name),list=clientPayments(os);
+  var tot=os.reduce(function(a,o){return a+oTotals(o).total;},0),paid=list.reduce(function(a,x){return a+x.amount;},0);
+  box.hidden=!os.length;if(!os.length)return;
+  var det=el('details',{class:'cpays'});if(renderClientPays.open===normName(name))det.open=true;
+  det.addEventListener('toggle',function(){renderClientPays.open=det.open?normName(name):null;});
+  det.appendChild(el('summary',null,[el('strong',{text:'Pagos'}),' · '+list.length+(list.length===1?' pago':' pagos')+' · cobrado '+money(paid)+' · saldo '+money(Math.max(0,tot-paid))]));
+  if(!list.length)det.appendChild(el('p',{class:'hint',text:'Todavía no hay pagos. Con «Registrar pago» anotás cada pago con su fecha.'}));
+  list.forEach(function(x){
+    var acts=el('span',{class:'xa'});
+    if(x.receipt&&x.receipt.url)acts.appendChild(el('a',{class:'linkbtn',href:x.receipt.url,target:'_blank',rel:'noopener',text:'Comprobante'}));
+    if(canWrite){var db_=iconBtn('del','Borrar el pago del '+fmtDate(x.date),'del');db_.onclick=function(){armConfirm(db_,x.key,'Tocá de nuevo para borrar este pago'+(x.n>1?' de los '+x.n+' pedidos':''),function(){removeClientPayment(name,x);});};acts.appendChild(db_);}
+    det.appendChild(el('div',{class:'cpr'},[el('span',null,[el('b',{text:fmtDate(x.date,true)}),el('span',{class:'hint',style:'display:block;font-size:12px',text:[x.note,x.n>1?'repartido en '+x.n+' pedidos':''].filter(Boolean).join(' · ')||'Pago'})]),
+      el('span',{class:'xa'},[el('b',{class:'mono',text:money(x.amount)}),acts])]));
+  });
+  box.appendChild(det);
+}
+$('cfPay').onclick=function(){var o=resOrders[0];if(o)clientPayDialog(o.client);};
+
 // --- resumen de todos los pedidos de un cliente (imagen y PDF) ---
 var resOrders=[],resShot=null,RES_MAX=40;
 var ST_COL={'Listo':['#DDF3E4','#1E6B3A'],'En producción':[BR.sunSoft,BR.sunInk],'Confirmado':['#E3ECFA','#1F4E8C'],'Entregado':[BR.soft,BR.muted],'Presupuesto':[BR.soft,BR.ink]};
@@ -1750,7 +1884,7 @@ async function drawSummary(orders){
   var W=1080,P=64,CP=32,ROW=116,SANS='"IBM Plex Sans",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
   function noteLines(o){return String(o.notes||'').split('\n').map(function(l){return l.trim();}).filter(Boolean).slice(0,3);}
   function cardH(o){var t=oTotals(o);return 112+o.items.length*ROW+(t.ship?52:0)+noteLines(o).length*38+(noteLines(o).length?14:0)+76+(t.paid?40:0);}
-  var est=420+orders.reduce(function(a,o){return a+cardH(o)+28;},0)+700;
+  var est=420+orders.reduce(function(a,o){return a+cardH(o)+28;},0)+700+Math.min(20,clientPayments(orders).length)*42+80;
   var c=document.createElement('canvas');c.width=W;c.height=est;var x=c.getContext('2d');
   x.fillStyle='#F4F7FB';x.fillRect(0,0,W,c.height);
   drawHead(x,W,P,logo,'RESUMEN DE PEDIDOS',state.t.bizName||'Quirón 3D','Para '+client+' · '+new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}));
@@ -1791,6 +1925,10 @@ async function drawSummary(orders){
   x.fillStyle=BR.sunInk;x.font='600 28px '+SANS;x.fillText(orders.length>1?'Total de los '+orders.length+' pedidos':'Total',P+32,y+72);
   x.fillStyle=BR.navy;x.font='700 52px '+MONO;x.textAlign='right';x.fillText(money(tot),W-P-32,y+80);x.textAlign='left';y+=144;
   if(paid){row('Abonado',money(paid));row('Saldo',money(Math.max(0,tot-paid)),true);}
+  var cps=clientPayments(orders).slice(0,20).reverse();
+  if(cps.length){y+=12;x.fillStyle=BR.ink;x.font='600 26px '+SANS;x.fillText('Pagos recibidos',P,y+30);y+=50;
+    cps.forEach(function(cp){x.fillStyle='#33496A';x.font='400 24px '+SANS;x.fillText(fit(x,fmtDate(cp.date,true)+(cp.note?' · '+cp.note:''),W-2*P-220),P,y+28);
+      x.font='600 24px '+MONO;x.textAlign='right';x.fillText(money(cp.amount),W-P,y+28);x.textAlign='left';y+=42;});y+=8;}
   if((state.t.payInfo||'').trim()){x.fillStyle='#33496A';x.font='400 26px '+SANS;x.fillText(fit(x,'Formas de pago: '+state.t.payInfo.trim(),W-2*P),P,y+30);y+=46;}
   y+=30;x.fillStyle=BR.line;x.fillRect(0,y,W,1);
   x.fillStyle=BR.muted;x.font='400 24px '+SANS;x.fillText(fit(x,'¡Gracias por tu pedido!'+(state.t.bizContact?' · '+state.t.bizContact:''),W-2*P),P,y+54);
@@ -1945,6 +2083,7 @@ function renderClients(){
     var acts=el('div',{class:'ca'});
     if(os.length){var vb=el('button',{type:'button',class:'btn sm',text:'Ver pedidos'});vb.onclick=function(){$('clientsDlg').close();state.oquery=c.name;$('oq').value=c.name;setFilter('all');$('orders-title').scrollIntoView({behavior:'smooth'});};acts.appendChild(vb);}
     var wa=(c.whatsapp||'').replace(/\D/g,'');if(wa.length>=8)acts.appendChild(el('a',{class:'btn sm',href:'https://wa.me/'+wa,target:'_blank',rel:'noopener',text:'WhatsApp'}));
+    if(gas&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){$('clientsDlg').close();shareLink(c.name);};acts.appendChild(lb);}
     if(canWrite){var eb=iconBtn('','Editar a '+c.name,'edit');eb.onclick=function(){editClient(c);};
       var db_=iconBtn('del','Borrar a '+c.name+' de la agenda','del');db_.onclick=function(){armConfirm(db_,c.id,'Tocá de nuevo para borrar a '+c.name+' (sus pedidos no se borran)',function(){removeClient(c);});};
       acts.appendChild(eb);acts.appendChild(db_);}

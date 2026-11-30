@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#10213A">
+<title>Tus pedidos</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F3F6FB;--ink:#10213A;--mut:#5A6C86;--line:#DCE3ED;--card:#fff;--soft:#EEF2F8;--sun:#F5C451;--sunSoft:#FFF4D6;--sunInk:#5A3A00;--navy:#10213A;--ok:#1F7A4D}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1626;--ink:#E8EEF7;--mut:#9DB0C9;--line:#22344F;--card:#12223A;--soft:#1A2C47;--sunSoft:#3A2E10;--sunInk:#FFE3A0;--ok:#5FD39A}}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto}
+.hd{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 18px) max(18px,env(safe-area-inset-right,0px)) 34px max(18px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px}
+.brand i{width:24px;height:24px;border-radius:7px;background:var(--sun);position:relative;flex:none}
+.brand i::after{content:"";position:absolute;inset:6px;border:2px solid #10213A;border-radius:50%}
+h1{margin:18px 0 2px;font-size:28px;line-height:1.1;letter-spacing:-.02em}
+.hd p{margin:0;color:#B9C7DB;font-size:14px}
+main{padding:0 max(14px,env(safe-area-inset-left,0px)) calc(28px + env(safe-area-inset-bottom,0px))}
+.due{margin-top:-20px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:0 8px 20px -14px rgba(16,33,58,.45)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big{font:600 32px "IBM Plex Mono",ui-monospace,monospace;letter-spacing:-.02em;white-space:nowrap}
+small,.mut{color:var(--mut);font-size:14px}
+.bar{height:10px;border-radius:6px;background:var(--soft);margin:12px 0 6px;overflow:hidden}
+.bar b{display:block;height:100%;background:var(--sun);border-radius:6px}
+.paid{color:var(--ok);font-weight:600}
+h2{font-size:15px;color:var(--mut);font-weight:600;margin:24px 4px 10px}
+.ord{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.oh{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mut);flex-wrap:wrap}
+.oh b{color:var(--ink);font-size:15px}
+.tag{display:inline-block;background:var(--sunSoft);color:var(--sunInk);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;margin-left:6px;vertical-align:1px}
+.it{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:12px;font-size:15px}
+.th{width:52px;height:52px;border-radius:12px;background:radial-gradient(circle at 40% 35%,#24406A,#0C1729);object-fit:cover;display:block}
+.it small{display:block;font-size:13px}
+.m{font:600 15px "IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
+.trk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:14px}
+.trk div{font-size:12px;color:var(--mut);text-align:center;line-height:1.2;opacity:.75}
+.trk div::before{content:"";display:block;height:7px;border-radius:4px;background:var(--soft);margin-bottom:6px}
+.trk .on{color:var(--ink);font-weight:600;opacity:1}
+.trk .on::before{background:var(--sun)}
+.trk .now::before{background:linear-gradient(90deg,var(--sun) 55%,var(--soft) 55%)}
+.ot{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.ot b{font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
+.pays{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 16px}
+.pay{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}
+.pay:first-child{border-top:0}
+.pay small{display:block;font-size:13px}
+.pay b{font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
+.how{background:var(--sunSoft);color:var(--sunInk);border-radius:16px;padding:14px 16px;margin-top:16px;font-size:14px}
+.how b{display:block;font:600 16px "IBM Plex Mono",ui-monospace,monospace;color:var(--ink);margin-top:3px;overflow-wrap:anywhere}
+.how button{margin-top:10px;font:600 14px inherit;font-family:inherit;border:0;border-radius:10px;background:var(--navy);color:#fff;padding:9px 14px;cursor:pointer}
+.foot{text-align:center;font-size:13px;color:var(--mut);margin-top:22px}
+.foot a{color:inherit}
+details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:600;margin:20px 4px 10px}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 18px;margin-top:-20px;text-align:center}
+.msg b{display:block;font-size:18px;margin-bottom:6px}
+.sk{height:120px;border-radius:18px;background:linear-gradient(90deg,var(--soft),var(--card),var(--soft));background-size:200% 100%;animation:sk 1.4s linear infinite;margin-bottom:12px}
+.sk:first-child{margin-top:-20px;height:110px}
+@keyframes sk{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+</style>
+</head>
+<body>
+<header class="hd"><div class="wrap">
+  <div class="brand"><i></i><span id="biz">Tus pedidos</span></div>
+  <h1 id="hi">Tus pedidos</h1>
+  <p id="sub">Impresión 3D</p>
+</div></header>
+<main><div class="wrap" id="app"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></main>
+<script>
+(function(){
+'use strict';
+var STEPS=['Confirmado','En producción','Listo','Entregado'];
+var app=document.getElementById('app'),data=null,timer=null,busy=false;
+function q(){var h=location.hash.replace(/^#/,''),o={};h.split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)o[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1));});return o;}
+var P=q();
+var URLS=P.s?(/^https:\/\//.test(P.s)?P.s:'https://script.google.com/macros/s/'+P.s+'/exec'):'';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function money(n){return '$ '+Math.round(Number(n)||0).toLocaleString('es-AR');}
+function pd(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
+function fdate(s,long){var d=pd(s);if(!d)return '';return d.toLocaleDateString('es-AR',long?{weekday:'long',day:'numeric',month:'long'}:{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,'');}
+function tot(o){var it=o.items.reduce(function(a,i){return a+i.line;},0),paid=o.payments.reduce(function(a,p){return a+p.amount;},0),t=it+o.shipping;return {total:t,paid:paid,saldo:Math.max(0,t-paid)};}
+function msg(t,s){app.innerHTML='<div class="msg"><b>'+esc(t)+'</b><span class="mut">'+esc(s)+'</span></div>';}
+function safeImg(s){return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(s)?s:'';}
+function card(o){
+  var t=tot(o),k=STEPS.indexOf(o.status),pres=o.status==='Presupuesto';
+  var head='<div class="oh"><b>'+esc(pres?'Presupuesto':o.status)+(pres?'<span class="tag">Falta confirmar</span>':'')+'</b><span>'+
+    (o.status==='Entregado'?(o.delivered||o.due?'Entregado '+esc(fdate(o.delivered||o.due)):''):(o.due?'Entrega '+esc(fdate(o.due)):''))+'</span></div>';
+  var items=o.items.map(function(i){var src=i.img&&data.thumbs?safeImg(data.thumbs[i.img]||''):'';
+    return '<div class="it">'+(src?'<img class="th" alt="" src="'+src+'">':'<span class="th" aria-hidden="true"></span>')+
+      '<span>'+i.qty+'× '+esc(i.name)+'<small>'+money(i.unit)+' c/u'+(i.disc?' · −'+i.disc+'%':'')+'</small></span><span class="m">'+money(i.line)+'</span></div>';}).join('');
+  var trk=pres?'':'<div class="trk" aria-label="Etapa: '+esc(o.status)+'">'+STEPS.map(function(s,j){return '<div class="'+(j<k?'on':j===k?(j===1?'on now':'on'):'')+'">'+s+'</div>';}).join('')+'</div>';
+  var foot='<div class="ot"><span class="mut">'+(o.shipping?'Envío '+money(o.shipping)+' · ':'')+(t.saldo?(t.paid?'Pagaste '+money(t.paid):'Sin pagos todavía'):'<span class="paid">Pagado</span>')+'</span><span>Total <b>'+money(t.total)+'</b></span></div>';
+  return '<div class="ord">'+head+items+trk+foot+'</div>';
+}
+function render(){
+  var d=data,os=d.orders.slice();
+  document.getElementById('biz').textContent=d.biz||'Tus pedidos';
+  document.getElementById('hi').textContent='Hola, '+(String(d.client||'').trim().split(/\s+/)[0]||'');
+  document.getElementById('sub').textContent='Tus pedidos de impresión 3D';
+  document.title='Tus pedidos · '+(d.biz||'');
+  if(!os.length){msg('Todavía no hay pedidos','Cuando '+(d.biz||'el taller')+' cargue tu pedido, lo vas a ver acá.');return;}
+  var conf=os.filter(function(o){return o.status!=='Presupuesto';});
+  var total=0,paid=0;conf.forEach(function(o){var t=tot(o);total+=t.total;paid+=t.paid;});
+  var left=Math.max(0,total-paid),pct=total?Math.min(100,Math.round(paid/total*100)):0;
+  var act=os.filter(function(o){return o.status!=='Entregado';}).sort(function(a,b){return (a.due||'9999').localeCompare(b.due||'9999');});
+  var done=os.filter(function(o){return o.status==='Entregado';}).sort(function(a,b){return (b.delivered||b.due||'').localeCompare(a.delivered||a.due||'');});
+  var h='';
+  if(total)h+='<div class="due">'+(left?'<div class="row"><small>Te falta pagar</small><small>de '+money(total)+'</small></div><div class="big">'+money(left)+'</div>':
+    '<div class="row"><small>Está todo pagado</small><small>'+money(total)+'</small></div><div class="big paid">¡Gracias!</div>')+
+    '<div class="bar"><b style="width:'+pct+'%"></b></div><small>Pagaste '+money(paid)+' · '+pct+'%</small></div>';
+  else h+='<div class="due"><small>Presupuestos para confirmar</small><div class="big">'+money(os.reduce(function(a,o){return a+tot(o).total;},0))+'</div></div>';
+  if(act.length)h+='<h2>'+(done.length?'En curso':'Tus pedidos')+'</h2>'+act.map(card).join('');
+  if(done.length){var dh=done.map(card).join('');h+=act.length?'<details class="old"><summary>Entregados ('+done.length+')</summary>'+dh+'</details>':'<h2>Entregados</h2>'+dh;}
+  var pays={},list=[];
+  os.forEach(function(o){o.payments.forEach(function(p,i){var key=p.group||(o.id+':'+i),e=pays[key];if(!e){e=pays[key]={date:p.date,note:p.note,amount:0};list.push(e);}e.amount+=p.amount;});});
+  list.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
+  if(list.length)h+='<h2>Tus pagos</h2><div class="pays">'+list.map(function(p){return '<div class="pay"><span>'+esc(fdate(p.date,true)||'Pago')+(p.note?'<small class="mut">'+esc(p.note)+'</small>':'')+'</span><b>'+money(p.amount)+'</b></div>';}).join('')+'</div>';
+  if(left&&d.payInfo)h+='<div class="how">Para pagar<b id="pi">'+esc(d.payInfo)+'</b><button type="button" id="cp">Copiar</button></div>';
+  var at=new Date(d.at||Date.now());
+  h+='<p class="foot">Actualizado a las '+at.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+(d.contact?'<br>Consultas: '+esc(d.contact):'')+'</p>';
+  var open=app.querySelector('details.old');open=open&&open.open;
+  app.innerHTML=h;
+  if(open){var dd=app.querySelector('details.old');if(dd)dd.open=true;}
+  var cp=document.getElementById('cp');
+  if(cp)cp.onclick=function(){var s=d.payInfo;var ok=function(){cp.textContent='Copiado';setTimeout(function(){cp.textContent='Copiar';},1800);};
+    if(navigator.clipboard)navigator.clipboard.writeText(s).then(ok,function(){});};
+}
+function load(){
+  if(busy||!URLS||!P.c)return;busy=true;
+  fetch(URLS+'?c='+encodeURIComponent(P.c),{cache:'no-store',credentials:'omit'}).then(function(r){return r.json();}).then(function(r){
+    busy=false;
+    if(r&&r.ok&&Array.isArray(r.orders)){data=r;render();return;}
+    if(r&&r.error==='link'){data=null;msg('Este link ya no funciona','Pedile a quien te lo mandó un link nuevo.');return;}
+    if(!data)msg('No pudimos cargar tus pedidos','Probá de nuevo en un rato.');
+  }).catch(function(){busy=false;if(!data)msg('No pudimos cargar tus pedidos','Revisá tu conexión y volvé a abrir el link.');});
+}
+if(!URLS||!P.c)msg('Link incompleto','Abrí el link completo que te mandaron.');
+else{load();timer=setInterval(function(){if(!document.hidden)load();},60000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)load();});}
+})();
+</script>
+</body>
+</html>
