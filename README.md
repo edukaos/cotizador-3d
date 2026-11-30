@@ -39,6 +39,7 @@ Si después cambiás el código del script: **Implementar › Gestionar implemen
 
 - Hoja **Cotizaciones**: pieza, material, impresora, gramos, tiempo, costo, precio y links a los archivos.
 - Hoja **Pedidos**: cliente, contacto, entrega, estado, total, cobrado, saldo, envío, piezas y notas.
+- Hoja **Clientes**: tu agenda (nombre, WhatsApp, Instagram, mail, dirección y notas).
 - Hojas ocultas **Config** e **Imagenes**: tu taller y las miniaturas de las piezas.
 - Carpeta de Drive **Quirón 3D – Pedidos** con los STL, gcode y fotos (hasta 15 MB por archivo).
 - Eventos de día completo en tu Calendar con la fecha de entrega y aviso el día anterior.
