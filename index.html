@@ -1536,14 +1536,37 @@ function orderBody(d){
     feePct:d.feePct!=null?num(d.feePct):num(state.t.feePct),
     calEventId:d.calEventId||null,deliveredAt:d.status==='Entregado'?(d.deliveredAt||today()):null,
     createdAt:d.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+  // versión sobre la que se armó el cambio (no se guarda): el script la usa para no pisar lo que guardó otro dispositivo
+  Object.defineProperty(b,'baseAt',{value:d.updatedAt||null,enumerable:false});
   return b;
 }
+var CHANGED='Este pedido cambió en otro dispositivo. Ya te muestro la versión nueva: hacé el cambio de nuevo.';
+function errMsg(e,m){return e&&e.code==='cambio'?CHANGED:m;}
+/* Suma un pago repartido (un mismo grupo) a cada pedido. Si un pedido ya tiene ese grupo, no lo repite. Devuelve los que fallaron. */
+async function addGroupPay(parts,grp,mk){
+  var fail=[];
+  for(var i=0;i<parts.length;i++){var x=parts[i],o=state.orders.find(function(z){return z.id===x.o.id;})||x.o;
+    if(payments(o).some(function(p){return p.group===grp;}))continue;
+    var b=orderBody(Object.assign({},o,{payments:payments(o).concat([mk(x)])}));
+    try{await writeOrder(o.id,b);syncCal(o.id,b);}catch(e){fail.push(x);}}
+  return fail;
+}
+/* Igual, pero si algo falla ofrece reintentar solo lo que falta (sin duplicar). Devuelve true si quedó todo guardado. */
+async function payGroup(parts,grp,mk){
+  var fail=await addGroupPay(parts,grp,mk);
+  while(fail.length){
+    var again=await ask('El pago no se guardó completo',['Quedó guardado en '+(parts.length-fail.length)+' de '+parts.length+' pedidos. ¿Reintento los que faltan? En los que ya se guardó no se repite.'],'Reintentar',{cancel:'Dejarlo así'});
+    if(!again)return false;fail=await addGroupPay(fail,grp,mk);
+  }
+  return true;
+}
 async function writeOrder(id,body){
-  body=Object.assign({},body);delete body.id;
+  var base=body&&body.baseAt;body=Object.assign({},body);delete body.id;
   if(gas){
     var t=oTotals(body);
-    var r=await api('saveOrder',{id:id,data:body,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:body.items.map(function(i){return iQty(i)+'× '+i.name;}).join('\n')},
+    var r=await api('saveOrder',{id:id,base:base||undefined,data:body,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:body.items.map(function(i){return iQty(i)+'× '+i.name;}).join('\n')},
       calOn:state.t.calOn==='1',calTitle:calSummary(body),calDesc:calDesc(body)});
+    if(r.conflict&&r.current){var cur=r.current;cur.id=id;state.orders=state.orders.filter(function(o){return o.id!==id;});state.orders.push(cur);saveCache();renderOrders();throw {code:'cambio',current:cur};}
     body.calEventId=r.calEventId||null;
   }
   body.id=id;state.orders=state.orders.filter(function(o){return o.id!==id;});state.orders.push(body);if(!gas)saveLocal();else saveCache();renderOrders();
@@ -1556,7 +1579,8 @@ $('oSave').onclick=async function(){
   if(JSON.stringify(orderBody(oDraft)).length>45000){err.textContent='El pedido tiene demasiadas imágenes propias para guardarse. Volvé a usar la de la lista en alguna pieza.';err.hidden=false;return;}
   btn.disabled=true;
   try{var id=oDraft.id||uid('o'),body=orderBody(oDraft),cl=await ensureClient(body.client,body.contact);body.clientId=cl&&cl.id||null;await writeOrder(id,body);state.sel={};renderList();closeOrder();toast('Pedido de '+body.client+' guardado');syncCal(id,body);}
-  catch(e){err.textContent=e&&e.code==='quota_exceeded'?'Se llegó al máximo de registros. Eliminá pedidos viejos.':'No se pudo guardar el pedido. Probá de nuevo.';err.hidden=false;}
+  catch(e){if(e&&e.code==='cambio'&&oDraft){oDraft.updatedAt=e.current.updatedAt;err.textContent='Mientras lo editabas, este pedido cambió en otro dispositivo. Si tocás «Guardar pedido» de nuevo, tu versión reemplaza a la otra.';}
+    else err.textContent=e&&e.code==='quota_exceeded'?'Se llegó al máximo de registros. Eliminá pedidos viejos.':'No se pudo guardar el pedido. Probá de nuevo.';err.hidden=false;}
   btn.disabled=false;
 };
 Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(b){b.onclick=function(){setFilter(b.getAttribute('data-f'));};});
@@ -1573,7 +1597,7 @@ function renderStats(){
   });
 }
 async function setStatus(o,status){
-  try{await writeOrder(o.id,orderBody(Object.assign({},o,{status:status})));}catch(e){toast('No se pudo cambiar el estado.');renderOrders();}
+  try{await writeOrder(o.id,orderBody(Object.assign({},o,{status:status})));}catch(e){toast(errMsg(e,'No se pudo cambiar el estado.'),6000);renderOrders();}
 }
 function payDialog(o){
   var t=oTotals(o);
@@ -1592,8 +1616,9 @@ function payDialog(o){
     var date=d.value||today(),rec=null,f=rf.input.files[0];
     if(f){toast('Subiendo comprobante…',3000);try{rec=await uploadReceipt(f,o.client,date);}catch(e){toast('No se pudo subir el comprobante; el pago se registra igual.');}}
     var pay={date:date,amount:num(a.value),note:n.value};if(rec)pay.receipt=rec;
-    var b=orderBody(Object.assign({},o,{payments:payments(o).concat([pay])}));
-    try{await writeOrder(o.id,b);toast('Pago de '+money(num(a.value))+' registrado');syncCal(o.id,b);}catch(e){toast('No se pudo registrar el pago.');}
+    async function put(src){var b=orderBody(Object.assign({},src,{payments:payments(src).concat([pay])}));await writeOrder(o.id,b);syncCal(o.id,b);}
+    try{await put(o);toast('Pago de '+money(num(a.value))+' registrado');}
+    catch(e){if(e&&e.code==='cambio'){try{await put(e.current);toast('Pago de '+money(num(a.value))+' registrado (el pedido había cambiado en otro dispositivo; se sumó a la versión nueva)',6000);return;}catch(e2){}}toast(errMsg(e,'No se pudo registrar el pago.'));}
   });
 }
 function renderOrders(){
@@ -1660,7 +1685,7 @@ $('toOrderBtn').onclick=function(){
       $('toOrderDlg').close();var e=await saveQuote();if(!e)return;
       var it=itemFromQuote(e);
       var body=orderBody(Object.assign({},o,{items:o.items.concat([it])}));
-      try{await writeOrder(o.id,body);toast('«'+e.name+'» sumado al pedido de '+o.client);syncCal(o.id,body);}catch(err){toast('Se guardó en la lista, pero no se pudo sumar al pedido.');}
+      try{await writeOrder(o.id,body);toast('«'+e.name+'» sumado al pedido de '+o.client);syncCal(o.id,body);}catch(err){toast(err&&err.code==='cambio'?'Se guardó en la lista. El pedido cambió en otro dispositivo: volvé a sumarla.':'Se guardó en la lista, pero no se pudo sumar al pedido.',6000);}
     };
     list.appendChild(b);
   });
@@ -1805,18 +1830,17 @@ function reviewNotice(n){
   var rec=n.receipt&&safeUrl(n.receipt.url)?el('a',{class:'btn sm',href:n.receipt.url,target:'_blank',rel:'noopener',text:'Ver comprobante'}):null;
   var rej=el('button',{type:'button',class:'linkbtn',text:'Rechazar este pago'});
   rej.onclick=function(){armConfirm(rej,'rj'+n.id,'Tocá de nuevo: el cliente va a ver «No se pudo confirmar»',async function(){$('genDlg').close();try{await setNotice(n,'rechazado');toast('Pago rechazado');}catch(e){toast('No se pudo guardar. Revisá la conexión.');}});};
+  var man=el('button',{type:'button',class:'linkbtn',text:'Ya lo registré a mano'});
+  man.onclick=async function(){$('genDlg').close();try{await setNotice(n,'aceptado');toast('Aviso cerrado. No se sumó nada al saldo.');}catch(e){toast('No se pudo guardar. Revisá la conexión.');}};
   var g=el('div',{class:'grid'},[el('div',{class:'f wide'},[el('label',{for:'nv-a',text:'Monto a registrar'}),el('div',{class:'box'},[a,el('span',{text:'$'})])])]);
   var p=ask(n.client+' avisó un pago',['Avisó '+money(n.amount)+' el '+fmtDate(n.date,true)+(n.note?' · «'+n.note+'»':'')+'. Fijate en Mercado Pago o en tu banco que haya entrado antes de aceptarlo. Debe en total '+money(saldo)+'.',
-    rec?el('div',{class:'cfa'},[rec]):null,g,pv,el('div',{style:'margin-top:8px'},[rej])],'Aceptar pago',{validate:function(){var v=num(a.value),e=$('genErr');
+    rec?el('div',{class:'cfa'},[rec]):null,g,pv,el('div',{class:'cfa',style:'margin-top:8px;gap:16px'},[man,rej])],'Aceptar pago',{validate:function(){var v=num(a.value),e=$('genErr');
       if(!v){e.textContent='Poné el monto.';e.hidden=false;return false;}
-      if(Math.round(v)>Math.round(saldo)){e.textContent='Es más que el saldo ('+money(saldo)+'). Bajá el monto.';e.hidden=false;return false;}return true;}});
+      if(Math.round(v)>Math.round(saldo)){e.textContent='Es más que el saldo ('+money(saldo)+'). Bajá el monto'+(saldo?'.':', o si ya lo cargaste, tocá «Ya lo registré a mano».');e.hidden=false;return false;}return true;}});
   p.then(async function(ok){
-    if(!ok)return;var v=Math.round(num(a.value)),al=allocate(ordersOfClient(noticeClient(n)),v),grp=uid('pg'),done=0;
-    for(var i=0;i<al.parts.length;i++){var x=al.parts[i];
-      var pay={date:n.date||today(),amount:x.part,note:'Avisado por el cliente'+(n.note?': '+n.note:''),group:grp,groupTotal:v};if(n.receipt)pay.receipt={name:n.receipt.name,url:n.receipt.url};
-      var b=orderBody(Object.assign({},x.o,{payments:payments(x.o).concat([pay])}));
-      try{await writeOrder(x.o.id,b);syncCal(x.o.id,b);done++;}catch(e){}}
-    if(done!==al.parts.length){toast('Se registró en '+done+' de '+al.parts.length+' pedidos. Revisá la conexión y volvé a intentar.',6000);return;}
+    if(!ok)return;var v=Math.round(num(a.value)),al=allocate(ordersOfClient(noticeClient(n)),v),grp='pg'+n.id;   // el grupo sale del aviso: aceptarlo dos veces no duplica
+    var all=await payGroup(al.parts,grp,function(x){var pay={date:n.date||today(),amount:x.part,note:'Avisado por el cliente'+(n.note?': '+n.note:''),group:grp,groupTotal:v};if(n.receipt)pay.receipt={name:n.receipt.name,url:n.receipt.url};return pay;});
+    if(!all){toast('El pago quedó guardado en parte. Abrí el aviso de nuevo para terminarlo: no se duplica.',7000);return;}
     try{await setNotice(n,'aceptado',v);toast('Pago de '+money(v)+' aceptado y registrado');}catch(e){toast('El pago se registró, pero no se pudo marcar el aviso. Volvé a abrirlo y rechazalo o aceptalo de nuevo.',7000);}
   });
 }
@@ -1906,12 +1930,9 @@ function clientPayDialog(name){
   p.then(async function(ok){
     if(!ok)return;var v=Math.round(num(a.value)),date=d.value||today(),note=n.value.trim(),rec=null,f=rf.input.files[0];
     if(f){toast('Subiendo comprobante…',3000);try{rec=await uploadReceipt(f,name,date);}catch(e){toast('No se pudo subir el comprobante; el pago se registra igual.');}}
-    var al=allocate(ordersOfClient(name),v),grp=uid('pg'),done=0;
-    for(var i=0;i<al.parts.length;i++){var x=al.parts[i];
-      var pay={date:date,amount:x.part,note:note,group:grp,groupTotal:v};if(rec)pay.receipt=rec;
-      var b=orderBody(Object.assign({},x.o,{payments:payments(x.o).concat([pay])}));
-      try{await writeOrder(x.o.id,b);syncCal(x.o.id,b);done++;}catch(e){}}
-    toast(done===al.parts.length?'Pago de '+money(v)+' registrado en '+done+(done===1?' pedido':' pedidos'):'Se registró en '+done+' de '+al.parts.length+' pedidos. Revisá la conexión.',5000);
+    var al=allocate(ordersOfClient(name),v),grp=uid('pg');
+    var all=await payGroup(al.parts,grp,function(x){var pay={date:date,amount:x.part,note:note,group:grp,groupTotal:v};if(rec)pay.receipt=rec;return pay;});
+    toast(all?'Pago de '+money(v)+' registrado en '+al.parts.length+(al.parts.length===1?' pedido':' pedidos'):'El pago quedó guardado en parte. Lo ves en «Pagos» del cliente.',5000);
   });
 }
 async function removeClientPayment(name,entry){
@@ -2412,11 +2433,24 @@ if(window.IntersectionObserver){
 }
 
 // ================= persistence =================
-function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify({t:state.t,mats:state.mats,printers:state.printers,list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses}));}catch(e){}try{renderBkWarn();}catch(e){}autoBkSoon();}
+/* Sin Google, los datos van al almacenamiento del navegador (unos 5 MB) y, completos, a IndexedDB (mucho más lugar).
+   Si el primero se llena, ahí se guarda una versión sin imágenes; si fallan los dos, se avisa. */
+var spaceWarnAt=0;
+function stripImgs(d){var c=JSON.parse(JSON.stringify(d));(c.list||[]).forEach(function(q){delete q.thumb;});(c.orders||[]).forEach(function(o){(o.items||[]).forEach(function(i){delete i.thumb;});});return c;}
+function warnSpace(){if(Date.now()-spaceWarnAt<600000)return;spaceWarnAt=Date.now();toast('El navegador se quedó sin lugar y los últimos cambios pueden no guardarse. Descargá una copia (Mi taller) y conectá tu Google.',12000);}
+function saveLocal(){
+  var d={at:Date.now(),t:state.t,mats:state.mats,printers:state.printers,list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses},js=JSON.stringify(d),okLS=true;
+  try{localStorage.setItem(LS_KEY,js);}catch(e){okLS=false;try{localStorage.setItem(LS_KEY,JSON.stringify(stripImgs(d)));}catch(e2){}}
+  idb(function(st){return st.put(js,'local');}).catch(function(){if(!okLS)warnSpace();});
+  try{renderBkWarn();}catch(e){}autoBkSoon();
+}
+function applyLocal(d){state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];}
 function loadLocal(){
-  try{var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');
-    if(d){state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];}}catch(e){}
+  var at=0;
+  try{var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(d){applyLocal(d);at=d.at||0;}}catch(e){}
   renderAll();
+  // si la copia de IndexedDB es más nueva (o tiene las imágenes que no entraron), se usa esa
+  idb(function(st){return st.get('local');}).then(function(js){if(!js||gas)return;var x=JSON.parse(js);if(x&&(x.at||0)>=at&&(x.at||0)>0&&(x.at>at||JSON.stringify(x).length>JSON.stringify(stripImgs(x)).length)){applyLocal(x);renderAll();}}).catch(function(){});
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}

@@ -58,7 +58,7 @@ function doGet(e) {
   if (c) {
     try { return json(seguimiento(String(c))); } catch (err) { return json({ ok: false, error: 'servidor' }); }
   }
-  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, mensaje: 'El servidor del cotizador está funcionando.' });
+  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, version: 2, mensaje: 'El servidor del cotizador está funcionando.' });
 }
 
 /* ---------- aviso de pago que manda el cliente desde su link ----------
@@ -212,6 +212,12 @@ const ACCIONES = {
 
   saveOrder: req => {
     const d = req.data || {}, s = req.summary || {};
+    // Si el cotizador armó el cambio sobre una versión vieja (otro dispositivo guardó antes), no se pisa: se devuelve la actual.
+    if (req.base) {
+      const sh = hoja('Pedidos'), r = filaDe(sh, req.id);
+      const cur = r ? leer(sh.getRange(r, HOJAS.Pedidos.length).getValue(), req.id) : null;
+      if (cur && cur.updatedAt && cur.updatedAt !== req.base) return { conflict: 1, current: cur };
+    }
     let ev = d.calEventId || '';
     if (req.calOn) ev = agendar(d, ev, req.calTitle || 'Entrega', req.calDesc || '');
     d.calEventId = ev || null;

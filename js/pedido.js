@@ -55,10 +55,11 @@ function render(){
     '<div class="row"><small>Está todo pagado</small><small>'+money(total)+'</small></div><div class="big paid">¡Gracias!</div>')+
     '<div class="bar"><b style="width:'+pct+'%"></b></div><small>Pagaste '+money(paid)+' · '+pct+'%</small>'+
     (left&&d.notify?'<button type="button" class="btnp" id="tell">Avisar un pago</button>':'')+'</div>';
+  var pres=os.filter(function(o){return o.status==='Presupuesto';});
+  if(pres.length)h+='<div class="due"><small>'+(pres.length===1?'Presupuesto para confirmar':pres.length+' presupuestos para confirmar')+'</small><div class="big">'+money(pres.reduce(function(a,o){return a+tot(o).total;},0))+'</div></div>';
   var nts=(d.notices||[]);
   if(nts.length)h+='<h2>Pagos que avisaste</h2><div class="pays">'+nts.map(function(n){return '<div class="pay"><span>'+esc(fdate(n.date,true)||'Pago')+(n.note?'<small class="mut">'+esc(n.note)+'</small>':'')+
     '<br><span class="chip '+(n.status==='pendiente'?'wait">Esperando confirmación':'no">No se pudo confirmar, escribinos')+'</span></span><b>'+money(n.amount)+'</b></div>';}).join('')+'</div>';
-  else h+='<div class="due"><small>Presupuestos para confirmar</small><div class="big">'+money(os.reduce(function(a,o){return a+tot(o).total;},0))+'</div></div>';
   if(act.length)h+='<h2>'+(done.length?'En curso':'Tus pedidos')+'</h2>'+act.map(card).join('');
   if(done.length){var dh=done.map(card).join('');h+=act.length?'<details class="old"><summary>Entregados ('+done.length+')</summary>'+dh+'</details>':'<h2>Entregados</h2>'+dh;}
   var pays={},list=[];
