@@ -123,8 +123,6 @@ button:focus-visible,a:focus-visible,input[type=checkbox]:focus-visible,summary:
 .kv dt{color:var(--muted)}.kv dd{margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .mini .box input{height:40px;font-size:14px;padding:0 8px}
-.est{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:8px;background:var(--field);border:1px solid var(--line)}
-.est b{font-size:18px}
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:flex;align-items:center;gap:8px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:13px;max-width:100%}
 .chip img{width:36px;height:36px;object-fit:cover;border-radius:5px;flex:none}
@@ -137,7 +135,7 @@ aside{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px}
 @media (min-width:960px){aside{position:sticky;top:16px}}
 .res{padding:24px;border-radius:12px;background:var(--panel);color:var(--panelInk);display:flex;flex-direction:column;gap:16px}
 .res h2{margin:0;font-size:13px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--panelMuted)}
-.pv{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:10px;background:#EEF0F3}
+.pv{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:10px;background:#0C1729}
 .pvwrap{position:relative}
 .pvwrap .src{position:absolute;left:8px;bottom:8px;padding:2px 8px;border-radius:6px;background:rgba(21,23,28,.75);color:#fff;font-size:11px}
 .big{font-size:40px;font-weight:600;line-height:1.1;color:#fff}
@@ -402,7 +400,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
         <h2 id="files-title">Archivo de la pieza</h2>
         <label class="drop" id="drop">
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          <span><strong>Arrastrá o elegí archivos</strong><span class="hint">.gcode o .3mf laminado: completa tiempo y gramos solo. STL: vista 3D y peso estimado. También fotos de referencia.</span></span>
+          <span><strong>Arrastrá o elegí archivos</strong><span class="hint">.gcode o .3mf laminado: completa tiempo y gramos solo. STL o 3MF sin laminar: vista 3D y medidas. También fotos de referencia.</span></span>
           <input id="fileIn" type="file" multiple accept=".stl,.3mf,.gcode,.gco,.obj,.step,.stp,image/*" class="sr">
         </label>
         <div class="slice" id="sliceBox" hidden>
@@ -416,15 +414,6 @@ dialog.sheet{border-radius:24px 0 0 24px}
           </div>
           <div class="stlinfo">
             <dl class="kv mono" id="stlKv"></dl>
-            <div id="estBox">
-              <div class="mini">
-                <div class="f"><label for="w-infill">Relleno</label><div class="box"><input id="w-infill" type="number" step="any" min="0" inputmode="decimal"><span>%</span></div></div>
-                <div class="f"><label for="w-shell">Paredes</label><div class="box"><input id="w-shell" type="number" step="any" min="0" inputmode="decimal"><span>%</span></div></div>
-                <div class="f"><label for="w-gph">Velocidad</label><div class="box"><input id="w-gph" type="number" step="any" min="1" inputmode="decimal"><span>g/h</span></div></div>
-              </div>
-              <div class="est" style="margin-top:10px"><span><span class="hint">Peso y tiempo estimados</span><br><b class="mono" id="estG">—</b> · <b class="mono" id="estT">—</b></span><button type="button" class="btn sm" id="useEst">Usar estos valores</button></div>
-              <p class="hint" style="margin-top:8px">Aproximado: el peso sale de la densidad del material y el tiempo de cuántos gramos por hora imprime tu máquina (unos 10–15 con impresoras comunes, 20–30 con las rápidas). Para el valor exacto subí el .gcode o el .3mf laminado.</p>
-            </div>
           </div>
         </div>
         <ul class="chips" id="pending" aria-label="Archivos que se guardan con esta pieza"></ul>
@@ -889,7 +878,7 @@ function renderPrnSelect(){
 }
 QF.forEach(function(k){$('q-'+k).addEventListener('input',function(){state.q[k]=$('q-'+k).value;renderResult();});});
 $('q-margin').addEventListener('input',function(){state.q.marginPct=$('q-margin').value;renderResult();});
-$('q-mat').addEventListener('change',function(){state.q.materialId=$('q-mat').value;renderEstimate();renderResult();});
+$('q-mat').addEventListener('change',function(){state.q.materialId=$('q-mat').value;renderResult();});
 $('q-printer').addEventListener('change',function(){state.q.printerId=$('q-printer').value;renderResult();});
 
 function renderResult(){
@@ -935,16 +924,6 @@ function newQuote(){
 // ================= files =================
 function kindOf(file){var x=ext(file.name);if(x==='stl')return 'stl';if(x==='3mf')return '3mf';if(x==='gcode'||x==='gco')return 'gcode';if(/^image\//.test(file.type))return 'image';return 'other';}
 function mimeOf(file){if(file.type)return file.type;var x=ext(file.name);return x==='stl'?'model/stl':x==='3mf'?'model/3mf':x==='obj'?'model/obj':x==='gcode'||x==='gco'?'text/x-gcode':'application/octet-stream';}
-function estimateGrams(){
-  if(!meshStats)return 0;var m=curMat();
-  var s=Math.min(100,num(state.t.shell))/100,i=Math.min(100,num(state.t.infill))/100;
-  return meshStats.volume*num(m?m.density:1.24)*(s+(1-s)*i);
-}
-function estimateHours(g){var v=num(state.t.gph)||12;return g?g/v:0;}
-function renderEstimate(){var g=estimateGrams();$('estG').textContent=g?Math.round(g).toLocaleString('es-AR')+' g':'—';$('estT').textContent=g?fmtTime(estimateHours(g)):'—';}
-function applyEstTime(g){var tm=Math.max(1,Math.round(estimateHours(g)*60));state.q.hours=String(Math.floor(tm/60));state.q.minutes=String(tm%60);}
-$('useEst').addEventListener('click',function(){var g=estimateGrams();if(!g)return;state.q.grams=String(Math.round(g));applyEstTime(g);fillQuote();renderResult();toast('Peso y tiempo actualizados: '+Math.round(g)+' g · '+fmtTime(estimateHours(g)));});
-[['w-infill','infill'],['w-shell','shell'],['w-gph','gph']].forEach(function(p){$(p[0]).addEventListener('input',function(){state.t[p[1]]=$(p[0]).value;renderEstimate();saveTallerSoon();});});
 function renderPending(){
   var ul=$('pending');ul.innerHTML='';
   pending.forEach(function(p){
@@ -963,10 +942,6 @@ function setMesh(m,name){
   $('stlBox').hidden=false;var kv=$('stlKv');kv.innerHTML='';
   [['Archivo',name],['Medidas',m.dims.map(function(d){return dec(d,1);}).join(' × ')+' mm'],['Volumen',dec(m.volume,1)+' cm³']].forEach(function(r){
     kv.appendChild(el('dt',{text:r[0]}));kv.appendChild(el('dd',{text:r[1],title:r[1]}));});
-  $('estBox').hidden=!!slice;
-  $('w-infill').value=state.t.infill;$('w-shell').value=state.t.shell;$('w-gph').value=state.t.gph;
-  renderEstimate();
-  if(!slice){var g=estimateGrams();if(g){state.q.grams=String(Math.round(g));if(!num(state.q.hours)&&!num(state.q.minutes))applyEstTime(g);fillQuote();renderResult();toast('Estimado desde el modelo: '+Math.round(g)+' g · '+fmtTime(estimateHours(g)));}}
   showModel(m.positions);
 }
 function setSlice(r,fname){
@@ -979,7 +954,6 @@ function setSlice(r,fname){
   fillQuote();renderResult();
   $('sliceBox').hidden=false;
   $('sliceTxt').textContent='Datos de '+slice.source+': '+(slice.sec?fmtTime(slice.sec/3600):'tiempo no informado')+' · '+(g?dec(g,1)+' g':'peso no informado')+(r.meters&&!r.g?' (calculado desde los metros)':'')+'. Si la placa tiene varias piezas, indicalo en «Piezas en la placa».';
-  $('estBox').hidden=true;
   return true;
 }
 function addFiles(list){
@@ -998,7 +972,7 @@ function addFiles(list){
         if(r.thumb)setThumb(r.thumb,'slicer');
         if(r.mesh)setMesh(r.mesh,file.name);
         if(!r.sec&&!r.g&&!r.mesh)toast('No encontré datos en «'+file.name+'».');
-        else if(!r.sec&&!r.g)toast('Proyecto sin laminar: estimé el peso desde el modelo. Para el dato exacto, subí el .gcode.3mf laminado.',7000);
+        else if(!r.sec&&!r.g)toast('Proyecto sin laminar: cargá el peso y el tiempo a mano, o subí el .gcode.3mf laminado para que se completen solos.',7000);
       }).catch(function(){toast('No pude abrir «'+file.name+'».');});
     }
   });
@@ -1012,12 +986,14 @@ var drop=$('drop');
 drop.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files);});
 
 // --- image ---
+/* Fondo de las imágenes de las piezas: azul noche en degradado, como la vista 3D. */
+function thumbBg(x,W,H){var g=x.createRadialGradient(W/2,H*0.42,H*0.08,W/2,H/2,Math.max(W,H)*0.75);g.addColorStop(0,'#24406A');g.addColorStop(1,'#0C1729');x.fillStyle=g;x.fillRect(0,0,W,H);}
 function setThumb(src,source){
   return new Promise(function(res){
     var img=new Image();
     img.onload=function(){
       var W=400,H=300,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
-      x.fillStyle='#EEF0F3';x.fillRect(0,0,W,H);
+      thumbBg(x,W,H);
       var k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;
       x.drawImage(img,(W-w)/2,(H-h)/2,w,h);
       thumb=c.toDataURL('image/jpeg',0.8);thumbSrc=source;renderThumb();res(true);
@@ -1050,7 +1026,7 @@ $('snapBtn').addEventListener('click',function(){snapshot();toast('Imagen actual
 /* Imagen chica para una pieza de un pedido, desde una foto, un gcode, un 3MF o un STL. Devuelve un JPEG en data URL o null. */
 function shrinkThumb(src){return loadImg(src).then(function(img){if(!img)return null;
   var W=240,H=180,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
-  x.fillStyle='#EEF0F3';x.fillRect(0,0,W,H);var k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;
+  thumbBg(x,W,H);var k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;
   x.drawImage(img,(W-w)/2,(H-h)/2,w,h);return c.toDataURL('image/jpeg',0.75);});}
 async function renderMeshImg(positions){
   var T=await loadScript(THREE_URL,'THREE');
@@ -2030,10 +2006,10 @@ function buildTaller(){
 function fillTaller(){
   Object.keys(state.t).forEach(function(k){var i=$('t-'+k);if(i&&i.type!=='checkbox')i.value=state.t[k]??'';});
   $('t-calOn').checked=state.t.calOn==='1';
-  renderEditRows('matRows',state.mats,[['name','text','Nombre'],['kgPrice','number','Precio'],['density','number','Densidad']],'material',function(){renderMatSelect();renderResult();renderEstimate();saveListSoon('mats');});
+  renderEditRows('matRows',state.mats,[['name','text','Nombre'],['kgPrice','number','Precio'],['density','number','Densidad']],'material',function(){renderMatSelect();renderResult();saveListSoon('mats');});
   renderEditRows('prnRows',state.printers,[['name','text','Nombre'],['watts','number','Consumo'],['printerCost','number','Costo'],['lifeHours','number','Vida útil']],'impresora',function(){renderPrnSelect();renderResult();saveListSoon('printers');});
 }
-function onTallerChange(){$('q-margin').placeholder=state.t.marginPct+' (taller)';renderResult();renderEstimate();if(oDraft)renderOrderTotals();saveTallerSoon();}
+function onTallerChange(){$('q-margin').placeholder=state.t.marginPct+' (taller)';renderResult();if(oDraft)renderOrderTotals();saveTallerSoon();}
 function renderEditRows(tbId,arr,cols,noun,onChange){
   var tb=$(tbId);tb.innerHTML='';
   arr.forEach(function(m){
@@ -2108,7 +2084,7 @@ function loadLocal(){
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){if(stampPrices())saveListSoon('mats');renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderEstimate();}
+function renderAll(){if(stampPrices())saveListSoon('mats');renderBkWarn();fillQuote();renderResult();renderList();renderOrders();}
 
 buildTaller();renderAll();
 
