@@ -19,8 +19,8 @@ history.replaceState(null,'',location.pathname+location.search);}else if(locatio
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="description" content="Calculadora de costos de impresión 3D con lista de precios, pedidos y presupuestos. Quirón 3D.">
 <title>Cotizador 3D</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 :root{
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -395,6 +395,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
 }
 </style>
 <link rel="stylesheet" href="css/curso.css">
+<link rel="stylesheet" href="css/quiron.css">
 </head>
 <body>
 
@@ -1756,11 +1757,11 @@ function drawPlaceholder(x,X,Y,W,H){
   x.beginPath();x.moveTo(cx-r,cy-r/2);x.lineTo(cx,cy);x.lineTo(cx+r,cy-r/2);x.moveTo(cx,cy);x.lineTo(cx,cy+r);x.stroke();x.restore();
 }
 function drawCover(x,im,X,Y,W,H,R){x.save();rr(x,X,Y,W,H,R);x.clip();x.fillStyle=BR.soft;x.fillRect(X,Y,W,H);var s=Math.max(W/im.width,H/im.height),w=im.width*s,h=im.height*s;x.drawImage(im,X+(W-w)/2,Y+(H-h)/2,w,h);x.restore();}
-async function fontsReady(){try{if(document.fonts&&document.fonts.load){await Promise.all([document.fonts.load('700 40px "IBM Plex Sans"'),document.fonts.load('400 24px "IBM Plex Sans"'),document.fonts.load('600 28px "IBM Plex Mono"')]);}}catch(e){}}
+async function fontsReady(){try{if(document.fonts&&document.fonts.load){await Promise.all([document.fonts.load('700 40px "Poppins"'),document.fonts.load('400 24px "Poppins"'),document.fonts.load('600 28px "IBM Plex Mono"')]);}}catch(e){}}
 function drawHead(x,W,P,logo,label,title,sub){
   x.fillStyle=BR.navy;x.fillRect(0,0,W,236);
   x.fillStyle=BR.sun;x.fillRect(0,236,W,6);
-  var SANS='"IBM Plex Sans",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
+  var SANS='"Poppins",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
   if(logo){var lh=46;x.drawImage(logo,P,44,lh*692/283,lh);}
   x.fillStyle=BR.sun;x.font='600 22px '+MONO;x.textAlign='right';x.fillText(label,W-P,76);x.textAlign='left';
   x.fillStyle='#FFFFFF';x.font='700 50px '+SANS;x.fillText(fit(x,title,W-2*P),P,162);
@@ -1770,7 +1771,7 @@ function finishCanvas(c,h){var o=document.createElement('canvas');o.width=c.widt
 async function drawBudget(o){
   await fontsReady();
   var t=oTotals(o),imgs=await Promise.all(o.items.map(function(i){return loadImg(iThumb(i));})),logo=await brandImg('#FFFFFF');
-  var W=1080,P=64,ROW=132,SANS='"IBM Plex Sans",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
+  var W=1080,P=64,ROW=132,SANS='"Poppins",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
   var c=document.createElement('canvas');c.width=W;c.height=300+o.items.length*ROW+900;var x=c.getContext('2d');
   x.fillStyle='#FFFFFF';x.fillRect(0,0,W,c.height);
   drawHead(x,W,P,logo,'PRESUPUESTO',state.t.bizName||'Quirón 3D','Para '+o.client+' · '+new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}));
@@ -1805,7 +1806,7 @@ async function drawCatalog(items){
   await fontsReady();
   var imgs=await Promise.all(items.map(function(it){return loadImg(it.thumb);})),logo=await brandImg('#FFFFFF');
   var W=1080,P=56,G=28,CW=(W-2*P-G)/2,IH=Math.round(CW*0.72),CH=IH+118,rows=Math.ceil(items.length/2);
-  var SANS='"IBM Plex Sans",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
+  var SANS='"Poppins",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
   var c=document.createElement('canvas');c.width=W;c.height=242+40+rows*(CH+G)+200;var x=c.getContext('2d');
   x.fillStyle='#F4F7FB';x.fillRect(0,0,W,c.height);
   var mes=new Date().toLocaleDateString('es-AR',{month:'long',year:'numeric'});
@@ -1991,7 +1992,7 @@ async function drawSummary(orders){
   await fontsReady();
   var logo=await brandImg('#FFFFFF'),client=orders[0].client||'';
   var imgs=await Promise.all(orders.map(function(o){return Promise.all(o.items.map(function(i){return loadImg(iThumb(i));}));}));
-  var W=1080,P=64,CP=32,ROW=116,SANS='"IBM Plex Sans",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
+  var W=1080,P=64,CP=32,ROW=116,SANS='"Poppins",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
   function noteLines(o){return String(o.notes||'').split('\n').map(function(l){return l.trim();}).filter(Boolean).slice(0,3);}
   function cardH(o){var t=oTotals(o);return 112+o.items.length*ROW+(t.ship?52:0)+noteLines(o).length*38+(noteLines(o).length?14:0)+76+(t.paid?40:0);}
   var est=420+orders.reduce(function(a,o){return a+cardH(o)+28;},0)+700+Math.min(20,clientPayments(orders).length)*42+80;

@@ -1,0 +1,24 @@
+/* ===== Sistema de diseño Quirón =====
+   Misma letra y colores que el portal, Qlamps, el curso y el Constructor 3D.
+   Va al final: pisa la letra y los números. No cambia tamaños de cajas ni lugares. */
+
+/* Letra: Poppins Regular y Bold, IBM Plex Mono para números. Servidas desde la app (funciona sin conexión).
+   La negrita va al 94 % (size-adjust): Poppins Bold es más ancha, así títulos y negritas quedan un punto más chicos. */
+@font-face{font-family:"Poppins";font-style:normal;font-weight:100 500;font-display:swap;src:url(../fonts/poppins-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Poppins";font-style:normal;font-weight:550 900;font-display:swap;size-adjust:94%;src:url(../fonts/poppins-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:100 500;font-display:swap;src:url(../fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:550 900;font-display:swap;src:url(../fonts/ibm-plex-mono-latin-600-normal.woff2) format("woff2")}
+
+:root,:root[data-theme]{
+  --sans:"Poppins","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+body{letter-spacing:0}
+h1{letter-spacing:-.01em;font-size:clamp(24px,3.8vw,32px)}
+
+/* Números: precios, montos, totales y lo que se escribe en campos numéricos */
+.mono,.big,.stat .v,.mbar .p,.qty,
+.box input[type=number],.box input[inputmode=decimal],.box input[inputmode=numeric],
+input[type=number]{font-family:var(--mono)}
+/* El rótulo de arriba («COTIZADOR») es texto, no número */
+.eyebrow.mono{font-family:var(--sans)}
