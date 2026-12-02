@@ -5,18 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#10213A">
 <title>Tus pedidos</title>
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 :root{--bg:#F3F6FB;--ink:#10213A;--mut:#5A6C86;--line:#DCE3ED;--card:#fff;--soft:#EEF2F8;--sun:#F5C451;--sunSoft:#FFF4D6;--sunInk:#5A3A00;--navy:#10213A;--ok:#1F7A4D}
 @media(prefers-color-scheme:dark){:root{--bg:#0B1626;--ink:#E8EEF7;--mut:#9DB0C9;--line:#22344F;--card:#12223A;--soft:#1A2C47;--sunSoft:#3A2E10;--sunInk:#FFE3A0;--ok:#5FD39A;--no:#FF8A80}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Poppins",system-ui,-apple-system,sans-serif}
 .wrap{max-width:640px;margin:0 auto}
 .hd{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 18px) max(18px,env(safe-area-inset-right,0px)) 34px max(18px,env(safe-area-inset-left,0px))}
 .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px}
@@ -57,7 +56,7 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:24px 4px 10px}
 .pay b{font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
 .how{background:var(--sunSoft);color:var(--sunInk);border-radius:16px;padding:14px 16px;margin-top:16px;font-size:14px}
 .how b{display:block;font:600 16px "IBM Plex Mono",ui-monospace,monospace;color:var(--ink);margin-top:3px;overflow-wrap:anywhere}
-.how button{margin-top:10px;font:600 14px "IBM Plex Sans",system-ui,sans-serif;border:0;border-radius:10px;background:var(--navy);color:#fff;padding:9px 14px;cursor:pointer}
+.how button{margin-top:10px;font:600 14px "Poppins",system-ui,sans-serif;border:0;border-radius:10px;background:var(--navy);color:#fff;padding:9px 14px;cursor:pointer}
 .foot{text-align:center;font-size:13px;color:var(--mut);margin-top:22px}
 .foot a{color:inherit}
 details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:600;margin:20px 4px 10px}
@@ -67,9 +66,9 @@ details.old summary{cursor:pointer;color:var(--mut);font-size:15px;font-weight:6
 .sk:first-child{margin-top:-20px;height:110px}
 @keyframes sk{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
-.btnp{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;width:100%;font:600 16px "IBM Plex Sans",system-ui,sans-serif;border:0;border-radius:12px;background:var(--sun);color:#10213A;padding:12px 16px;cursor:pointer}
+.btnp{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;width:100%;font:600 16px "Poppins",system-ui,sans-serif;border:0;border-radius:12px;background:var(--sun);color:#10213A;padding:12px 16px;cursor:pointer}
 .btnp:disabled{opacity:.6;cursor:default}
-.btn2{font:600 15px "IBM Plex Sans",system-ui,sans-serif;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:11px 16px;cursor:pointer}
+.btn2{font:600 15px "Poppins",system-ui,sans-serif;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);padding:11px 16px;cursor:pointer}
 .chip{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;margin-top:3px}
 .chip.wait{background:var(--sunSoft);color:var(--sunInk)}
 .chip.no{background:rgba(229,72,77,.14);color:var(--no,#C2322F)}
@@ -78,7 +77,7 @@ dialog::backdrop{background:rgba(8,16,30,.55)}
 .dl{padding:20px}
 .dl h3{margin:0 0 4px;font-size:20px}
 .dl label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
-.dl input[type=number],.dl input[type=text]{width:100%;font:16px "IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.dl input[type=number],.dl input[type=text]{width:100%;font:16px "Poppins",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
 .dl input[type=file]{width:100%;font-size:14px;color:var(--mut)}
 .dl .acts{display:flex;gap:10px;margin-top:18px}
 .dl .acts .btnp{margin:0;flex:1}
@@ -86,6 +85,7 @@ dialog::backdrop{background:rgba(8,16,30,.55)}
 .okk{text-align:center;padding:10px 0}
 .okk b{display:block;font-size:20px;margin:6px 0}
 </style>
+<link rel="stylesheet" href="css/quiron.css">
 </head>
 <body>
 <header class="hd"><div class="wrap">
