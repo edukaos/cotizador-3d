@@ -1,5 +1,5 @@
 // Cotizador 3D — permite instalar la app y usarla sin internet.
-const CACHE = 'cotizador-3d-v15';
+const CACHE = 'cotizador-3d-v16';
 const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './css/curso.css', './js/curso.js', './css/quiron.css', './fonts/poppins-latin-400-normal.woff2', './fonts/poppins-latin-700-normal.woff2', './fonts/ibm-plex-mono-latin-400-normal.woff2', './fonts/ibm-plex-mono-latin-600-normal.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));

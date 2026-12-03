@@ -409,7 +409,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="hright">
       <div class="alert" id="alert" role="status" hidden><span class="dot"></span><span id="alertTxt"></span></div>
       <div class="bkwarn" id="bkWarn" hidden><span id="bkWarnTxt"></span><button type="button" class="btn sm primary" id="bkNow">Descargar copia</button><button type="button" class="btn sm" id="bkLater">Más tarde</button></div>
-      <button type="button" class="btn" id="openCloud"><span class="dot" id="cloudDot" style="background:var(--muted)"></span><span id="cloudLbl">Conectar con Google</span></button>
+      <button type="button" class="btn" id="openCloud"><span class="dot" id="cloudDot" style="background:var(--muted)"></span><span id="cloudLbl">Guardar mis datos</span></button>
       <button type="button" class="btn" id="openTaller">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
         Mi taller
@@ -684,10 +684,10 @@ dialog.sheet{border-radius:24px 0 0 24px}
       <p class="hint">Si conectaste tu Google, todo ya queda guardado en tu planilla. Si no, tus datos viven solo en este navegador: si borrás el historial o el caché, se pierden. Para eso, guardá una copia en un archivo.</p>
       <div class="abk" id="abk">
         <b>Copia automática</b>
-        <p class="hint">Elegís una vez dónde guardar el archivo y, desde ahí, cada cambio que hagas se guarda solo. Funciona en Chrome y Edge de computadora.</p>
+        <p class="hint">Elegí dónde guardar el archivo. Se actualiza cada minuto si hay cambios mientras el cotizador está abierto. Tus datos también se guardan al instante en este navegador. Funciona en Chrome y Edge de computadora.</p>
         <p class="hint" id="abkSt" role="status"></p>
         <p class="hint" id="abkNo" hidden>Este navegador no permite la copia automática (pasa en celulares y en Safari). Usá «Descargar copia» de vez en cuando.</p>
-        <div class="tools"><button type="button" class="btn primary" id="abkPick">Elegir archivo y activar</button><button type="button" class="btn primary" id="abkResume" hidden>Seguir copiando</button><button type="button" class="btn" id="abkStop" hidden>Desactivar</button></div>
+        <div class="tools"><button type="button" class="btn primary" id="abkPick">Elegir archivo y activar</button><button type="button" class="btn primary" id="abkResume" hidden>Permitir guardado</button><button type="button" class="btn" id="abkStop" hidden>Desactivar</button></div>
       </div>
       <b>Copia manual</b>
       <p class="hint">Descarga un archivo con todo (lista, pedidos, clientes, gastos y taller) en el momento. Con «Restaurar desde archivo» lo cargás en otro navegador o después de borrar el caché.</p>
@@ -709,11 +709,34 @@ dialog.sheet{border-radius:24px 0 0 24px}
   </div>
 </dialog>
 
+<!-- Guardado sencillo -->
+<dialog class="modal" id="storageDlg" aria-labelledby="storage-title">
+  <div class="dhd"><h2 id="storage-title">Guardar mis datos</h2><button type="button" class="btn sm" data-close>Listo</button></div>
+  <div class="dbd">
+    <p><strong>Para activar el autoguardado, primero elegí y guardá el archivo.</strong> Después se actualizará solo cada minuto si hay cambios, mientras usás el cotizador. No necesitás una cuenta.</p>
+    <p id="storageSt" class="hint" role="status"></p>
+    <p id="storageNo" class="hint" hidden>Para actualizar el mismo archivo automáticamente, abrí el cotizador en Chrome o Edge de computadora. En este navegador podés descargar una copia cuando quieras.</p>
+    <div class="tools">
+      <button type="button" class="btn primary" id="storagePick">Elegir dónde guardar</button>
+      <button type="button" class="btn primary" id="storageResume" hidden>Permitir guardado</button>
+      <button type="button" class="btn primary" id="storageNow" hidden>Guardar ahora</button>
+      <button type="button" class="btn primary" id="storageDownload" hidden>Descargar copia</button>
+      <button type="button" class="btn" data-close>Ahora no</button>
+    </div>
+    <p class="hint">Para recuperar una copia o llevar tus datos a otra computadora: <label class="btn sm" for="bkIn">Restaurar desde archivo</label></p>
+    <details class="hint"><summary>Qué se guarda y otras opciones</summary>
+      <p>Incluye tu taller, materiales, impresoras, piezas guardadas, pedidos, clientes, gastos y miniaturas. Conservá aparte los archivos originales de impresión y comprobantes.</p>
+      <p>Los datos también se guardan en este navegador. En incógnito se borran al cerrar la sesión; el archivo que guardaste en tu computadora permanece.</p>
+      <button type="button" class="btn sm" id="storageGoogle">Conectar mi script de Google (avanzado)</button>
+    </details>
+  </div>
+</dialog>
+
 <!-- Nube -->
 <dialog class="modal" id="cloudDlg" aria-labelledby="cloud-title">
   <div class="dhd"><h2 id="cloud-title">Conectar con Google</h2><button type="button" class="ib" data-close aria-label="Cerrar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dbd">
-    <p class="hint" style="font-size:14px;color:var(--ink2)">Con tu script de Google Apps Script, la lista y los pedidos se guardan en tu Google Sheet, los archivos en tu Drive y las entregas en tu Calendar. Sin conectar, todo queda solo en este navegador.</p>
+    <p class="hint" style="font-size:14px;color:var(--ink2)">Con tu script de Google Apps Script, la lista y los pedidos se guardan en tu Google Sheet, los archivos en tu Drive y las entregas en tu Calendar. Esta conexión es opcional: también podés guardar tus datos en un archivo de tu computadora.</p>
     <div class="f"><label for="c-url">URL del script (termina en /exec)</label><div class="box"><input id="c-url" type="text" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div></div>
     <div class="f"><label for="c-key">Clave</label><div class="box"><input id="c-key" type="text" class="secret" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"></div></div>
     <p class="hint" id="c-status" role="status"></p>
@@ -833,11 +856,11 @@ function fmtDate(s,long){var d=parseIso(s);return d?d.toLocaleDateString('es-AR'
 var toastT;function toast(t,ms){$('toast').textContent=t;clearTimeout(toastT);toastT=setTimeout(function(){$('toast').textContent='';},ms||4000);}
 function refreshAlert(){
   var msgs=[];
-  if(!gas)msgs.push('Guardando solo en este navegador');
+  if(!gas)msgs.push(abk&&abk.state==='on'?'Guardado automático en archivo · '+abk.handle.name:abk&&abk.state==='paused'?'Guardado en archivo pausado · permití el acceso':'Guardando solo en este navegador');
   else if(cloud==='offline')msgs.push('Sin conexión con tu Google · mostrando lo último guardado');
   $('alert').hidden=!msgs.length;$('alertTxt').textContent=msgs.join(' · ');
-  $('cloudDot').style.background=gas&&cloud==='ok'?'var(--ok)':gas?'var(--accent)':'var(--muted)';
-  $('cloudLbl').textContent=gas?'Google conectado':'Conectar con Google';
+  $('cloudDot').style.background=gas&&cloud==='ok'||!gas&&abk&&abk.state==='on'?'var(--ok)':gas||abk&&abk.state==='paused'?'var(--accent)':'var(--muted)';
+  $('cloudLbl').textContent=gas?'Google conectado':'Guardar mis datos';
 }
 /* Aviso abajo con un botón (Deshacer, Avisarle…). Se va solo a los ms indicados. */
 var snackT;
@@ -2390,20 +2413,22 @@ $('openTaller').onclick=openTaller;
 $('closeTaller').onclick=function(){$('tallerDlg').close();};
 var tT,lT={};
 function saveTallerSoon(){clearTimeout(tT);tT=setTimeout(function(){if(gas)saveCache();if(gas)api('saveConfig',{name:'settings',value:state.t}).catch(function(){toast('No se pudo guardar el taller en tu Google.');});else saveLocal();},900);}
-function saveListSoon(which){clearTimeout(lT[which]);lT[which]=setTimeout(function(){
+function saveListSoon(which,background){clearTimeout(lT[which]);lT[which]=setTimeout(function(){
   var arr=state[which].map(function(m){var o={};Object.keys(m).forEach(function(k){o[k]=String(m[k]==null?'':m[k]);});if(!o.name.trim())o.name='Sin nombre';return o;});
-  if(gas)saveCache();if(gas)api('saveConfig',{name:which==='mats'?'materials':'printers',value:arr}).catch(function(){toast('No se pudo guardar en tu Google.');});else saveLocal();},900);}
+  if(gas)saveCache(background);if(gas)api('saveConfig',{name:which==='mats'?'materials':'printers',value:arr}).catch(function(){toast('No se pudo guardar en tu Google.');});else saveLocal(background);},900);}
 
 // ================= backup =================
 var BK_KEY='quiron-cotizador-3d-copia';
 function bkInfo(){try{return JSON.parse(localStorage.getItem(BK_KEY)||'{}');}catch(e){return {};}}
 function bkSet(o){try{localStorage.setItem(BK_KEY,JSON.stringify(Object.assign(bkInfo(),o)));}catch(e){}}
 function renderBkWarn(){
-  var b=bkInfo(),has=state.list.length||state.orders.length,last=b.last?daysSince(b.last):null,snz=b.snooze&&b.snooze>today();
-  var show=!gas&&has&&!snz&&(last==null||last>=30);$('bkWarn').hidden=!show;
-  if(show)$('bkWarnTxt').textContent=last==null?'Tus datos están solo en este navegador. Descargá una copia por las dudas.':'Hace '+last+' días que no descargás una copia de tus datos.';
+  var b=bkInfo(),has=state.list.length||state.orders.length||state.clients.length||state.expenses.length,last=b.last?daysSince(b.last):null,snz=b.snooze&&b.snooze>today();
+  var paused=abk&&abk.state==='paused',active=abk&&abk.state==='on';
+  var show=paused||!gas&&has&&!active&&!snz&&(last==null||last>=30);$('bkWarn').hidden=!show;
+  $('bkNow').textContent=paused?'Permitir guardado':abk&&abk.ok?'Activar guardado':'Descargar copia';$('bkLater').hidden=!!paused;
+  if(show)$('bkWarnTxt').textContent=paused?'Tu archivo no se está actualizando. Permití el acceso para seguir guardando.':last==null?'Guardá tus datos en un archivo que se actualice solo.':'Hace '+last+' días que no guardás una copia de tus datos.';
 }
-$('bkNow').onclick=function(){$('bkDl').click();};
+$('bkNow').onclick=function(){if(abk.state==='paused')$('abkResume').click();else if(abk.ok)openStorage();else $('bkDl').click();};
 $('bkLater').onclick=function(){var d=new Date();d.setDate(d.getDate()+7);bkSet({snooze:iso(d)});renderBkWarn();};
 $('bkDl').onclick=function(){
   bkSet({last:today()});setTimeout(renderBkWarn,0);
@@ -2413,44 +2438,96 @@ $('bkDl').onclick=function(){
   else{try{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();}catch(e){toast('No se pudo descargar.');}}
 };
 // --- copia automática a un archivo (Chrome y Edge de computadora: File System Access) ---
-var abk={ok:!!window.showSaveFilePicker,handle:null,state:'off',last:null,t:null};
+var ABK_INTERVAL=60000;
+var abk={ok:!!window.showSaveFilePicker,handle:null,state:'off',last:null,t:null,ready:false,dirty:false,revision:0,writing:null,remembered:true};
 function bkData(){return {app:'quiron-cotizador-3d',version:3,exportedAt:new Date().toISOString(),taller:state.t,materials:state.mats,printers:state.printers,quotes:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses};}
 function idb(fn){return new Promise(function(res,rej){var r=indexedDB.open('quiron-cotizador-3d',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv');};
-  r.onsuccess=function(){var tx,q;try{tx=r.result.transaction('kv','readwrite');q=fn(tx.objectStore('kv'));}catch(e){rej(e);return;}tx.oncomplete=function(){res(q&&q.result);};tx.onerror=function(){rej(tx.error);};};r.onerror=function(){rej(r.error);};});}
-async function abkWrite(){
-  if(!abk.handle||abk.state!=='on')return;
-  try{var w=await abk.handle.createWritable();await w.write(JSON.stringify(bkData()));await w.close();abk.last=new Date();bkSet({last:today()});renderAbk();try{renderBkWarn();}catch(e){}}
-  catch(e){abk.state='paused';renderAbk();}
+  r.onsuccess=function(){var db=r.result,tx,q;try{tx=db.transaction('kv','readwrite');q=fn(tx.objectStore('kv'));}catch(e){db.close();rej(e);return;}tx.oncomplete=function(){db.close();res(q&&q.result);};tx.onabort=tx.onerror=function(){db.close();rej(tx.error);};};r.onerror=function(){rej(r.error);};});}
+async function abkWrite(force){
+  if(abk.writing)return abk.writing;
+  if(!abk.ready||!abk.handle||!['on','saving'].includes(abk.state)||!force&&!abk.dirty)return false;
+  clearTimeout(abk.t);abk.t=null;
+  var handle=abk.handle,revision=abk.revision,data=JSON.stringify(bkData());
+  abk.writing=(async function(){
+    var w;
+    try{
+      w=await handle.createWritable();await w.write(data);await w.close();
+      if(abk.handle!==handle)return false;
+      abk.state='on';abk.last=new Date();abk.dirty=abk.revision!==revision;bkSet({last:today(),autoLast:abk.last.toISOString()});
+      try{await idb(function(s){if(abk.handle===handle)return s.put({handle:handle,saved:true,last:abk.last.toISOString()},'bk');});abk.remembered=true;}catch(e){abk.remembered=false;}
+      return true;
+    }catch(e){
+      if(w)try{await w.abort();}catch(ignore){}
+      if(abk.handle===handle){abk.state='paused';abk.dirty=true;toast('No se pudo actualizar tu archivo. Tus datos siguen en este navegador. Tocá «Permitir guardado» para reintentar.',10000);}
+      return false;
+    }
+  })();
+  try{return await abk.writing;}finally{abk.writing=null;renderAbk();scheduleAbk();}
 }
-function autoBkSoon(){if(!abk||abk.state!=='on')return;clearTimeout(abk.t);abk.t=setTimeout(abkWrite,2500);}
+function scheduleAbk(){
+  if(!abk.ready||abk.state!=='on'||!abk.dirty||abk.t||abk.writing)return;
+  abk.t=setTimeout(function(){abk.t=null;abkWrite(false);},ABK_INTERVAL);
+}
+function autoBkSoon(){if(!abk)return;abk.dirty=true;abk.revision++;scheduleAbk();}
+function openStorage(){renderAbk();$('storageDlg').showModal();}
 function renderAbk(){
   var box=$('abk');if(!box)return;var st=$('abkSt');
-  $('abkPick').hidden=!abk.ok||abk.state!=='off';$('abkResume').hidden=abk.state!=='paused';$('abkStop').hidden=abk.state==='off';$('abkNo').hidden=abk.ok;
-  if(!abk.ok){st.textContent='';return;}
-  st.textContent=abk.state==='on'?'Activada: cada cambio se guarda solo en «'+abk.handle.name+'»'+(abk.last?' (última vez a las '+abk.last.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+')':'')+'.':
-    abk.state==='paused'?'En pausa: el navegador pide tu permiso cada vez que abrís el cotizador. Tocá «Seguir copiando» para que vuelva a guardar en «'+abk.handle.name+'».':
-    'Desactivada.';
+  $('abkPick').hidden=!abk.ok;$('abkResume').hidden=abk.state!=='paused';$('abkStop').hidden=abk.state==='off';$('abkNo').hidden=abk.ok;
+  $('abkPick').disabled=!abk.ready||abk.state==='saving';
+  $('storagePick').hidden=!abk.ok;$('storagePick').disabled=!abk.ready||abk.state==='saving';
+  $('abkPick').textContent=$('storagePick').textContent=abk.state==='off'?'Elegir dónde guardar':'Elegir otro archivo';
+  $('storagePick').classList.toggle('primary',abk.state==='off');
+  $('storageResume').hidden=abk.state!=='paused';$('storageNow').hidden=abk.state!=='on';$('storageNow').disabled=!!abk.writing;
+  $('storageNo').hidden=abk.ok;$('storageDownload').hidden=abk.ok;
+  st.textContent=!abk.ready?'Preparando tus datos…':!abk.ok?'Tus datos se guardan en este navegador.':abk.state==='saving'?'Guardando tu archivo… El autoguardado se activa cuando termine esta copia.':abk.state==='on'?'Activo: «'+abk.handle.name+'» se actualiza cada minuto si hay cambios'+(abk.last?'. Último guardado: '+abk.last.toLocaleString('es-AR'):'')+'.':
+    abk.state==='paused'?'En pausa: no se pudo escribir en «'+abk.handle.name+'». Tocá «Permitir guardado» para autorizar el acceso o reintentar. Tus datos siguen en este navegador.':
+    'Todavía no elegiste un archivo. El autoguardado en tu PC está desactivado; por ahora se guarda solo en este navegador.';
+  if(abk.state==='on'&&!abk.remembered)st.textContent+=' Al volver a entrar, tendrás que elegir el archivo de nuevo: este navegador no pudo recordar tu elección.';
+  $('storageSt').textContent=st.textContent;
+  refreshAlert();renderBkWarn();
 }
 $('abkPick').onclick=async function(){
-  try{abk.handle=await window.showSaveFilePicker({suggestedName:'cotizador-3d-copia.json',types:[{description:'Copia del cotizador',accept:{'application/json':['.json']}}]});}catch(e){return;}
-  abk.state='on';try{await idb(function(s){return s.put(abk.handle,'bk');});}catch(e){}
-  await abkWrite();toast('Listo: la copia se va a actualizar sola.');
+  if(!abk.ready||abk.state==='saving')return;
+  var h;
+  try{h=await window.showSaveFilePicker({suggestedName:'cotizador-3d-copia.json',types:[{description:'Datos del cotizador',accept:{'application/json':['.json']}}]});}
+  catch(e){if(e.name!=='AbortError')toast('No se pudo elegir el archivo. Probá en Chrome o Edge de computadora.');return;}
+  try{
+    var f=await h.getFile();
+    if(f.size){
+      var ok=await ask('Reemplazar archivo',['«'+h.name+'» ya tiene contenido. Se reemplazará por los datos que ves ahora en el cotizador.','Si querés recuperar lo que tiene ese archivo, cancelá y usá «Restaurar desde archivo».'],'Reemplazar');
+      if(!ok)return;
+    }
+  }catch(e){toast('No se pudo leer el archivo. Elegí otro.');return;}
+  if(abk.writing)await abk.writing;
+  abk.handle=h;abk.state='saving';abk.dirty=true;abk.revision++;abk.last=null;abk.remembered=true;
+  try{await idb(function(s){return s.put({handle:h,saved:false},'bk');});}catch(e){abk.remembered=false;}
+  renderAbk();
+  if(await abkWrite(true)){bkSet({prompted:true});if(abk.remembered)$('storageDlg').close();toast(abk.remembered?'Listo: tu archivo se actualizará automáticamente cada minuto si hay cambios.':'El archivo se guardó. Al volver a entrar tendrás que elegirlo de nuevo.',8000);}
 };
 $('abkResume').onclick=async function(){
-  try{var p=await abk.handle.requestPermission({mode:'readwrite'});if(p==='granted'){abk.state='on';await abkWrite();toast('La copia automática siguió.');}}catch(e){}renderAbk();
+  if(!abk.handle)return;
+  try{var p=await abk.handle.requestPermission({mode:'readwrite'});if(p==='granted'){abk.state='saving';renderAbk();if(await abkWrite(true))toast('Guardado automático activado.');}else toast('Sin permiso, el archivo no se actualiza. Tus datos siguen en este navegador.',7000);}catch(e){toast('No se pudo acceder al archivo. Tocá «Guardar mis datos» y elegí otro archivo.',8000);}renderAbk();
 };
-$('abkStop').onclick=async function(){abk.state='off';abk.handle=null;try{await idb(function(s){return s.delete('bk');});}catch(e){}renderAbk();toast('Copia automática desactivada. El archivo queda donde estaba.');};
-(async function(){
+$('abkStop').onclick=async function(){clearTimeout(abk.t);abk.t=null;abk.state='off';abk.handle=null;abk.last=null;try{await idb(function(s){return s.delete('bk');});}catch(e){}renderAbk();toast('Copia automática desactivada. El archivo queda donde estaba.');};
+$('storagePick').onclick=function(){$('abkPick').click();};
+$('storageResume').onclick=function(){$('abkResume').click();};
+$('storageNow').onclick=async function(){if(await abkWrite(true))toast('Archivo actualizado.');};
+$('storageDownload').onclick=function(){$('bkDl').click();};
+async function initAbk(){
+  // Se carga primero la copia local completa. Nunca sobrescribir el archivo al iniciar.
+  abk.dirty=false;abk.revision=0;abk.ready=true;
   if(!abk.ok){renderAbk();return;}
-  try{var h=await idb(function(s){return s.get('bk');});if(h){abk.handle=h;var p=await h.queryPermission({mode:'readwrite'});abk.state=p==='granted'?'on':'paused';}}catch(e){}
-  renderAbk();if(abk.state==='on')autoBkSoon();
-})();
+  try{var record=await idb(function(s){return s.get('bk');}),h=record&&(record.handle||record);if(h){abk.handle=h;abk.state='paused';var p=await h.queryPermission({mode:'readwrite'});if(p==='granted'&&record.saved!==false){await h.getFile();abk.state='on';}var last=record.handle?record.last:bkInfo().autoLast;if(last&&!isNaN(Date.parse(last)))abk.last=new Date(last);}}catch(e){}
+  renderAbk();scheduleAbk();
+  if(!gas&&abk.state==='off'&&!bkInfo().prompted&&!document.querySelector('dialog[open]')){bkSet({prompted:true});openStorage();}
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')abkWrite(false);});
 $('bkIn').addEventListener('change',async function(){
   var f=$('bkIn').files[0];$('bkIn').value='';if(!f)return;
   var data;try{data=JSON.parse(await f.text());}catch(e){toast('Ese archivo no es una copia válida.');return;}
   if(!data||data.app!=='quiron-cotizador-3d'){toast('Ese archivo no es una copia de este cotizador.');return;}
   var nq=(data.quotes||[]).length,no=(data.orders||[]).length;
-  $('tallerDlg').close();
+  $('tallerDlg').close();$('storageDlg').close();
   var ok=await ask('Restaurar copia',['La copia es del '+new Date(data.exportedAt).toLocaleDateString('es-AR')+' y tiene '+nq+' piezas y '+no+' pedidos.','Se agregan o reemplazan los registros de la copia; lo que cargaste después y no está en la copia se mantiene. Tu taller pasa a ser el de la copia.'],'Restaurar');
   if(!ok)return;
   state.t=Object.assign({},T_DEFAULT,data.taller||{});
@@ -2485,12 +2562,12 @@ if(window.IntersectionObserver){
    Si el primero se llena, ahí se guarda una versión sin imágenes; si fallan los dos, se avisa. */
 var spaceWarnAt=0;
 function stripImgs(d){var c=JSON.parse(JSON.stringify(d));(c.list||[]).forEach(function(q){delete q.thumb;});(c.orders||[]).forEach(function(o){(o.items||[]).forEach(function(i){delete i.thumb;});});return c;}
-function warnSpace(){if(Date.now()-spaceWarnAt<600000)return;spaceWarnAt=Date.now();toast('El navegador se quedó sin lugar y los últimos cambios pueden no guardarse. Descargá una copia (Mi taller) y conectá tu Google.',12000);}
-function saveLocal(){
+function warnSpace(){if(Date.now()-spaceWarnAt<600000)return;spaceWarnAt=Date.now();toast('El navegador se quedó sin lugar y los últimos cambios pueden no guardarse. Guardá un archivo desde «Guardar mis datos» o descargá una copia en Mi taller.',12000);}
+function saveLocal(background){
   var d={at:Date.now(),t:state.t,mats:state.mats,printers:state.printers,list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses},js=JSON.stringify(d),okLS=true;
   try{localStorage.setItem(LS_KEY,js);}catch(e){okLS=false;try{localStorage.setItem(LS_KEY,JSON.stringify(stripImgs(d)));}catch(e2){}}
   idb(function(st){return st.put(js,'local');}).catch(function(){if(!okLS)warnSpace();});
-  try{renderBkWarn();}catch(e){}autoBkSoon();
+  try{renderBkWarn();}catch(e){}if(!background)autoBkSoon();
 }
 function applyLocal(d){state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];}
 function loadLocal(){
@@ -2498,11 +2575,11 @@ function loadLocal(){
   try{var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(d){applyLocal(d);at=d.at||0;}}catch(e){}
   renderAll();
   // si la copia de IndexedDB es más nueva (o tiene las imágenes que no entraron), se usa esa
-  idb(function(st){return st.get('local');}).then(function(js){if(!js||gas)return;var x=JSON.parse(js);if(x&&(x.at||0)>=at&&(x.at||0)>0&&(x.at>at||JSON.stringify(x).length>JSON.stringify(stripImgs(x)).length)){applyLocal(x);renderAll();}}).catch(function(){});
+  return idb(function(st){return st.get('local');}).then(function(js){if(!js||gas)return;var x=JSON.parse(js);if(x&&(x.at||0)>=at&&(x.at||0)>0&&(x.at>at||JSON.stringify(x).length>JSON.stringify(stripImgs(x)).length)){applyLocal(x);renderAll();}}).catch(function(){});
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){if(stampPrices())saveListSoon('mats');renderBkWarn();fillQuote();renderResult();renderList();renderOrders();}
+function renderAll(){if(stampPrices())saveListSoon('mats',true);renderBkWarn();fillQuote();renderResult();renderList();renderOrders();}
 
 buildTaller();renderAll();
 
@@ -2519,8 +2596,8 @@ $('themeSel').addEventListener('change',function(){var t=$('themeSel').value;try
 // ================= copia local de los datos de Google =================
 var CACHE_KEY='quiron-cotizador-3d-cache',THUMB_KEY='quiron-cotizador-3d-cache-img';
 var cacheT;
-function saveCache(){
-  if(!gas)return;clearTimeout(cacheT);autoBkSoon();
+function saveCache(background){
+  if(!gas)return;clearTimeout(cacheT);if(!background)autoBkSoon();
   cacheT=setTimeout(function(){
     try{localStorage.setItem(CACHE_KEY,JSON.stringify({t:state.t,mats:state.mats,printers:state.printers,
       list:state.list.map(function(q){var c=Object.assign({},q);delete c.thumb;return c;}),orders:state.orders,clients:state.clients,expenses:state.expenses,clientsOld:clientsOld,at:Date.now()}));}catch(e){}
@@ -2565,7 +2642,9 @@ async function connect(c,quiet){
     throw {msg:msg};
   }
 }
-$('openCloud').onclick=function(){var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':'Sin conexión en este momento.'):'';$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();};
+function openGoogle(){var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':'Sin conexión en este momento.'):'';$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();}
+$('openCloud').onclick=function(){if(gas)openGoogle();else openStorage();};
+$('storageGoogle').onclick=function(){$('storageDlg').close();openGoogle();};
 $('c-on').onclick=async function(){
   var url=$('c-url').value.trim(),key=$('c-key').value;
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){$('c-status').textContent='La URL tiene que ser la de la implementación y terminar en /exec.';return;}
@@ -2615,9 +2694,11 @@ function connectFromHash(){
 }
 
 var cfg0=loadCfg();
-if(cfg0&&cfg0.url){gas=cfg0;if(!loadCache())renderAll();refreshAlert();connect(cfg0,true).catch(function(){});}
-else{cloud='local';loadLocal();refreshAlert();$('filesHint').textContent='Conectá tu Google para guardar los archivos en tu Drive.';}
+var dataReady;
+if(cfg0&&cfg0.url){gas=cfg0;if(!loadCache())renderAll();refreshAlert();dataReady=connect(cfg0,true).catch(function(){});}
+else{cloud='local';dataReady=loadLocal();refreshAlert();$('filesHint').textContent='Se leen los archivos de impresión para calcular. Conservá los originales en tu computadora.';}
 connectFromHash();
+dataReady.then(initAbk);
 })();
 </script>
 
