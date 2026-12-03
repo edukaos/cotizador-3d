@@ -17,10 +17,24 @@ Calculadora de costos de impresión 3D con lista de precios, pedidos, pagos y pr
 - **Link para el cliente:** cada cliente puede tener su propio link (`/pedido#…`) para ver solo sus pedidos, etapas, pagos y saldo. Lo sirve tu script de Google y se puede cambiar cuando quieras para cortar el acceso.
 - **Avisar un pago:** desde su link, el cliente informa un pago con el comprobante (foto o PDF, hasta 5 MB). Te llega un mail y un aviso arriba del cotizador; lo revisás y lo aceptás (se reparte entre sus pedidos) o lo rechazás. Hasta que lo aceptás no se descuenta. Queda en la hoja **Avisos**.
 - **Resumen para el cliente:** todos sus pedidos en una imagen o un PDF para compartir.
-- Copia de seguridad en un archivo, a mano o automática (Chrome y Edge de computadora).
+- Guardado automático en un archivo cada minuto si hay cambios (Chrome y Edge de computadora), con acceso directo desde «Guardar mis datos» y propuesta al entrar por primera vez. También se puede descargar una copia manual.
 - **Conectar otro dispositivo** con un QR, sin copiar la URL ni la clave.
 
 Sin configurar nada, todo se guarda **solo en el navegador** de quien la usa.
+
+## Guardar en un archivo de tu computadora
+
+1. Abrí el cotizador en **Chrome o Edge de Windows** (también funciona en las versiones de escritorio compatibles de otros sistemas).
+2. En el primer ingreso, tocá **Elegir dónde guardar**. También podés hacerlo después desde **Guardar mis datos**.
+3. Elegí una carpeta y guardá el archivo `cotizador-3d-copia.json`.
+
+La primera copia se escribe en el momento. Mientras el cotizador está abierto, el mismo archivo se actualiza **cada minuto si hubo cambios**, sin generar descargas repetidas. Los datos siguen guardándose al instante en el navegador. Se muestra el nombre del archivo y la fecha del último guardado, y se puede usar **Guardar ahora**. Podés desactivar el guardado desde **Mi taller → Copia de seguridad**.
+
+Al volver a abrir el cotizador, se recuerda el archivo cuando el navegador lo permite. Si hace falta renovar el permiso, aparece **Permitir guardado**; hasta autorizarlo, el archivo no se actualiza. Si hay un error al escribir, se avisa y se conserva el guardado del navegador. No se sobrescribe el archivo al iniciar: se espera a un cambio o a que el usuario guarde explícitamente.
+
+La copia incluye taller, materiales, impresoras, piezas guardadas, pedidos, clientes, gastos y miniaturas. No incluye los archivos originales de impresión ni los archivos de comprobantes alojados en Drive: conservá esos archivos aparte. Para recuperar los datos después de borrar el almacenamiento del navegador, o llevarlos a otra computadora, usá **Restaurar desde archivo**. Elegir un archivo existente para guardar requiere confirmar su reemplazo; para recuperar su contenido hay que restaurarlo.
+
+En incógnito se pierde el almacenamiento del navegador al cerrar la sesión, pero el archivo guardado en disco permanece. En navegadores sin acceso de escritura a archivos (por ejemplo Firefox, Safari y celulares), se ofrece **Descargar copia**, sin prometer guardado automático. No es necesario instalar un script ni iniciar sesión con Google para usar este modo.
 
 ## Guardar en tu Google (Sheet + Drive + Calendar)
 
@@ -55,3 +69,9 @@ Si después cambiás el código del script: **Implementar › Gestionar implemen
 - Eventos de día completo en tu Calendar con la fecha de entrega y aviso el día anterior.
 
 Editá la planilla a mano con cuidado: la columna **datos** es la que usa el cotizador.
+
+## Verificación del guardado automático
+
+Con Node.js, Playwright y Chromium disponibles: `node --test tests/backup.test.cjs`. Si Chromium está en otra ubicación, indicarla con `CHROMIUM_PATH`.
+
+Las pruebas verifican los archivos escritos por Chromium y su persistencia en IndexedDB, el intervalo durante trabajo continuo, la restauración de datos, permisos, errores de escritura, cambios durante un guardado, archivos existentes y descarga manual. Solo se simulan el selector de Windows y los avisos de permisos: el diálogo nativo se debe comprobar en Chrome o Edge de escritorio.
