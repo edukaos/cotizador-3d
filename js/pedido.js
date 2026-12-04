@@ -13,7 +13,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function money(n){return '$ '+Math.round(Number(n)||0).toLocaleString('es-AR');}
 function pd(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
 function fdate(s,long){var d=pd(s);if(!d)return '';return d.toLocaleDateString('es-AR',long?{weekday:'long',day:'numeric',month:'long'}:{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,'');}
-function tot(o){var it=o.items.reduce(function(a,i){return a+i.line;},0),paid=o.payments.reduce(function(a,p){return a+p.amount;},0),t=it+o.shipping;return {total:t,paid:paid,saldo:Math.max(0,t-paid)};}
+function tot(o){var it=Math.round(o.items.reduce(function(a,i){return a+i.line;},0)),paid=o.payments.reduce(function(a,p){return a+p.amount;},0),t=it+o.shipping;return {total:t,paid:paid,saldo:Math.max(0,t-paid),rounding:it-o.items.reduce(function(n,i){return n+Math.round(i.line);},0)};}
 /* Todo lo que llega del servidor se pasa a números o textos antes de mostrarlo. */
 function N(v){var n=Number(v);return isFinite(n)?n:0;}
 function S(v){return v==null?'':String(v);}
@@ -35,7 +35,7 @@ function card(o){
     return '<div class="it">'+(src?'<img class="th" alt="" src="'+src+'">':'<span class="th" aria-hidden="true"></span>')+
       '<span>'+esc(i.qty)+'× '+esc(i.name)+'<small>'+money(i.unit)+' c/u'+(i.disc?' · −'+esc(i.disc)+'%':'')+'</small></span><span class="m">'+money(i.line)+'</span></div>';}).join('');
   var trk=pres?'':'<div class="trk" aria-label="Etapa: '+esc(o.status)+'">'+STEPS.map(function(s,j){return '<div style="--c:'+SC[j]+'" class="'+(j<k?'on':j===k?(j===1?'on now':'on'):'')+'">'+s+'</div>';}).join('')+'</div>';
-  var foot='<div class="ot"><span class="mut">'+(o.shipping?'Envío '+money(o.shipping)+' · ':'')+(t.saldo?(t.paid?'Pagaste '+money(t.paid):'Sin pagos todavía'):'<span class="paid">Pagado</span>')+'</span><span>Total <b>'+money(t.total)+'</b></span></div>';
+  var foot='<div class="ot"><span class="mut">'+(t.rounding?'Redondeo '+money(t.rounding)+' · ':'')+(o.shipping?'Envío '+money(o.shipping)+' · ':'')+(t.saldo?(t.paid?'Pagaste '+money(t.paid):'Sin pagos todavía'):'<span class="paid">Pagado</span>')+'</span><span>Total <b>'+money(t.total)+'</b></span></div>';
   return '<div class="ord">'+head+items+trk+foot+'</div>';
 }
 function render(){
