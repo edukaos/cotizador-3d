@@ -58,7 +58,7 @@ function doGet(e) {
   if (c) {
     try { return json(seguimiento(String(c), !!e.parameter.ni)); } catch (err) { return json({ ok: false, error: 'servidor' }); }
   }
-  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, version: 2, mensaje: 'El servidor del cotizador está funcionando.' });
+  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, version: 3, mensaje: 'El servidor del cotizador está funcionando.' });
 }
 
 /* ---------- aviso de pago que manda el cliente desde su link ----------
@@ -136,7 +136,9 @@ function seguimiento(t, sinImagenes) {   // sinImagenes: el link ya las tiene, s
         let img = '';
         const src = i.thumb || imgs[i.quoteId] || '';
         if (src) { img = i.thumb ? o.id + ':' + i.name : String(i.quoteId); thumbs[img] = src; }
-        return { name: i.name || 'Pieza', qty: q, unit: Math.round(u), disc: d, line: Math.round(u * q), img: img };
+        // Se conserva la precisión de cada renglón y se redondea una sola vez al total,
+        // igual que el cotizador. Redondear antes cambiaba el saldo del cliente.
+        return { name: i.name || 'Pieza', qty: q, unit: u, disc: d, line: u * q, img: img };
       }),
       payments: pays.filter(p => num(p.amount)).map(p => ({ date: p.date || '', amount: num(p.amount), note: p.note || '', group: p.group || '' }))
     };
@@ -189,7 +191,7 @@ const ACCIONES = {
     const notices = filas('Avisos').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
     const config = {};
     filas('Config').forEach(r => { try { config[r[0]] = JSON.parse(r[1]); } catch (e) {} });
-    return { quotes, orders, clients, expenses, notices, config };
+    return { quotes, orders, clients, expenses, notices, config, version: 3 };
   },
 
   thumbs: () => {
@@ -219,12 +221,15 @@ const ACCIONES = {
       if (cur && cur.updatedAt && cur.updatedAt !== req.base) return { conflict: 1, current: cur };
     }
     let ev = d.calEventId || '';
-    if (req.calOn) ev = agendar(d, ev, req.calTitle || 'Entrega', req.calDesc || '');
+    let calendarWarning = '';
+    if (req.calOn) try { ev = agendar(d, ev, req.calTitle || 'Entrega', req.calDesc || ''); }
+    catch (err) { calendarWarning = 'El pedido se guardó, pero falta agendar la entrega en Google Calendar.'; }
     d.calEventId = ev || null;
+    d.calendarPending = calendarWarning || null;
     guardar('Pedidos', req.id, [req.id, d.client || '', d.contact || '', d.due ? "'" + d.due : '', d.status || '',
       s.total || 0, s.paid || 0, s.saldo || 0, Number(d.shipping) || 0, s.itemsText || '', d.notes || '',
       ev || '', new Date(), JSON.stringify(d)]);
-    return { calEventId: d.calEventId };
+    return { calEventId: d.calEventId, calendarWarning };
   },
 
   deleteOrder: req => {
@@ -266,7 +271,12 @@ const ACCIONES = {
     return {};
   },
 
-  saveConfig: req => { guardar('Config', req.name, [req.name, JSON.stringify(req.value)]); return {}; },
+  saveConfig: req => {
+    const row = filas('Config').find(r => String(r[0]) === String(req.name));
+    let current = null; try { if (row) current = JSON.parse(row[1]); } catch (e) {}
+    if (Object.prototype.hasOwnProperty.call(req, 'base') && JSON.stringify(req.base) !== JSON.stringify(current)) return { conflict: 1, current };
+    guardar('Config', req.name, [req.name, JSON.stringify(req.value)]); return {};
+  },
 
   upload: req => {
     const blob = Utilities.newBlob(Utilities.base64Decode(req.b64), req.mime || 'application/octet-stream', req.name || 'archivo');
@@ -363,7 +373,7 @@ function agendar(d, ev, titulo, desc) {
     const e = cal().createAllDayEvent(titulo, fecha, { description: desc });
     e.removeAllReminders(); e.addPopupReminder(900);   // 9:00 del día anterior
     return e.getId();
-  } catch (err) { return ev; }
+  } catch (err) { throw err; }
 }
 function quitarEvento(ev) { try { const e = cal().getEventById(ev); if (e) e.deleteEvent(); } catch (err) {} }
 

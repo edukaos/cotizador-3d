@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; frame-src https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#081424">
 <script>/* La dirección oficial es cotizador.quiron3d.com: la copia de GitHub Pages lleva ahí, con la conexión y el tema. */
@@ -396,9 +396,10 @@ dialog.sheet{border-radius:24px 0 0 24px}
 </style>
 <link rel="stylesheet" href="css/curso.css">
 <link rel="stylesheet" href="css/quiron.css">
+<link rel="stylesheet" href="css/workspace.css">
 </head>
 <body>
-
+<div id="bootStatus" class="boot-status" role="status" hidden>Preparando tus datos…</div>
 
 <div class="wrap">
   <header>
@@ -409,6 +410,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="hright">
       <div class="alert" id="alert" role="status" hidden><span class="dot"></span><span id="alertTxt"></span></div>
       <div class="bkwarn" id="bkWarn" hidden><span id="bkWarnTxt"></span><button type="button" class="btn sm primary" id="bkNow">Descargar copia</button><button type="button" class="btn sm" id="bkLater">Más tarde</button></div>
+      <button type="button" class="btn" id="openAccount" hidden>Cuenta Google</button>
       <button type="button" class="btn" id="openCloud"><span class="dot" id="cloudDot" style="background:var(--muted)"></span><span id="cloudLbl">Guardar mis datos</span></button>
       <button type="button" class="btn" id="openTaller">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
@@ -416,9 +418,22 @@ dialog.sheet{border-radius:24px 0 0 24px}
       </button>
     </div>
   </header>
+  <nav class="appnav" role="tablist" aria-label="Secciones del cotizador">
+    <button type="button" role="tab" id="nav-quote" data-view-target="quote" aria-controls="view-quote" aria-selected="true">Cotizar</button>
+    <button type="button" role="tab" id="nav-prices" data-view-target="prices" aria-controls="view-prices" aria-selected="false" tabindex="-1">Precios <span id="navPriceCount" class="navcount"></span></button>
+    <button type="button" role="tab" id="nav-orders" data-view-target="orders" aria-controls="view-orders" aria-selected="false" tabindex="-1">Pedidos <span id="navOrderCount" class="navcount"></span></button>
+    <button type="button" role="tab" id="nav-summary" data-view-target="summary" aria-controls="view-summary" aria-selected="false" tabindex="-1">Resumen</button>
+  </nav>
+  <div class="bkwarn" id="accountNotice" hidden role="status"><span id="accountNoticeText"></span><button type="button" class="btn sm" id="accountRetry">Reintentar</button></div>
   <div class="notices" id="notices" role="status" hidden></div>
+  <div class="bkwarn" id="localNotice" role="alert" hidden><span id="localNoticeText"></span><button type="button" class="btn sm primary" id="reviewLocal">Revisar cambios</button></div>
+  <div class="bkwarn" id="draftNotice" hidden><span id="draftNoticeText"></span><button type="button" class="btn sm" id="recoverDraft">Recuperar trabajo</button><button type="button" class="btn sm" id="dismissDraft">Cerrar aviso</button></div>
+  <div class="bkwarn" id="syncNotice" role="status" hidden><span id="syncNoticeText"></span><button type="button" class="btn sm primary" id="retrySync">Reintentar sincronización</button></div>
+  <p class="warn" id="restoreWarning" role="alert" hidden></p>
 
-  <div class="cols">
+  <div class="bkwarn setup-notice" id="setupNotice"><span>Revisá una vez los costos de tu taller para cotizar con tus valores.</span><button type="button" class="btn sm primary" id="openSetup">Configurar mi taller</button></div>
+  <div class="bkwarn" id="inventoryAlert" hidden><span id="inventoryAlertText"></span><button type="button" class="btn sm" id="showLowStock">Ver stock</button></div>
+  <div class="cols" id="view-quote" data-view="quote" role="tabpanel" aria-labelledby="nav-quote">
     <div class="left">
       <section class="card" aria-labelledby="files-title">
         <h2 id="files-title">Archivo de la pieza</h2>
@@ -446,6 +461,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
 
       <section class="card" aria-labelledby="piece-title">
         <h2 id="piece-title">Pieza</h2>
+        <p class="hint" id="quoteDraftStatus" role="status"></p>
         <div class="grid" id="piece-grid">
           <div class="f wide"><label for="q-name">Nombre</label><div class="box"><input id="q-name" type="text" placeholder="Ej.: Llavero patita" autocomplete="off"></div></div>
           <div class="f"><label for="q-mat">Material</label><select id="q-mat" class="sel"></select></div>
@@ -456,7 +472,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
           <div class="f"><label for="q-minutes">Minutos</label><div class="box"><input id="q-minutes" type="number" step="1" min="0" inputmode="numeric" placeholder="0"><span>min</span></div></div>
           <div class="f"><label for="q-postMin">Postproceso por pieza</label><div class="box"><input id="q-postMin" type="number" step="any" min="0" inputmode="decimal" placeholder="0"><span>min</span></div></div>
           <div class="f"><label for="q-extras">Insumos extra por pieza</label><div class="box"><input id="q-extras" type="number" step="any" min="0" inputmode="decimal" placeholder="0"><span>$</span></div></div>
-          <div class="f"><label for="q-margin">Ganancia</label><div class="box"><input id="q-margin" type="number" step="any" min="0" inputmode="decimal"><span>%</span></div></div>
+          <div class="f"><label for="q-margin">Ganancia sobre el costo</label><div class="box"><input id="q-margin" type="number" step="any" min="0" inputmode="decimal"><span>%</span></div></div>
         </div>
         <p class="hint" id="plateHint" hidden></p>
         <p class="warn" id="matWarn" hidden></p>
@@ -475,6 +491,9 @@ dialog.sheet{border-radius:24px 0 0 24px}
         </div>
         <p class="mwarn" id="resMatWarn" hidden></p>
         <p class="mwarn" id="emptyWarn" hidden>Cargá el peso y el tiempo, o subí el archivo del slicer.</p>
+        <p class="profit-overview" id="profitOverview"></p>
+        <p class="mwarn" id="quoteErrors" role="status"></p>
+        <details class="cost-details"><summary>Detalle de costos y ganancia</summary>
         <div class="brk" id="brk"></div>
         <div class="tot">
           <div class="line"><span class="l">Subtotal</span><span class="mono" id="subtotal"></span></div>
@@ -484,6 +503,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
           <div class="line" id="feeLine" hidden><span class="l" id="feeLbl"></span><span class="mono" id="feeAmt"></span></div>
           <div class="line" id="adjLine" hidden><span class="l" id="adjLbl"></span><span class="mono" id="adjAmt"></span></div>
         </div>
+        </details>
         <button type="button" class="cta" id="addBtn">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           <span id="addLbl">Agregar a la lista</span>
@@ -505,7 +525,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     </aside>
   </div>
 
-  <section class="list" aria-labelledby="list-title">
+  <section class="list" id="view-prices" data-view="prices" role="tabpanel" aria-labelledby="nav-prices" hidden>
     <div class="lh">
       <div>
         <h2 id="list-title">Lista de precios</h2>
@@ -534,7 +554,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <p class="hint" id="noMatch" hidden></p>
   </section>
 
-  <section class="list" aria-labelledby="orders-title">
+  <section class="list" id="view-orders" data-view="orders" role="tabpanel" aria-labelledby="nav-orders" hidden>
     <div class="lh">
       <div>
         <h2 id="orders-title">Pedidos</h2>
@@ -580,6 +600,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
         <div><button type="button" class="btn sm" id="o-addPay">+ Agregar pago</button></div>
       </div>
       <div class="ofoot">
+        <p class="hint" id="orderDraftStatus" role="status"></p>
         <div class="sum mono"><span><span class="hint">Total</span><br><b id="o-total">—</b></span><span><span class="hint">Cobrado</span><br><b id="o-paid">—</b></span><span><span class="hint">Saldo</span><br><b id="o-saldo">—</b></span></div>
         <div class="tools"><button type="button" class="btn" id="oCancel">Cancelar</button><button type="button" class="btn primary" id="oSave">Guardar pedido</button></div>
       </div>
@@ -591,7 +612,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="ogrid" id="orders"></div>
   </section>
 
-  <section class="list" aria-labelledby="sum-title">
+  <section class="list" id="view-summary" data-view="summary" role="tabpanel" aria-labelledby="nav-summary" hidden>
     <div class="lh">
       <div>
         <h2 id="sum-title">Resumen del mes</h2>
@@ -629,7 +650,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
   <div class="dbd">
     <p class="hint">Se guarda solo y se usa en las cotizaciones nuevas. Las ya guardadas no cambian hasta que uses «Actualizar precios».</p>
     <div class="dsec">
-      <h3>Materiales</h3>
+      <div class="xhd"><h3>Materiales</h3><button type="button" class="btn sm" id="openStock">Stock de filamento</button></div>
       <div class="tw"><table class="etab">
         <thead><tr><th scope="col">Nombre</th><th scope="col">Precio del rollo ($/kg)</th><th scope="col">Densidad (g/cm³)</th><th scope="col"><span class="sr">Quitar</span></th></tr></thead>
         <tbody id="matRows"></tbody>
@@ -709,11 +730,57 @@ dialog.sheet{border-radius:24px 0 0 24px}
   </div>
 </dialog>
 
+<dialog class="modal" id="accountDlg" aria-labelledby="account-title">
+  <div class="dhd"><h2 id="account-title">Tus datos en tu cuenta</h2><button type="button" class="btn sm" data-close>Listo</button></div>
+  <div class="dbd">
+    <p>Iniciá sesión con Google para recuperar tus piezas, pedidos, clientes y costos desde otra computadora o celular.</p>
+    <p class="hint">Cada cuenta tiene sus propios datos. También podés seguir guardando una copia en un archivo de tu PC. Los archivos originales de impresión y comprobantes se conservan aparte.</p>
+    <p id="accountStatus" class="hint" role="status"></p>
+    <button type="button" class="btn primary" id="accountSignIn">Iniciar sesión con Google</button>
+    <button type="button" class="btn" id="accountSignOut" hidden>Cerrar sesión</button>
+  </div>
+</dialog>
+
+<!-- Stock -->
+<dialog class="sheet" id="stockDlg" aria-labelledby="stock-title">
+  <div class="dhd"><h2 id="stock-title">Stock de filamento</h2><button type="button" class="btn sm primary" data-close>Listo</button></div>
+  <div class="dbd">
+    <p class="hint">Registrá cuánto filamento tenés y sumá las compras. Al comenzar un pedido podés confirmar su consumo. Una compra de stock no se cuenta automáticamente como gasto: el material usado ya forma parte del costo de las piezas.</p>
+    <div id="stockList" class="dsec"></div>
+    <details><summary>Últimos movimientos</summary><ol id="stockHistory" class="stock-history"></ol></details>
+    <p class="hint">Los movimientos registrados no se borran al cancelar o eliminar un pedido: el material ya usado no vuelve al rollo. Si corresponde, registrá una devolución o un ajuste.</p>
+  </div>
+</dialog>
+
+<!-- Configuración inicial -->
+<dialog class="modal" id="setupDlg" aria-labelledby="setup-title">
+  <div class="dhd"><h2 id="setup-title">Tu taller, listo para cotizar</h2><button type="button" class="btn sm" data-close>Después</button></div>
+  <div class="dbd">
+    <p class="hint">Confirmá estos valores una vez. Después podés ajustar materiales, impresoras y otros costos desde Mi taller.</p>
+    <div class="grid">
+      <div class="f wide"><label for="setup-business">Nombre de tu taller</label><input class="sel" id="setup-business" autocomplete="organization"></div>
+      <div class="f"><label for="setup-material">Primer material</label><input class="sel" id="setup-material"></div>
+      <div class="f"><label for="setup-kg">Precio por kilo ($)</label><input class="sel" id="setup-kg" type="number" min="1" step="any" inputmode="decimal"></div>
+      <div class="f wide"><label for="setup-printer">Tu impresora</label><input class="sel" id="setup-printer"></div>
+      <div class="f"><label for="setup-watts">Consumo de la impresora (W)</label><input class="sel" id="setup-watts" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div class="f"><label for="setup-electricity">Precio de la luz ($/kWh)</label><input class="sel" id="setup-electricity" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div class="f"><label for="setup-printer-cost">Costo de la impresora ($)</label><input class="sel" id="setup-printer-cost" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div class="f"><label for="setup-life">Vida útil estimada (horas)</label><input class="sel" id="setup-life" type="number" min="1" step="any" inputmode="decimal"></div>
+      <div class="f"><label for="setup-labor">Tu hora de trabajo ($)</label><input class="sel" id="setup-labor" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div class="f"><label for="setup-margin">Ganancia sobre el costo (%)</label><input class="sel" id="setup-margin" type="number" min="0" step="any" inputmode="decimal"></div>
+    </div>
+    <p class="hint">Una ganancia del 100% sobre el costo duplica ese costo; equivale a un margen del 50% sobre la venta, antes de comisiones.</p>
+    <p class="err" id="setupError" hidden role="alert"></p>
+    <button type="button" class="btn primary" id="saveSetup">Confirmar mis costos</button>
+  </div>
+</dialog>
+
 <!-- Guardado sencillo -->
 <dialog class="modal" id="storageDlg" aria-labelledby="storage-title">
   <div class="dhd"><h2 id="storage-title">Guardar mis datos</h2><button type="button" class="btn sm" data-close>Listo</button></div>
   <div class="dbd">
-    <p><strong>Para activar el autoguardado, primero elegí y guardá el archivo.</strong> Después se actualizará solo cada minuto si hay cambios, mientras usás el cotizador. No necesitás una cuenta.</p>
+    <div id="storageAccountOffer" class="dsec" hidden><strong>Con tu cuenta, en todos tus dispositivos</strong><p class="hint">Entrá con Google y recuperá tus piezas y pedidos desde otra computadora o celular.</p><button type="button" class="btn primary" id="storageAccountSignIn">Usar mi cuenta de Google</button></div>
+    <p><strong>Para guardar automáticamente en esta PC, elegí y guardá un archivo una sola vez.</strong> Después se actualizará solo cada minuto si hay cambios, mientras usás el cotizador. Esta opción no necesita una cuenta.</p>
     <p id="storageSt" class="hint" role="status"></p>
     <p id="storageNo" class="hint" hidden>Para actualizar el mismo archivo automáticamente, abrí el cotizador en Chrome o Edge de computadora. En este navegador podés descargar una copia cuando quieras.</p>
     <div class="tools">
@@ -740,6 +807,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="f"><label for="c-url">URL del script (termina en /exec)</label><div class="box"><input id="c-url" type="text" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div></div>
     <div class="f"><label for="c-key">Clave</label><div class="box"><input id="c-key" type="text" class="secret" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"></div></div>
     <p class="hint" id="c-status" role="status"></p>
+    <p class="hint" id="c-serverUpdate" hidden>Tu conexión sigue funcionando. Para sumar las correcciones del seguimiento y los avisos de Calendar, hay una <a href="https://github.com/edukaos/cotizador-3d/blob/main/docs/ACTUALIZAR_SCRIPT.md" target="_blank" rel="noopener">actualización de la conexión</a> que se hace una sola vez.</p>
     <p class="hint">La URL y la clave quedan guardadas solo en este navegador. <a href="https://github.com/edukaos/cotizador-3d#guardar-en-tu-google-sheet--drive--calendar" id="c-help" target="_blank" rel="noopener">Cómo instalar el script</a></p>
     <p><button type="button" class="btn sm" id="c-dev" hidden>Conectar otro dispositivo</button></p>
     <div class="dfoot"><button type="button" class="btn" id="c-off">Desconectar</button><button type="button" class="btn primary" id="c-on">Conectar</button></div>
@@ -804,10 +872,14 @@ dialog.sheet{border-radius:24px 0 0 24px}
   </div>
 </dialog>
 
+<script src="js/persistence.js"></script>
+<script src="js/model3mf.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/account.js"></script>
 <script>
 (function(){
 // ================= constants =================
-var LS_KEY='quiron-cotizador-3d-v3';
+var DEFAULT_LS_KEY='quiron-cotizador-3d-v3',LS_KEY=DEFAULT_LS_KEY;
 var CFG_KEY='quiron-cotizador-3d-nube';
 var UP_MAX=15*1024*1024;
 var DRIVE='Google Drive', CAL='Google Calendar', FOLDER_NAME='Quirón 3D – Pedidos';
@@ -831,10 +903,41 @@ var Q_EMPTY={name:'',materialId:'pla',printerId:'p1',perPlate:'',grams:'',hours:
 
 // ================= state =================
 var state={t:Object.assign({},T_DEFAULT),mats:clone(MAT_DEFAULT),printers:clone(PRN_DEFAULT),q:Object.assign({},Q_EMPTY),
-  list:[],orders:[],clients:[],expenses:[],notices:[],sel:{},editingId:null,query:'',ofilter:'active',oquery:'',month:null};
+  list:[],orders:[],clients:[],expenses:[],inventory:[],notices:[],sel:{},editingId:null,query:'',ofilter:'active',oquery:'',month:null};
 var pending=[], meshStats=null, slice=null, oDraft=null, thumb=null, thumbSrc='';
 var gas=null,downloads=null,canWrite=true,clientsOld=false;
 var driveState='unknown', calState='unknown', cloud='pending', driveMsg='', calMsg='';
+var localBase=null,localQueue=Promise.resolve(),localRevision=0,localSaving=0,localConflict=null,localHydrating=true;
+var tabId;try{tabId=sessionStorage.getItem('cotizador-tab');if(!tabId){tabId=uid('tab');sessionStorage.setItem('cotizador-tab',tabId);}}catch(e){tabId=uid('tab');}
+var localChannel=window.BroadcastChannel?new BroadcastChannel('cotizador-datos'):null;
+var tabIdentityReady=Promise.resolve();
+if(navigator.locks){tabIdentityReady=new Promise(function(resolve){navigator.locks.request('cotizador-borrador-'+tabId,{ifAvailable:true},function(lock){
+  if(!lock){tabId=uid('tab');try{sessionStorage.setItem('cotizador-tab',tabId);}catch(ignore){}}
+  resolve();return lock?new Promise(function(){}):undefined;
+}).catch(function(){resolve();});});}
+var draftReady=false,draftFilesSignature='',draftSignature='',recoveredDrafts=[];
+var confirmedConfig={},configSync=Promise.resolve(),configConflict=null,connectionEpoch=0,scriptVersion=0;
+var activeView='quote',quoteSaving=false,resultVisible=false,draftQuoteId=null;
+var accountProfile=null,accountSource=null,accountIncomingBase=null,accountSyncState=null,accountConflictResolve=null,accountSwitching=false,accountTransition=Promise.resolve(),workspaceEpoch=0;
+function scopedKey(key){return LS_KEY===DEFAULT_LS_KEY?key:key+':'+LS_KEY;}
+function localRecordKey(){return LS_KEY===DEFAULT_LS_KEY?'local':'local:'+LS_KEY;}
+function draftPrefix(){return 'quiron-cotizador-3d-borrador-'+(accountProfile?'cuenta:'+accountProfile.uid+':':'');}
+
+function renderNav(){
+  $('navPriceCount').textContent=state.list.length||'';$('navOrderCount').textContent=state.orders.filter(isActive).length||'';
+  $('setupNotice').hidden=!!state.t.profileReady||activeView!=='quote';
+}
+function setView(view,focus){
+  if(!['quote','prices','orders','summary'].includes(view))view='quote';
+  var changed=activeView!==view;activeView=view;
+  document.querySelectorAll('[data-view]').forEach(function(panel){panel.hidden=panel.dataset.view!==view;});
+  document.querySelectorAll('[data-view-target]').forEach(function(button){var selected=button.dataset.viewTarget===view;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;});
+  try{localStorage.setItem('quiron-cotizador-3d-vista',view);}catch(ignore){}
+  renderNav();updateMobileActions();if(view==='summary')renderMonth();
+  if(changed)window.scrollTo({top:0,behavior:'instant'});if(focus)$('nav-'+view).focus();
+}
+document.querySelectorAll('[data-view-target]').forEach(function(button){button.onclick=function(){setView(button.dataset.viewTarget);};button.onkeydown=function(e){var keys=['ArrowRight','ArrowLeft','Home','End'];if(!keys.includes(e.key))return;e.preventDefault();var buttons=Array.from(document.querySelectorAll('[data-view-target]')),i=buttons.indexOf(button);i=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;setView(buttons[i].dataset.viewTarget,true);};});
+function updateMobileActions(){if(!$('mbar'))return;var show=activeView==='quote'&&!resultVisible&&!!(num(state.q.grams)||num(state.q.hours)||num(state.q.minutes)||num(state.q.extras));$('mbar').classList.toggle('show',show);$('mbar').setAttribute('aria-hidden',String(!show));$('mAdd').tabIndex=show?0:-1;}
 
 // ================= helpers =================
 function clone(x){return JSON.parse(JSON.stringify(x));}
@@ -853,10 +956,11 @@ function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'
 function today(){return iso(new Date());}
 function parseIso(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
 function fmtDate(s,long){var d=parseIso(s);return d?d.toLocaleDateString('es-AR',long?{weekday:'long',day:'numeric',month:'long'}:{weekday:'short',day:'2-digit',month:'2-digit'}):'sin fecha';}
-var toastT;function toast(t,ms){$('toast').textContent=t;clearTimeout(toastT);toastT=setTimeout(function(){$('toast').textContent='';},ms||4000);}
+var toastT;function toast(t,ms){$('toast').textContent=t;document.querySelectorAll('.dialogToast').forEach(function(x){x.remove();});var dlg=Array.from(document.querySelectorAll('dialog[open]')).pop();if(dlg)dlg.appendChild(el('div',{class:'dialogToast',role:'status',text:t}));clearTimeout(toastT);toastT=setTimeout(function(){$('toast').textContent='';document.querySelectorAll('.dialogToast').forEach(function(x){x.remove();});},ms||4000);}
 function refreshAlert(){
   var msgs=[];
-  if(!gas)msgs.push(abk&&abk.state==='on'?'Guardado automático en archivo · '+abk.handle.name:abk&&abk.state==='paused'?'Guardado en archivo pausado · permití el acceso':'Guardando solo en este navegador');
+  if(accountProfile)msgs.push(accountSyncState&&accountSyncState.pending?'Guardado en este dispositivo · sincronización pendiente con tu cuenta':'Cuenta Google · '+(accountProfile.email||accountProfile.displayName||''));
+  else if(!gas)msgs.push(abk&&abk.state==='on'?'Guardado automático en archivo · '+abk.handle.name:abk&&abk.state==='paused'?'Guardado en archivo pausado · permití el acceso':'Guardando solo en este navegador');
   else if(cloud==='offline')msgs.push('Sin conexión con tu Google · mostrando lo último guardado');
   $('alert').hidden=!msgs.length;$('alertTxt').textContent=msgs.join(' · ');
   $('cloudDot').style.background=gas&&cloud==='ok'||!gas&&abk&&abk.state==='on'?'var(--ok)':gas||abk&&abk.state==='paused'?'var(--accent)':'var(--muted)';
@@ -996,10 +1100,24 @@ function renderResult(){
   var p=$('editing');
   if(ed){p.hidden=false;p.textContent='Editando «'+ed.name+'». ';var cb=el('button',{type:'button',class:'linkbtn',text:'Cancelar'});cb.onclick=function(){state.editingId=null;newQuote();};p.appendChild(cb);}
   else p.hidden=true;
+  var errors=quoteValidation();$('quoteErrors').textContent=errors.join(' ');
+  $('addBtn').disabled=$('mAdd').disabled=quoteSaving||!!errors.length||!canWrite;
+  var profit=c.price*(1-Math.min(90,num(f.feePct))/100)-c.cost;
+  $('profitOverview').textContent=c.price?'Ganancia estimada: '+money(profit)+' por unidad · '+Math.round(profit/c.price*100)+'% del precio de venta.':'';
+  updateMobileActions();
+}
+function quoteValidation(){
+  var errors=[],q=state.q,m=curMat();if(!String(q.name||'').trim())errors.push('Poné un nombre para identificar la pieza.');
+  if(!(num(q.grams)||num(q.hours)||num(q.minutes)||num(q.postMin)||num(q.extras)))errors.push('Cargá el peso y el tiempo, o un costo de trabajo.');
+  if(num(q.grams)&&(!m||!num(m.kgPrice)))errors.push('Completá el precio del material antes de guardar.');
+  if(q.perPlate!==''&&(!Number.isInteger(Number(q.perPlate))||Number(q.perPlate)<1))errors.push('La cantidad de piezas debe ser un entero mayor que cero.');
+  if(['grams','hours','minutes','postMin','extras','marginPct'].some(function(k){return q[k]!==''&&(!Number.isFinite(Number(q[k]))||Number(q[k])<0);}))errors.push('Revisá los valores: no pueden ser negativos.');
+  return errors;
 }
 function newQuote(){
+  draftQuoteId=null;
   var mid=state.q.materialId,pid=state.q.printerId;state.q=Object.assign({},Q_EMPTY,{materialId:mid,printerId:pid});
-  resetFiles();fillQuote();renderResult();
+  resetFiles();fillQuote();renderResult();saveDraft();
 }
 
 // ================= files =================
@@ -1012,7 +1130,7 @@ function renderPending(){
     var rm=el('button',{type:'button','aria-label':'Quitar '+p.file.name,title:'Quitar',text:'✕'});
     rm.onclick=function(){pending=pending.filter(function(x){return x!==p;});if(p.thumb)try{URL.revokeObjectURL(p.thumb);}catch(e){}renderPending();};
     ul.appendChild(el('li',{class:'chip'},[vis,el('span',{class:'nm',text:p.file.name}),el('span',{class:'hint mono',text:fmtSize(p.file.size)}),rm]));
-  });
+  });saveDraft();
 }
 function resetFiles(){
   pending.forEach(function(p){if(p.thumb)try{URL.revokeObjectURL(p.thumb);}catch(e){}});
@@ -1035,20 +1153,22 @@ function setSlice(r,fname){
   fillQuote();renderResult();
   $('sliceBox').hidden=false;
   $('sliceTxt').textContent='Datos de '+slice.source+': '+(slice.sec?fmtTime(slice.sec/3600):'tiempo no informado')+' · '+(g?dec(g,1)+' g':'peso no informado')+(r.meters&&!r.g?' (calculado desde los metros)':'')+'. Si la placa tiene varias piezas, indicalo en «Piezas en la placa».';
-  return true;
+  saveDraft();return true;
 }
 function addFiles(list){
+  var context=workspaceEpoch;
   Array.prototype.forEach.call(list,function(file){
     var k=kindOf(file);
     pending.push({file:file,kind:k,thumb:k==='image'?URL.createObjectURL(file):null});
     if(k==='stl'){
-      file.arrayBuffer().then(function(buf){var m=parseSTL(buf);if(!m)return toast('No pude leer «'+file.name+'» como STL.');setMesh(m,file.name);})
+      file.arrayBuffer().then(function(buf){if(context!==workspaceEpoch)return;var m=parseSTL(buf);if(!m)return toast('No pude leer «'+file.name+'» como STL.');setMesh(m,file.name);})
         .catch(function(){toast('No pude abrir «'+file.name+'».');});
     }else if(k==='gcode'){
-      readEnds(file).then(function(t){setSlice(parseGcode(t),file.name);var th=gcodeThumb(t);if(th)setThumb(th,'slicer');}).catch(function(){toast('No pude leer «'+file.name+'».');});
+      readEnds(file).then(function(t){if(context!==workspaceEpoch)return;setSlice(parseGcode(t),file.name);var th=gcodeThumb(t);if(th)setThumb(th,'slicer');}).catch(function(){toast('No pude leer «'+file.name+'».');});
     }else if(k==='3mf'){
       toast('Leyendo '+file.name+'…',2000);
       parse3mf(file).then(function(r){
+        if(context!==workspaceEpoch)return;
         if(r.sec||r.g)setSlice(r,file.name);
         if(r.thumb)setThumb(r.thumb,'slicer');
         if(r.mesh)setMesh(r.mesh,file.name);
@@ -1057,7 +1177,7 @@ function addFiles(list){
       }).catch(function(){toast('No pude abrir «'+file.name+'».');});
     }
   });
-  renderPending();
+  renderPending();saveDraft();
 }
 var fileIn=$('fileIn');
 fileIn.addEventListener('change',function(){addFiles(fileIn.files);fileIn.value='';});
@@ -1070,14 +1190,16 @@ drop.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files
 /* Fondo de las imágenes de las piezas: azul noche en degradado, como la vista 3D. */
 function thumbBg(x,W,H){var g=x.createRadialGradient(W/2,H*0.42,H*0.08,W/2,H/2,Math.max(W,H)*0.75);g.addColorStop(0,'#24406A');g.addColorStop(1,'#0C1729');x.fillStyle=g;x.fillRect(0,0,W,H);}
 function setThumb(src,source){
+  var context=workspaceEpoch;
   return new Promise(function(res){
     var img=new Image();
     img.onload=function(){
+      if(context!==workspaceEpoch){res(false);return;}
       var W=400,H=300,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
       thumbBg(x,W,H);
       var k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;
       x.drawImage(img,(W-w)/2,(H-h)/2,w,h);
-      thumb=c.toDataURL('image/jpeg',0.8);thumbSrc=source;renderThumb();res(true);
+      thumb=c.toDataURL('image/jpeg',0.8);thumbSrc=source;renderThumb();saveDraft();res(true);
     };
     img.onerror=function(){res(false);};
     img.src=src;
@@ -1180,16 +1302,9 @@ async function parse3mf(file){
   }
   var pngs=zip.file(/Metadata\/plate_\d+\.png$/i);if(!pngs.length)pngs=zip.file(/Metadata\/thumbnail\.png$/i);
   if(pngs.length)r.thumb='data:image/png;base64,'+(await pngs[0].async('base64'));
-  var models=zip.file(/\.model$/i),arr=[];
-  for(var i=0;i<models.length;i++){
-    var xml=await models[i].async('string'),mre=/<(?:\w+:)?mesh\b[\s\S]*?<\/(?:\w+:)?mesh>/g,mb;
-    while((mb=mre.exec(xml))){
-      var blk=mb[0],vs=[],vre=/<(?:\w+:)?vertex\b[^>]*>/g,tre=/<(?:\w+:)?triangle\b[^>]*>/g,v;
-      while((v=vre.exec(blk)))vs.push(+attr(v[0],'x'),+attr(v[0],'y'),+attr(v[0],'z'));
-      while((v=tre.exec(blk))){var a=+attr(v[0],'v1')*3,b=+attr(v[0],'v2')*3,c=+attr(v[0],'v3')*3;arr.push(vs[a],vs[a+1],vs[a+2],vs[b],vs[b+1],vs[b+2],vs[c],vs[c+1],vs[c+2]);}
-    }
-  }
-  if(arr.length)r.mesh=meshFrom(new Float32Array(arr));
+  var models=zip.file(/\.model$/i),files=[];
+  for(var i=0;i<models.length;i++)files.push({path:models[i].name,xml:await models[i].async('string')});
+  var positions=Cotizador3MF(files);if(positions.length)r.mesh=meshFrom(positions);
   return r;
 }
 // --- stl ---
@@ -1213,7 +1328,9 @@ function meshFrom(pos){
 // --- viewer ---
 var three=null;
 function showModel(positions){
+  var context=workspaceEpoch;
   loadScript(THREE_URL,'THREE').then(function(THREE){
+    if(context!==workspaceEpoch)return;
     var v=$('viewer');
     if(!three){
       var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -1243,12 +1360,56 @@ function showModel(positions){
 }
 
 // ================= Google Apps Script =================
-async function api(action,payload){
-  var r=await fetch(gas.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:gas.key,action:action},payload||{}))});
-  var j;try{j=await r.json();}catch(e){throw {code:'respuesta'};}
-  if(!j.ok)throw {code:j.error||'error'};
-  return j;
+async function api(action,payload,connection){
+  var target=connection||gas;if(!target)throw {code:'connection_changed'};
+  var controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},15000);
+  try{var r=await fetch(target.url,{method:'POST',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:target.key,action:action},payload||{}))});
+    var j;try{j=await r.json();}catch(e){throw {code:'respuesta'};}
+    if(gas!==target||accountProfile)throw {code:'connection_changed'};
+    if(!j.ok)throw {code:j.error||'error'};return j;
+  }finally{clearTimeout(timeout);}
 }
+function configPrefix(connection){var target=connection||gas;return 'quiron-cotizador-3d-sincronizar-'+encodeURIComponent(target&&target.url||'')+':';}
+function pendingConfigs(connection){var list=[],target=connection||gas;if(!target)return list;try{var prefix=configPrefix(target);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf(prefix)===0){var d=JSON.parse(localStorage.getItem(k));if(d)list.push({key:k,data:d});}}}catch(e){}return list.sort(function(a,b){return a.data.at-b.data.at;});}
+function configShape(name,value){if(name==='settings')return {t:value||{}};var keys={materials:'mats',printers:'printers',inventory:'inventory'},key=keys[name];var d={};if(key)d[key]=value||[];else d.t={value:value};return d;}
+function mergeConfig(name,base,mine,remote,force){var d=CotizadorStore.merge(configShape(name,base),configShape(name,mine),configShape(name,remote),force);return name==='settings'?d.t:name==='materials'?d.mats:name==='printers'?d.printers:name==='inventory'?d.inventory:d.t.value;}
+function renderSync(){var n=pendingConfigs().length;$('syncNotice').hidden=!n;$('syncNoticeText').textContent=configConflict?'Hay cambios de tu taller que también se modificaron en Google. Elegí cuáles conservar.':n+' '+(n===1?'cambio guardado en este navegador, pendiente':'cambios guardados en este navegador, pendientes')+' de sincronizar con Google.';$('retrySync').textContent=configConflict?'Revisar cambios':'Reintentar sincronización';}
+function saveConfigDurable(name,value){
+  var key=configPrefix()+name+':'+tabId,old=null;try{old=JSON.parse(localStorage.getItem(key)||'null');}catch(ignore){}
+  var entry={name:name,value:clone(value),base:old?old.base:clone(confirmedConfig[name]),at:Date.now()};
+  try{localStorage.setItem(key,JSON.stringify(entry));}catch(e){toast('No se pudo conservar el cambio pendiente. Descargá una copia antes de cerrar.',10000);return Promise.reject(e);}
+  renderSync();return syncPendingConfig();
+}
+function syncPendingConfig(server){
+  var target=gas;
+  var run=async function(){
+    if(gas!==target||accountProfile)throw {code:'connection_changed'};
+    var cfg=server||((await api('load',null,target)).config||{});confirmedConfig=clone(cfg);
+    var entries=pendingConfigs(target);configConflict=null;
+    for(var i=0;i<entries.length;i++){
+      var x=entries[i],d=x.data,value;
+      try{value=mergeConfig(d.name,d.base,d.value,cfg[d.name],false);}
+      catch(e){configConflict={entry:x,remote:clone(cfg[d.name])};cfg[d.name]=mergeConfig(d.name,d.base,d.value,cfg[d.name],true);continue;}
+      try{var r=await api('saveConfig',{name:d.name,value:value,base:cfg[d.name]===undefined?null:cfg[d.name]},target);
+        if(r.conflict){configConflict={entry:x,remote:r.current};cfg[d.name]=mergeConfig(d.name,d.base,d.value,r.current,true);continue;}
+        confirmedConfig[d.name]=clone(value);cfg[d.name]=value;
+        if(localStorage.getItem(x.key)===JSON.stringify(d))localStorage.removeItem(x.key);
+      }catch(e){if(e.code==='connection_changed')throw e;cfg[d.name]=value;cloud='offline';renderSync();throw e;}
+    }
+    renderSync();return cfg;
+  };
+  // Un único envío por conexión, también entre pestañas.
+  var task=configSync.catch(function(){}).then(function(){return navigator.locks?navigator.locks.request('cotizador-config-'+(target&&target.url),run):run();});
+  configSync=task;return task;
+}
+function overlayPendingConfig(cfg){pendingConfigs().forEach(function(x){cfg[x.data.name]=mergeConfig(x.data.name,x.data.base,x.data.value,cfg[x.data.name],true);});return cfg;}
+$('retrySync').onclick=async function(){
+  if(configConflict){var c=configConflict,d=c.entry.data;var mine=await ask('Revisar configuración pendiente',['La configuración se cambió también desde otro dispositivo. Podés conservar tus cambios pendientes o usar la versión de Google.'],'Conservar mis cambios',{cancel:'Usar Google'});
+    if(mine){d.base=c.remote;localStorage.setItem(c.entry.key,JSON.stringify(d));}else localStorage.removeItem(c.entry.key);configConflict=null;
+  }
+  if(gas)try{await connect(gas,true);if($('tallerDlg').open)fillTaller();toast(pendingConfigs().length?'Todavía hay cambios pendientes.':'Tu taller está sincronizado.');}catch(e){toast('Todavía no se pudo sincronizar. Tus cambios pendientes siguen guardados aquí.',8000);}renderSync();
+};
+window.addEventListener('online',function(){if(gas&&pendingConfigs().length)$('retrySync').click();});
 function toB64(file){return file.arrayBuffer().then(function(buf){var u=new Uint8Array(buf),s='',CH=0x8000;for(var i=0;i<u.length;i+=CH)s+=String.fromCharCode.apply(null,u.subarray(i,i+CH));return btoa(s);});}
 async function uploadOne(p,prefix){
   if(!gas||p.file.size>UP_MAX)return null;
@@ -1279,6 +1440,7 @@ function attLinks(atts){
   return box;
 }
 function renderList(){
+  renderNav();
   var q=state.query.trim().toLowerCase();
   var vis=state.list.filter(function(it){return !q||(it.name+' '+(it.material||'')).toLowerCase().indexOf(q)!==-1;});
   $('empty').hidden=state.list.length>0;$('tw').hidden=state.list.length===0;$('repriceBtn').hidden=!state.list.length||!canWrite;$('mkOrder').hidden=!state.list.length;$('catBtn').hidden=!state.list.length;
@@ -1317,6 +1479,7 @@ function pieceFrom(it){
     marginPct:String(f.marginPct)===String(state.t.marginPct)?'':(f.marginPct||'')};
 }
 function editQuote(it,dup){
+  setView('quote');
   resetFiles();
   state.q=pieceFrom(it);
   if(dup){state.q.name=it.name+' (copia)';state.editingId=null;}else state.editingId=it.id;
@@ -1324,27 +1487,31 @@ function editQuote(it,dup){
   if(dup){toast('Copia lista: cambiá lo que necesites y agregala a la lista.');setTimeout(function(){$('q-name').focus();$('q-name').select();},400);}
 }
 function deleteQuote(it){
+  var context=workspaceEpoch;
   delete state.sel[it.id];
   if(state.editingId===it.id){state.editingId=null;newQuote();}
   var prev=state.list.slice();state.list=state.list.filter(function(x){return x.id!==it.id;});if(!gas)saveLocal();else saveCache();renderList();
   var p=gas?api('deleteQuote',{id:it.id}):Promise.resolve();
-  p.then(function(){snack('«'+it.name+'» eliminada de la lista.','Deshacer',function(){writeQuote(it.id,it).then(function(){toast('«'+it.name+'» volvió a la lista');},function(){toast('No se pudo recuperar. Probá de nuevo.');});});},
-    function(){state.list=prev;renderList();toast('No se pudo eliminar en tu Google. Probá de nuevo.');});
+  p.then(function(){if(context!==workspaceEpoch)return;snack('«'+it.name+'» eliminada de la lista.','Deshacer',function(){writeQuote(it.id,it).then(function(){toast('«'+it.name+'» volvió a la lista');},function(){toast('No se pudo recuperar. Probá de nuevo.');});});},
+    function(){if(context!==workspaceEpoch)return;state.list=prev;renderList();toast('No se pudo eliminar en tu Google. Probá de nuevo.');});
 }
 var FORM_KEYS=['perPlate','grams','hours','minutes','postMin','extras','kgPrice','density','watts','kwh','printerCost','lifeHours','laborRate','failPct','marginPct','feePct','roundTo','minPrice'];
 function snapForm(f){var o={};FORM_KEYS.forEach(function(k){o[k]=String(f[k]==null?'':f[k]);});return o;}
 async function writeQuote(id,entry){
+  var context=workspaceEpoch;if(accountSwitching)throw {code:'connection_changed'};
   entry=Object.assign({},entry);delete entry.id;
   if(gas){
     var data=Object.assign({},entry);delete data.thumb;var c=calc(entry.form);
     await api('saveQuote',{id:id,data:data,thumb:entry.thumb||'',summary:{perPlate:c.pp,grams:Math.round(c.grams*10)/10,hours:Math.round(c.hours*100)/100,cost:Math.round(c.cost),price:Math.round(c.price)}});
   }
+  if(context!==workspaceEpoch||accountSwitching)throw {code:'connection_changed'};
   entry.id=id;var ex=state.list.some(function(x){return x.id===id;});
   if(ex)state.list=state.list.map(function(x){return x.id===id?entry:x;});else state.list.unshift(entry);
-  if(!gas)saveLocal();else saveCache();renderList();
+  if(!gas){if(!await saveLocal())throw {code:'local_conflict'};}else saveCache();if(context!==workspaceEpoch)throw {code:'connection_changed'};renderList();
 }
 async function saveQuote(){
-  var btn=$('addBtn');if(btn.disabled)return null;
+  var context=workspaceEpoch;if(accountSwitching)return null;
+  var btn=$('addBtn');if(btn.disabled||quoteValidation().length)return null;
   var f=flat(),name=String(state.q.name||'').trim()||'Pieza sin nombre',m=curMat(),p=curPrn();
   var existing=state.editingId&&state.list.find(function(x){return x.id===state.editingId;});
   if(existing&&normName(existing.name)!==normName(name)){
@@ -1355,9 +1522,10 @@ async function saveQuote(){
     if(!go)return null;
     if(rNew.checked)existing=null;
   }
+  if(context!==workspaceEpoch)return null;
   var now=new Date(),date=existing?existing.date:now.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
   var attachments=(existing&&existing.attachments||[]).slice(),skipped=[];
-  btn.disabled=true;$('mAdd').disabled=true;
+  quoteSaving=true;btn.disabled=true;$('mAdd').disabled=true;
   if(pending.length){
     if(!gas)skipped=pending.map(function(x){return x.file.name;});
     else for(var i=0;i<pending.length;i++){
@@ -1365,15 +1533,16 @@ async function saveQuote(){
       try{var up=await uploadOne(pf,date.replace(/\//g,'-')+' '+name);if(up)attachments.push(up);else skipped.push(pf.file.name);}catch(e){skipped.push(pf.file.name);}
     }
   }
+  if(context!==workspaceEpoch){quoteSaving=false;return null;}
   var entry={name:name,material:m?m.name:'',materialId:m?m.id:null,printer:p?p.name:'',printerId:p?p.id:null,form:snapForm(f),date:date,attachments:attachments,
     stl:meshStats?{name:meshStats.name,volume:meshStats.volume,dims:meshStats.dims}:(existing&&existing.stl)||null,
     slice:slice?{source:slice.source,sec:slice.sec,g:slice.g}:(existing&&existing.slice)||null,
     thumb:thumb||null,
     createdAt:existing?existing.createdAt:now.toISOString(),updatedAt:now.toISOString()};
-  var id=existing?existing.id:uid('q'),ok=true;
-  try{await writeQuote(id,entry);}
+  var id=existing?existing.id:(draftQuoteId||(draftQuoteId=uid('q'))),ok=true;saveDraft();
+  try{await writeQuote(id,entry);if(context!==workspaceEpoch)throw {code:'connection_changed'};}
   catch(e){ok=false;toast(e&&e.code==='quota_exceeded'?'Se llegó al máximo de registros. Eliminá cotizaciones viejas.':'No se pudo guardar. Probá de nuevo.');}
-  btn.disabled=false;$('mAdd').disabled=false;
+  quoteSaving=false;btn.disabled=false;$('mAdd').disabled=false;
   if(!ok){renderResult();return null;}
   entry.id=id;
   state.editingId=null;newQuote();
@@ -1386,6 +1555,7 @@ $('mAdd').addEventListener('click',function(){saveQuote();});
 
 // --- impacto en pedidos ---
 async function offerOrderUpdate(changes){
+  var context=workspaceEpoch;
   var hits=[];
   state.orders.filter(isActive).forEach(function(o){
     var n=0;o.items.forEach(function(i){var c=changes[i.quoteId];if(c&&Math.round(num(i.priceUnit))!==c.price)n++;});
@@ -1406,7 +1576,7 @@ async function offerOrderUpdate(changes){
   var ok=await ask('¿Actualizar pedidos en curso?',body,'Actualizar los marcados',{cancel:'Dejarlos como están'});
   if(!ok)return;
   var n=0;
-  for(var k=0;k<boxes.length;k++){if(!boxes[k].cb.checked)continue;var b=orderBody(boxes[k].o2);try{await writeOrder(boxes[k].o.id,b);syncCal(boxes[k].o.id,b);n++;}catch(e){}}
+  for(var k=0;context===workspaceEpoch&&k<boxes.length;k++){if(!boxes[k].cb.checked)continue;var b=orderBody(boxes[k].o2);try{await writeOrder(boxes[k].o.id,b);syncCal(boxes[k].o.id,b);n++;}catch(e){}}
   if(n)toast(n===1?'Pedido actualizado':n+' pedidos actualizados');
 }
 
@@ -1419,6 +1589,7 @@ function repriced(it){
   return {form:snapForm(f),mat:mat,prn:prn};
 }
 $('repriceBtn').onclick=async function(){
+  var context=workspaceEpoch;
   var rows=[],tb=el('tbody');
   state.list.forEach(function(it){
     var r=repriced(it),a=calc(it.form).price,b=calc(r.form).price;
@@ -1433,7 +1604,7 @@ $('repriceBtn').onclick=async function(){
   var ok=await ask('Actualizar precios',['Recalculé cada pieza con los valores actuales de Mi taller (materiales, impresoras, luz, tu hora, comisión, mínimo y redondeo). La ganancia de cada pieza se mantiene. Las que ya estaban al día no aparecen.',table],'Actualizar las marcadas');
   if(!ok)return;
   var changes={},n=0;
-  for(var i=0;i<rows.length;i++){
+  for(var i=0;context===workspaceEpoch&&i<rows.length;i++){
     var x=rows[i];if(!x.cb.checked)continue;
     var e=Object.assign({},x.it,{form:x.r.form,material:x.r.mat?x.r.mat.name:x.it.material,printer:x.r.prn?x.r.prn.name:x.it.printer,updatedAt:new Date().toISOString()});delete e.id;
     try{await writeQuote(x.it.id,e);n++;var c=calc(x.r.form);changes[x.it.id]={price:Math.round(c.price),cost:Math.round(c.cost),hours:c.hours,name:x.it.name};}catch(err){}
@@ -1461,7 +1632,8 @@ function payments(o){var p=Array.isArray(o.payments)?o.payments.slice():[];if(!p
 function oTotals(o){
   var it=0,h=0,cost=0,units=0;(o.items||[]).forEach(function(i){it+=iLine(i);h+=num(i.hoursUnit)*iQty(i);cost+=iCostU(i)*iQty(i);units+=iQty(i);});
   var ship=num(o.shipping),total=Math.round(it)+ship,paid=payments(o).reduce(function(a,p){return a+num(p.amount);},0);
-  return {items:Math.round(it),ship:ship,total:total,hours:h,paid:paid,saldo:Math.max(0,total-paid),cost:cost,units:units};
+  var rounding=Math.round(it)-(o.items||[]).reduce(function(n,i){return n+Math.round(iLine(i));},0);
+  return {items:Math.round(it),ship:ship,total:total,hours:h,paid:paid,saldo:Math.max(0,total-paid),cost:cost,units:units,rounding:rounding};
 }
 function queueHours(exceptId){var h=0;state.orders.forEach(function(o){if(o.id!==exceptId&&(o.status==='Confirmado'||o.status==='En producción'))h+=oTotals(o).hours;});return h;}
 function suggestDue(hours,exceptId){
@@ -1479,7 +1651,11 @@ function clients(){
 function renderClientsDL(){var dl=$('clientsDL');dl.innerHTML='';var seen={};
   state.clients.concat(clients()).forEach(function(c){var k=normName(c.name);if(!k||seen[k])return;seen[k]=1;dl.appendChild(el('option',{value:c.name}));});}
 
-function openOrder(o,items){
+async function openOrder(o,items,options){
+  var context=workspaceEpoch;
+  if(oDraft&&!(options&&options.restore)&&!await ask('Ya tenés un pedido en preparación',['El borrador actual se reemplazará por el pedido que vas a abrir.'],'Abrir otro pedido'))return false;
+  if(context!==workspaceEpoch||accountSwitching)return false;
+  setView('orders');
   if(o){oDraft=clone(o);oDraft.payments=payments(o);}
   else{
     oDraft={client:'',contact:'',status:'Presupuesto',shipping:'',payments:[],notes:'',items:items||selectedQuotes().map(itemFromQuote),due:''};
@@ -1488,11 +1664,12 @@ function openOrder(o,items){
   $('ofTitle').textContent=o?'Editar pedido de '+o.client:'Nuevo pedido';
   $('o-client').value=oDraft.client||'';$('o-contact').value=oDraft.contact||'';$('o-due').value=oDraft.due||'';
   $('o-status').value=oDraft.status||'Presupuesto';$('o-ship').value=oDraft.shipping||'';$('o-notes').value=oDraft.notes||'';
+  var initialClient=findClient(oDraft.client);if(initialClient&&clientContact(initialClient)===(oDraft.contact||''))oDraft.autoContact=oDraft.contact;
   $('o-err').hidden=true;$('oform').hidden=false;renderClientsDL();showClientInfo();renderOrderForm();renderPays();
   $('oform').scrollIntoView({behavior:'smooth',block:'start'});
-  setTimeout(function(){$('o-client').focus({preventScroll:true});},350);
+  setTimeout(function(){$('o-client').focus({preventScroll:true});},350);saveDraft();return true;
 }
-function closeOrder(){oDraft=null;$('oform').hidden=true;}
+function closeOrder(){oDraft=null;$('oform').hidden=true;saveDraft();}
 function renderOrderForm(){
   if(!oDraft)return;
   var tb=$('o-items');tb.innerHTML='';
@@ -1509,15 +1686,15 @@ function renderOrderForm(){
     var rm=iconBtn('del','Quitar '+i.name,'del');rm.onclick=function(){oDraft.items.splice(idx,1);renderOrderForm();};
     var qt=iThumb(i),fi=el('input',{type:'file',class:'sr',accept:'image/*,.stl,.3mf,.gcode,.gco','aria-label':'Imagen para '+i.name});
     var ib=el('button',{type:'button',class:'linkbtn',text:'Cambiar imagen'});ib.onclick=function(){fi.click();};
-    fi.onchange=async function(){var f=fi.files[0];fi.value='';if(!f)return;ib.disabled=true;ib.textContent='Cargando…';
-      var t=await fileToThumb(f);if(!oDraft)return;
+    fi.onchange=async function(){var context=workspaceEpoch,f=fi.files[0];fi.value='';if(!f)return;ib.disabled=true;ib.textContent='Cargando…';
+      var t=await fileToThumb(f);if(!oDraft||context!==workspaceEpoch)return;
       if(t){i.thumb=t;toast('Imagen cambiada en este pedido. Se guarda al tocar «Guardar pedido».');}else toast('No pude sacar una imagen de «'+f.name+'».');
       renderOrderForm();};
     var rb=null;if(i.thumb&&i.quoteId&&qThumb(i.quoteId)){rb=el('button',{type:'button',class:'linkbtn',text:'Usar la de la lista'});rb.onclick=function(){delete i.thumb;renderOrderForm();};}
     tb.appendChild(el('tr',null,[el('td',{class:'oi-name'},[el('div',{class:'pn'},[qt?el('img',{class:'th sm',src:qt,alt:''}):null,el('div',null,[el('div',{style:'font-weight:600',text:i.name}),el('div',{class:'hint',style:'font-size:12px'},[i.material||null,i.material?' · ':null,ib,rb?' · ':null,rb,fi])])])]),
       el('td',{class:'r mono oi-pu',text:money(i.priceUnit)}),el('td',{class:'r oi-q'},[q,dz]),sub,el('td',{class:'r oi-rm'},[rm])]));
   });
-  renderOrderTotals();
+  renderOrderTotals();saveDraft();
 }
 function renderPays(){
   var box=$('o-pays');box.innerHTML='';
@@ -1529,7 +1706,7 @@ function renderPays(){
     a.oninput=function(){p.amount=a.value;renderOrderTotals();};d.oninput=function(){p.date=d.value;};n.oninput=function(){p.note=n.value;};
     var rm=iconBtn('del','Quitar pago '+(idx+1),'del');rm.onclick=function(){oDraft.payments.splice(idx,1);renderPays();renderOrderTotals();};
     box.appendChild(el('div',{class:'payrow'},[el('div',{class:'box'},[a,el('span',{text:'$'})]),el('div',{class:'box'},[d]),el('div',{class:'box pnote'},[n]),rm]));
-  });
+  });saveDraft();
 }
 $('o-addPay').onclick=function(){if(!oDraft)return;var t=oTotals(oDraft);oDraft.payments.push({date:today(),amount:t.saldo?String(Math.round(t.saldo)):'',note:oDraft.payments.length?'':'Seña'});renderPays();renderOrderTotals();var ins=$('o-pays').querySelectorAll('.payrow:last-child input');if(ins[0])ins[0].focus();};
 function renderOrderTotals(){
@@ -1553,7 +1730,7 @@ function showClientInfo(){
 }
 function pickClient(){
   if(!oDraft)return;var c=showClientInfo();
-  if(c){var ct=clientContact(c);if(ct&&!$('o-contact').value.trim()){$('o-contact').value=ct;oDraft.contact=ct;}return;}
+  if(c){var ct=clientContact(c),prior=oDraft.autoContact;if(!$('o-contact').value.trim()||prior&&$('o-contact').value===prior){$('o-contact').value=ct;oDraft.contact=ct;}oDraft.autoContact=ct;saveDraft();return;}
   var o=clients().find(function(x){return normName(x.name)===normName($('o-client').value);});
   if(o&&o.contact&&!$('o-contact').value){$('o-contact').value=o.contact;oDraft.contact=o.contact;}
 }
@@ -1562,7 +1739,7 @@ $('o-client').addEventListener('input',function(){if(findClient($('o-client').va
 STATUSES.forEach(function(s){$('o-status').appendChild(el('option',{value:s,text:s}));});
 $('mkOrder').onclick=function(){openOrder(null);};
 $('newOrder').onclick=function(){openOrder(null);};
-$('oCancel').onclick=closeOrder;
+$('oCancel').onclick=async function(){if(!oDraft)return;if(await ask('Descartar el borrador del pedido',['Los cambios sin guardar de este pedido se van a descartar. Los pedidos ya guardados se conservan.'],'Descartar'))closeOrder();};
 $('oAddSel').onclick=function(){
   if(!oDraft)return;
   selectedQuotes().forEach(function(q){if(!oDraft.items.some(function(i){return i.quoteId===q.id;}))oDraft.items.push(itemFromQuote(q));});
@@ -1583,8 +1760,9 @@ var CHANGED='Este pedido cambió en otro dispositivo. Ya te muestro la versión 
 function errMsg(e,m){return e&&e.code==='cambio'?CHANGED:m;}
 /* Suma un pago repartido (un mismo grupo) a cada pedido. Si un pedido ya tiene ese grupo, no lo repite. Devuelve los que fallaron. */
 async function addGroupPay(parts,grp,mk){
+  var context=workspaceEpoch;
   var fail=[];
-  for(var i=0;i<parts.length;i++){var x=parts[i],o=state.orders.find(function(z){return z.id===x.o.id;})||x.o;
+  for(var i=0;context===workspaceEpoch&&i<parts.length;i++){var x=parts[i],o=state.orders.find(function(z){return z.id===x.o.id;})||x.o;
     if(payments(o).some(function(p){return p.group===grp;}))continue;
     var b=orderBody(Object.assign({},o,{payments:payments(o).concat([mk(x)])}));
     try{await writeOrder(o.id,b);syncCal(o.id,b);}catch(e){fail.push(x);}}
@@ -1592,14 +1770,16 @@ async function addGroupPay(parts,grp,mk){
 }
 /* Igual, pero si algo falla ofrece reintentar solo lo que falta (sin duplicar). Devuelve true si quedó todo guardado. */
 async function payGroup(parts,grp,mk){
+  var context=workspaceEpoch;
   var fail=await addGroupPay(parts,grp,mk);
-  while(fail.length){
+  while(context===workspaceEpoch&&fail.length){
     var again=await ask('El pago no se guardó completo',['Quedó guardado en '+(parts.length-fail.length)+' de '+parts.length+' pedidos. ¿Reintento los que faltan? En los que ya se guardó no se repite.'],'Reintentar',{cancel:'Dejarlo así'});
     if(!again)return false;fail=await addGroupPay(fail,grp,mk);
   }
-  return true;
+  return context===workspaceEpoch;
 }
 async function writeOrder(id,body){
+  var context=workspaceEpoch;if(accountSwitching)throw {code:'connection_changed'};
   var base=body&&body.baseAt;body=Object.assign({},body);delete body.id;
   if(gas){
     var t=oTotals(body);
@@ -1607,23 +1787,26 @@ async function writeOrder(id,body){
       calOn:state.t.calOn==='1',calTitle:calSummary(body),calDesc:calDesc(body)});
     if(r.conflict&&r.current){var cur=r.current;cur.id=id;state.orders=state.orders.filter(function(o){return o.id!==id;});state.orders.push(cur);saveCache();renderOrders();throw {code:'cambio',current:cur};}
     body.calEventId=r.calEventId||null;
+    body.calendarPending=r.calendarWarning||null;
   }
-  body.id=id;state.orders=state.orders.filter(function(o){return o.id!==id;});state.orders.push(body);if(!gas)saveLocal();else saveCache();renderOrders();
+  if(context!==workspaceEpoch||accountSwitching)throw {code:'connection_changed'};
+  body.id=id;state.orders=state.orders.filter(function(o){return o.id!==id;});state.orders.push(body);if(!gas){if(!await saveLocal())throw {code:'local_conflict'};}else saveCache();if(context!==workspaceEpoch)throw {code:'connection_changed'};renderOrders();
 }
 $('oSave').onclick=async function(){
+  var context=workspaceEpoch;
   if(!oDraft)return;var err=$('o-err');
   if(!String(oDraft.client||'').trim()){err.textContent='Poné el nombre del cliente.';err.hidden=false;$('o-client').focus();return;}
   if(!oDraft.items.length){err.textContent='Agregá al menos una pieza de la lista.';err.hidden=false;return;}
   var btn=$('oSave');
   if(JSON.stringify(orderBody(oDraft)).length>45000){err.textContent='El pedido tiene demasiadas imágenes propias para guardarse. Volvé a usar la de la lista en alguna pieza.';err.hidden=false;return;}
   btn.disabled=true;
-  try{var id=oDraft.id||uid('o'),body=orderBody(oDraft),cl=await ensureClient(body.client,body.contact);body.clientId=cl&&cl.id||null;await writeOrder(id,body);state.sel={};renderList();closeOrder();toast('Pedido de '+body.client+' guardado');syncCal(id,body);}
+  try{var id=oDraft.id||(oDraft.id=uid('o'));saveDraft();var body=orderBody(oDraft),cl=await ensureClient(body.client,body.contact);if(context!==workspaceEpoch)throw {code:'connection_changed'};body.clientId=cl&&cl.id||null;await writeOrder(id,body);if(context!==workspaceEpoch)return;state.sel={};renderList();closeOrder();toast('Pedido de '+body.client+' guardado');syncCal(id,body);if(body.status==='En producción')await consumeOrderStock(state.orders.find(function(o){return o.id===id;}));}
   catch(e){if(e&&e.code==='cambio'&&oDraft){oDraft.updatedAt=e.current.updatedAt;err.textContent='Mientras lo editabas, este pedido cambió en otro dispositivo. Si tocás «Guardar pedido» de nuevo, tu versión reemplaza a la otra.';}
     else err.textContent=e&&e.code==='quota_exceeded'?'Se llegó al máximo de registros. Eliminá pedidos viejos.':'No se pudo guardar el pedido. Probá de nuevo.';err.hidden=false;}
   btn.disabled=false;
 };
 Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(b){b.onclick=function(){setFilter(b.getAttribute('data-f'));};});
-function setFilter(f){state.ofilter=f;Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-f')===f));});renderOrders();}
+function setFilter(f,keepFocus){state.ofilter=f;if(!keepFocus)state.statFilter='';Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-f')===f));});renderOrders();}
 $('oq').addEventListener('input',function(){state.oquery=$('oq').value;renderOrders();});
 
 function renderStats(){
@@ -1631,15 +1814,19 @@ function renderStats(){
   state.orders.forEach(function(o){if(o.status!=='Cancelado'&&o.status!=='Presupuesto')cobrar+=oTotals(o).saldo;});
   act.forEach(function(o){var t=oTotals(o),dl=daysLeft(o.due);if(dl!=null&&dl<0)late++;else if(dl!=null&&dl<=7)week++;if(o.status==='Confirmado'||o.status==='En producción')queue+=t.hours;if(o.status==='Presupuesto'){presN++;pres+=t.total;}});
   var s=$('stats');s.innerHTML='';s.hidden=!state.orders.length;
-  [['Por cobrar',money(cobrar),''],['Vencen esta semana',String(week),''],['Atrasados',String(late),late?'alert':''],['Impresión en cola',fmtTime(queue),'']].concat(presN?[['Presupuestos sin confirmar',presN+' · '+money(pres),'']]:[]).forEach(function(x){
-    s.appendChild(el('div',{class:'stat'},[el('div',{class:'hint',text:x[0]}),el('div',{class:'v '+x[2],text:x[1]})]));
+  [['Por cobrar',money(cobrar),'','unpaid'],['Próximos 7 días',String(week),'','week'],['Atrasados',String(late),late?'alert':'','late'],['Impresión en cola',fmtTime(queue),'','queue']].concat(presN?[['Presupuestos sin confirmar',presN+' · '+money(pres),'','quotes']]:[]).forEach(function(x){
+    var button=el('button',{type:'button',class:'stat stat-button','aria-pressed':String(state.statFilter===x[3])},[el('div',{class:'hint',text:x[0]}),el('div',{class:'v '+x[2],text:x[1]})]);button.onclick=function(){state.statFilter=state.statFilter===x[3]?'':x[3];state.oquery='';$('oq').value='';setView('orders');setFilter('all',true);};s.appendChild(button);
   });
 }
 async function setStatus(o,status){
+  var context=workspaceEpoch;
   try{await writeOrder(o.id,orderBody(Object.assign({},o,{status:status})));
+    if(context!==workspaceEpoch)return;
+    if(status==='En producción'&&o.status!=='En producción')await consumeOrderStock(state.orders.find(function(x){return x.id===o.id;})||o);
     if(status==='Listo'&&o.status!=='Listo'){var oo=state.orders.find(function(z){return z.id===o.id;});if(oo)snack('Pedido de '+o.client+' listo.','Avisarle',function(){openMsg(oo);},12000);}}catch(e){toast(errMsg(e,'No se pudo cambiar el estado.'),6000);renderOrders();}
 }
 function payDialog(o){
+  var context=workspaceEpoch;
   var t=oTotals(o);
   var a=el('input',{id:'pd-a',type:'number',step:'any',min:'0',inputmode:'decimal'});a.value=t.saldo?String(Math.round(t.saldo)):'';
   var d=el('input',{id:'pd-d',type:'date'});d.value=today();
@@ -1655,6 +1842,7 @@ function payDialog(o){
     if(!ok)return;
     var date=d.value||today(),rec=null,f=rf.input.files[0];
     if(f){toast('Subiendo comprobante…',3000);try{rec=await uploadReceipt(f,o.client,date);}catch(e){toast('No se pudo subir el comprobante; el pago se registra igual.');}}
+    if(context!==workspaceEpoch)return;
     var pay={date:date,amount:num(a.value),note:n.value};if(rec)pay.receipt=rec;
     async function put(src){var b=orderBody(Object.assign({},src,{payments:payments(src).concat([pay])}));await writeOrder(o.id,b);syncCal(o.id,b);}
     try{await put(o);toast('Pago de '+money(num(a.value))+' registrado');}
@@ -1662,9 +1850,10 @@ function payDialog(o){
   });
 }
 function renderOrders(){
+  renderNav();
   renderStats();renderMonth();
   var f=state.ofilter,cq=state.oquery.trim().toLowerCase();
-  var vis=state.orders.filter(function(o){var a=isActive(o);return (f==='all'||(f==='done'?!a:a))&&(!cq||(o.client||'').toLowerCase().indexOf(cq)!==-1);});
+  var vis=state.orders.filter(function(o){var a=isActive(o),d=daysLeft(o.due),focus=!state.statFilter||state.statFilter==='unpaid'&&o.status!=='Cancelado'&&o.status!=='Presupuesto'&&oTotals(o).saldo>0||state.statFilter==='week'&&a&&d!=null&&d>=0&&d<=7||state.statFilter==='late'&&a&&d!=null&&d<0||state.statFilter==='queue'&&(o.status==='Confirmado'||o.status==='En producción')||state.statFilter==='quotes'&&o.status==='Presupuesto';return focus&&(f==='all'||(f==='done'?!a:a))&&(!cq||(o.client||'').toLowerCase().indexOf(cq)!==-1);});
   vis.sort(function(a,b){return f==='done'?(b.due||'').localeCompare(a.due||''):(a.due||'9999').localeCompare(b.due||'9999');});
   var cf=$('clientFilter');
   if(cq){var all=state.orders.filter(function(o){return (o.client||'').toLowerCase().indexOf(cq)!==-1&&o.status!=='Cancelado';}),tot=all.reduce(function(a,o){return a+oTotals(o).total;},0);
@@ -1688,26 +1877,31 @@ function renderOrders(){
     var ul=el('ul');
     o.items.forEach(function(i){var qt=iThumb(i);ul.appendChild(el('li',null,[el('span',{class:'pn',style:'align-items:center'},[qt?el('img',{class:'th sm',src:qt,alt:''}):null,el('span',null,[el('span',{text:iQty(i)+'× '+i.name}),el('span',{class:'pu',text:money(i.priceUnit)+' c/u'+(num(i.discPct)?' · −'+num(i.discPct)+'%':'')})])]),el('span',{class:'mono',text:money(iLine(i))})]));});
     if(t.ship)ul.appendChild(el('li',null,[el('span',{text:'Envío / embalaje'}),el('span',{class:'mono',text:money(t.ship)})]));
+    if(t.rounding)ul.appendChild(el('li',null,[el('span',{text:'Ajuste de redondeo'}),el('span',{class:'mono',text:money(t.rounding)})]));
     var cl=el('button',{type:'button',class:'cl',text:o.client,title:'Ver todos los pedidos de '+o.client});
     cl.onclick=function(){state.oquery=o.client;$('oq').value=o.client;setFilter('all');};
     var left=el('div',{class:'l'});
+    if(o.calendarPending&&gas){var retryCal=txtBtn('Reintentar agenda','edit');retryCal.onclick=async function(){try{await writeOrder(o.id,orderBody(o));toast('Se volvió a intentar agendar la entrega.');}catch(e){toast('No se pudo conectar con Google. El pedido sigue guardado.',8000);}};left.appendChild(retryCal);}
+    if(o.status==='En producción'&&canWrite){var useStock=txtBtn('Filamento','edit');useStock.onclick=function(){consumeOrderStock(o);};left.appendChild(useStock);}
     var mb=txtBtn('Mensaje','msg');mb.onclick=function(){openMsg(o);};left.appendChild(mb);
     if(canWrite&&t.saldo>0&&o.status!=='Cancelado'){var pb=txtBtn('Pago','pay');pb.onclick=function(){payDialog(o);};left.appendChild(pb);}
     var right=el('div',{style:'display:flex;gap:2px'});
     if(canWrite){
       var eb=iconBtn('','Editar pedido de '+o.client,'edit');eb.onclick=function(){openOrder(o);};
+      var repeat=iconBtn('','Repetir pedido de '+o.client,'dup');repeat.onclick=async function(){var fresh={client:o.client,clientId:o.clientId,contact:o.contact,status:'Presupuesto',shipping:o.shipping,notes:o.notes,items:clone(o.items),payments:[],feePct:o.feePct,due:suggestDue(oTotals(o).hours),dueAuto:true};if(await openOrder(fresh)){$('ofTitle').textContent='Repetir pedido de '+o.client;saveDraft();}};
       var db_=iconBtn('del','Eliminar pedido de '+o.client,'del');
       db_.onclick=function(){armConfirm(db_,o.id,'Tocá de nuevo para eliminar el pedido de '+o.client,function(){
-        unsyncCal(o);
+        var context=workspaceEpoch;unsyncCal(o);
         var prev=state.orders.slice();state.orders=state.orders.filter(function(x){return x.id!==o.id;});if(!gas)saveLocal();else saveCache();renderOrders();
         var p=gas?api('deleteOrder',{id:o.id}):Promise.resolve();
-        p.then(function(){snack('Pedido de '+o.client+' eliminado.','Deshacer',function(){writeOrder(o.id,Object.assign({},o,{calEventId:null})).then(function(){toast('Pedido de '+o.client+' recuperado');},function(){toast('No se pudo recuperar. Probá de nuevo.');});});},
-          function(){state.orders=prev;renderOrders();toast('No se pudo eliminar en tu Google.');});});};
-      right.appendChild(eb);right.appendChild(db_);
+        p.then(function(){if(context!==workspaceEpoch)return;snack('Pedido de '+o.client+' eliminado.','Deshacer',function(){writeOrder(o.id,Object.assign({},o,{calEventId:null})).then(function(){toast('Pedido de '+o.client+' recuperado');},function(){toast('No se pudo recuperar. Probá de nuevo.');});});},
+          function(){if(context!==workspaceEpoch)return;state.orders=prev;renderOrders();toast('No se pudo eliminar en tu Google.');});});};
+      right.appendChild(eb);right.appendChild(repeat);right.appendChild(db_);
     }
     g.appendChild(el('article',{class:'ocard','aria-label':'Pedido de '+o.client},[
       el('div',{class:'top'},[el('div',null,[cl,o.contact?el('div',{class:'meta',text:o.contact}):null]),st]),
-      el('div',{class:'due'+(active&&dl!=null?(dl<0?' late':dl<=2?' soon':''):'')},[dueTxt,o.calEventId?el('span',{class:'cal',text:'· en tu Calendar'}):null]),
+      el('div',{class:'due'+(active&&dl!=null?(dl<0?' late':dl<=2?' soon':''):'')},[dueTxt,o.calEventId&&gas&&!o.calendarPending?el('span',{class:'cal',text:'· en tu Calendar'}):null]),
+      o.calendarPending&&gas?el('div',{class:'warn',text:o.calendarPending}):null,
       ul,o.notes?el('div',{class:'meta',style:'white-space:pre-line',text:o.notes}):null,
       el('div',{class:'money mono'},[el('span',null,['Total',el('b',{text:money(t.total)})]),el('span',null,['Cobrado',el('b',{text:money(t.paid)})]),el('span',null,['Saldo',el('b',{text:money(t.saldo)})])]),
       el('div',{class:'acts'},[left,right])
@@ -1742,7 +1936,7 @@ function msgKindFor(o){return o.status==='Listo'?'listo':o.status==='Entregado'?
 function buildMsg(o,kind){
   kind=kind||'presu';
   var t=oTotals(o),biz=(state.t.bizName||'').trim(),name=(o.client||'').split(' ')[0],pay=(state.t.payInfo||'').trim(),lines;
-  function items(){o.items.forEach(function(i){lines.push('• '+iQty(i)+'× '+i.name+(i.material?' ('+i.material+')':'')+' — '+money(iLine(i))+(num(i.discPct)?' (con '+num(i.discPct)+'% de descuento)':''));});if(t.ship)lines.push('• Envío / embalaje — '+money(t.ship));}
+  function items(){o.items.forEach(function(i){lines.push('• '+iQty(i)+'× '+i.name+(i.material?' ('+i.material+')':'')+' — '+money(iLine(i))+(num(i.discPct)?' (con '+num(i.discPct)+'% de descuento)':''));});if(t.ship)lines.push('• Envío / embalaje — '+money(t.ship));if(t.rounding)lines.push('• Ajuste de redondeo — '+money(t.rounding));}
   if(kind==='listo'){
     lines=['¡Hola '+name+'! Tu pedido'+(biz?' de '+biz:'')+' ya está listo:',''];items();
     lines.push('');
@@ -1811,6 +2005,7 @@ async function drawBudget(o){
   });
   function row(label,val,bold){x.fillStyle=bold?BR.ink:'#33496A';x.font=(bold?'600 ':'400 ')+'26px '+SANS;x.fillText(label,P,y+34);x.font='600 28px '+MONO;x.textAlign='right';x.fillText(val,W-P,y+34);x.textAlign='left';y+=54;}
   if(t.ship){y+=6;row('Envío / embalaje',money(t.ship));}
+  if(t.rounding)row('Ajuste de redondeo',money(t.rounding));
   y+=24;rr(x,P,y,W-2*P,120,18);x.fillStyle=BR.sunSoft;x.fill();
   x.fillStyle=BR.sunInk;x.font='600 28px '+SANS;x.fillText('Total',P+32,y+72);
   x.fillStyle=BR.navy;x.font='700 52px '+MONO;x.textAlign='right';x.fillText(money(t.total),W-P-32,y+80);x.textAlign='left';y+=144;
@@ -1951,6 +2146,7 @@ function allocate(orders,amount){
   return {parts:out,left:rem};
 }
 function clientPayDialog(name){
+  var context=workspaceEpoch;
   var os=ordersOfClient(name),saldo=os.reduce(function(a,o){return a+oTotals(o).saldo;},0);
   var a=el('input',{id:'cp-a',type:'number',step:'any',min:'0',inputmode:'decimal'}),d=el('input',{id:'cp-d',type:'date'}),n=el('input',{id:'cp-n',type:'text',placeholder:'Transferencia, efectivo…'});d.value=today();
   var rf=receiptField('cp-f'),pv=el('div',{class:'cpv'});
@@ -1973,14 +2169,16 @@ function clientPayDialog(name){
   p.then(async function(ok){
     if(!ok)return;var v=Math.round(num(a.value)),date=d.value||today(),note=n.value.trim(),rec=null,f=rf.input.files[0];
     if(f){toast('Subiendo comprobante…',3000);try{rec=await uploadReceipt(f,name,date);}catch(e){toast('No se pudo subir el comprobante; el pago se registra igual.');}}
+    if(context!==workspaceEpoch)return;
     var al=allocate(ordersOfClient(name),v),grp=uid('pg');
     var all=await payGroup(al.parts,grp,function(x){var pay={date:date,amount:x.part,note:note,group:grp,groupTotal:v};if(rec)pay.receipt=rec;return pay;});
     toast(all?'Pago de '+money(v)+' registrado en '+al.parts.length+(al.parts.length===1?' pedido':' pedidos'):'El pago quedó guardado en parte. Lo ves en «Pagos» del cliente.',5000);
   });
 }
 async function removeClientPayment(name,entry){
+  var context=workspaceEpoch;
   var os=ordersOfClient(name),n=0,before=[];
-  for(var i=0;i<os.length;i++){var o=os[i],ps=payments(o),keep=ps.filter(function(p,j){return entry.group?p.group!==entry.group:!(o.id===entry.orderId&&j===entry.idx);});
+  for(var i=0;context===workspaceEpoch&&i<os.length;i++){var o=os[i],ps=payments(o),keep=ps.filter(function(p,j){return entry.group?p.group!==entry.group:!(o.id===entry.orderId&&j===entry.idx);});
     if(keep.length===ps.length)continue;try{var b=orderBody(Object.assign({},o,{payments:keep}));await writeOrder(o.id,b);syncCal(o.id,b);n++;before.push({o:o,ps:ps});}catch(e){}}
   if(!n){toast('No se pudo borrar el pago.');return;}
   snack('Pago de '+money(entry.amount)+' borrado.','Deshacer',async function(){var k=0;
@@ -2017,7 +2215,7 @@ async function drawSummary(orders){
   var imgs=await Promise.all(orders.map(function(o){return Promise.all(o.items.map(function(i){return loadImg(iThumb(i));}));}));
   var W=1080,P=64,CP=32,ROW=116,SANS='"Poppins",system-ui,sans-serif',MONO='"IBM Plex Mono",ui-monospace,monospace';
   function noteLines(o){return String(o.notes||'').split('\n').map(function(l){return l.trim();}).filter(Boolean).slice(0,3);}
-  function cardH(o){var t=oTotals(o);return 112+o.items.length*ROW+(t.ship?52:0)+noteLines(o).length*38+(noteLines(o).length?14:0)+76+(t.paid?40:0);}
+  function cardH(o){var t=oTotals(o);return 112+o.items.length*ROW+(t.ship?52:0)+(t.rounding?52:0)+noteLines(o).length*38+(noteLines(o).length?14:0)+76+(t.paid?40:0);}
   var est=420+orders.reduce(function(a,o){return a+cardH(o)+28;},0)+700+Math.min(20,clientPayments(orders).length)*42+80;
   var c=document.createElement('canvas');c.width=W;c.height=est;var x=c.getContext('2d');
   x.fillStyle='#F4F7FB';x.fillRect(0,0,W,c.height);
@@ -2047,6 +2245,7 @@ async function drawSummary(orders){
       cy+=ROW;
     });
     if(t.ship){x.fillStyle='#33496A';x.font='400 24px '+SANS;x.fillText('Envío / embalaje',L,cy+32);x.font='600 26px '+MONO;x.textAlign='right';x.fillText(money(t.ship),R,cy+32);x.textAlign='left';cy+=52;}
+    if(t.rounding){x.fillStyle='#33496A';x.font='400 24px '+SANS;x.fillText('Ajuste de redondeo',L,cy+32);x.font='600 26px '+MONO;x.textAlign='right';x.fillText(money(t.rounding),R,cy+32);x.textAlign='left';cy+=52;}
     var nl=noteLines(o);if(nl.length){cy+=4;x.fillStyle=BR.muted;x.font='italic 400 22px '+SANS;nl.forEach(function(l){x.fillText(fit(x,l,R-L),L,cy+26);cy+=38;});cy+=10;}
     x.fillStyle=BR.line;x.fillRect(L,cy+8,R-L,2);
     x.fillStyle=BR.ink;x.font='600 26px '+SANS;x.fillText('Total del pedido',L,cy+52);
@@ -2100,11 +2299,12 @@ function shotToPdf(shot){
   return new Blob(parts,{type:'application/pdf'});
 }
 $('cfShare').onclick=async function(){
+  var context=workspaceEpoch;
   var os=resOrders.slice(0,RES_MAX);if(!os.length)return;
   $('resHint').textContent='Con los '+os.length+' pedidos que estás viendo'+(state.ofilter==='all'?'':(state.ofilter==='done'?' (entregados)':' (en curso)'))+'. Los cancelados no aparecen.'+(resOrders.length>RES_MAX?' Entran hasta '+RES_MAX+'.':'')+' Descargalo y mandáselo por WhatsApp o por mail.';
   $('resImg').removeAttribute('src');$('resImg').alt='Generando resumen…';resShot=null;
   $('resDlg').showModal();
-  resShot=await drawSummary(os);$('resImg').src=resShot.url;$('resImg').alt='Resumen de los pedidos de '+resShot.client+' con piezas, estados, fechas de entrega y totales';
+  var generated=await drawSummary(os);if(context!==workspaceEpoch)return;resShot=generated;$('resImg').src=resShot.url;$('resImg').alt='Resumen de los pedidos de '+resShot.client+' con piezas, estados, fechas de entrega y totales';
 };
 $('resDl').onclick=function(){if(resShot)saveDataUrl(resShot.url,'pedidos-'+slug(resShot.client)+'-'+today()+'.png');};
 $('resPdf').onclick=function(){
@@ -2116,6 +2316,7 @@ $('resPdf').onclick=function(){
 };
 var catUrl=null;
 $('catBtn').onclick=async function(){
+  var context=workspaceEpoch;
   var sel=selectedQuotes(),q=state.query.trim().toLowerCase();
   var items=sel.length?sel:state.list.filter(function(it){return !q||(it.name+' '+(it.material||'')).toLowerCase().indexOf(q)!==-1;});
   if(!items.length)return;
@@ -2123,7 +2324,7 @@ $('catBtn').onclick=async function(){
   $('catHint').textContent=(sel.length?'Con las '+items.length+' piezas que marcaste.':'Con todas las piezas de la lista'+(q?' que coinciden con la búsqueda':'')+'. Para elegir cuáles, marcalas antes de tocar «Catálogo».')+(state.list.length>24&&!sel.length?' Entran hasta 24.':'');
   $('catImg').removeAttribute('src');$('catImg').alt='Generando catálogo…';catUrl=null;
   $('catDlg').showModal();
-  catUrl=await drawCatalog(items);$('catImg').src=catUrl;$('catImg').alt='Catálogo con '+items.length+' piezas y sus precios';
+  var generated=await drawCatalog(items);if(context!==workspaceEpoch)return;catUrl=generated;$('catImg').src=catUrl;$('catImg').alt='Catálogo con '+items.length+' piezas y sus precios';
 };
 $('catDl').onclick=function(){if(catUrl)saveDataUrl(catUrl,'catalogo-'+slug(state.t.bizName||'quiron')+'-'+today()+'.png');};
 var msgOrder=null,budgetUrl=null;
@@ -2145,6 +2346,7 @@ function setMsgKind(k){
 }
 Array.prototype.forEach.call(document.querySelectorAll('#msgKind button'),function(b){b.onclick=function(){setMsgKind(b.dataset.k);};});
 async function openMsg(o){
+  var context=workspaceEpoch;
   msgOrder=o;budgetUrl=null;
   setMsgKind(msgKindFor(o));
   var imgs=o.items.filter(function(i){return iThumb(i);});
@@ -2152,7 +2354,7 @@ async function openMsg(o){
   $('msgDl').onclick=function(){imgs.forEach(function(i){saveDataUrl(iThumb(i),slug(i.name)+'.jpg');});};
   $('budgetImg').removeAttribute('src');$('budgetImg').alt='Generando presupuesto…';
   $('msgDlg').showModal();
-  budgetUrl=await drawBudget(o);$('budgetImg').src=budgetUrl;$('budgetImg').alt='Presupuesto para '+o.client+' con las piezas, precios, total y fecha de entrega';
+  var generated=await drawBudget(o);if(context!==workspaceEpoch||msgOrder!==o)return;budgetUrl=generated;$('budgetImg').src=budgetUrl;$('budgetImg').alt='Presupuesto para '+o.client+' con las piezas, precios, total y fecha de entrega';
 }
 $('budgetDl').onclick=function(){if(budgetUrl&&msgOrder)saveDataUrl(budgetUrl,'presupuesto-'+slug(msgOrder.client)+'.png');};
 $('msgText').addEventListener('input',function(){$('msgWa').href=waHref();});
@@ -2170,12 +2372,14 @@ function contactToClient(contact){var s=String(contact||'').trim(),o={};if(!s)re
   if(/^@/.test(s))o.instagram=s;else if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s))o.email=s;else if(s.replace(/\D/g,'').length>=6)o.whatsapp=s;else o.notes=s;return o;}
 function clientOrders(c){var k=normName(c.name);return state.orders.filter(function(o){return isClientOrder(o,c,k)&&o.status!=='Cancelado';});}
 async function writeClient(c){
+  var context=workspaceEpoch;if(accountSwitching)throw {code:'connection_changed'};
   c=Object.assign({},c);var now=new Date().toISOString();c.updatedAt=now;if(!c.createdAt)c.createdAt=now;if(!c.id)c.id=uid('c');delete c.localOnly;
   if(gas&&!clientsOld){var d=Object.assign({},c);delete d.id;
     try{await api('saveClient',{id:c.id,data:d});}catch(e){if(e&&e.code==='accion'){clientsOld=true;c.localOnly=true;}else throw e;}}
   else if(gas)c.localOnly=true;
+  if(context!==workspaceEpoch||accountSwitching)throw {code:'connection_changed'};
   state.clients=state.clients.filter(function(x){return x.id!==c.id;});state.clients.push(c);
-  if(!gas)saveLocal();else saveCache();renderClients();return c;
+  if(!gas){if(!await saveLocal())throw {code:'local_conflict'};}else saveCache();if(context!==workspaceEpoch)throw {code:'connection_changed'};renderClients();return c;
 }
 async function removeClient(c){
   state.clients=state.clients.filter(function(x){return x.id!==c.id;});if(!gas)saveLocal();else saveCache();renderClients();
@@ -2204,6 +2408,7 @@ function clientForm(c){
   return {node:g,ins:ins};
 }
 async function editClient(c){
+  var context=workspaceEpoch;
   var fm=clientForm(c);
   var p=ask(c?'Editar cliente':'Nuevo cliente',[fm.node,c?'Si le cambiás el nombre, también cambia en sus pedidos y su link sigue andando.':null],c?'Guardar':'Agregar',{validate:function(){
     var n=fm.ins.name.value.trim(),o=findClient(n);
@@ -2216,7 +2421,7 @@ async function editClient(c){
   var mine=c?clientOrders(c):[];
   try{d=await writeClient(d);}catch(e){toast('No se pudo guardar el cliente.');return;}
   var n=0,renamed=c&&d.name!==c.name;
-  if(c)for(var i=0;i<mine.length;i++){var o=mine[i];if(o.client===d.name&&o.clientId===d.id)continue;
+  if(c)for(var i=0;context===workspaceEpoch&&i<mine.length;i++){var o=mine[i];if(o.client===d.name&&o.clientId===d.id)continue;
     try{await writeOrder(o.id,orderBody(Object.assign({},o,{client:d.name,clientId:d.id})));n++;}catch(e){}}
   toast(!c?'«'+d.name+'» agregado a tu agenda':renamed&&n?'Cliente guardado. Nombre cambiado en '+n+(n===1?' pedido':' pedidos')+'.':'Cliente guardado');
 }
@@ -2289,7 +2494,7 @@ function renderMonth(){
     var eb=iconBtn('','Editar el gasto «'+x.concept+'»','edit');eb.onclick=function(){editExpense(x);};
     xl.appendChild(el('li',null,[el('span',null,[x.concept||'Gasto',el('span',{class:'hint',style:'display:block;font-size:12px',text:fmtDate(x.date)+(x.notes?' · '+x.notes:'')})]),el('span',{class:'xa'},[el('span',{class:'mono',text:money(x.amount)}),canWrite?eb:null,canWrite?db_:null])]));
   });
-  if(!xl.children.length)xl.appendChild(el('li',null,[el('span',{class:'hint',text:'Sin gastos este mes. Anotá el filamento que compraste, repuestos o publicidad.'})]));
+  if(!xl.children.length)xl.appendChild(el('li',null,[el('span',{class:'hint',text:'Sin gastos este mes. Anotá mantenimiento, alquiler o publicidad. Las compras de filamento se registran en Stock; el material usado ya integra el costo de las piezas.'})]));
   $('addExp').hidden=!canWrite;$('expOld').hidden=!(gas&&clientsOld&&state.expenses.length);
   var tp=$('mTopP');tp.innerHTML='';
   Object.keys(pieces).map(function(k){return [k,pieces[k]];}).sort(function(a,b){return b[1].u-a[1].u||b[1].v-a[1].v;}).slice(0,5)
@@ -2330,12 +2535,14 @@ function renderChart(mk){
 }
 // --- gastos del taller ---
 async function writeExpense(x){
+  var context=workspaceEpoch;if(accountSwitching)throw {code:'connection_changed'};
   x=Object.assign({},x);var now=new Date().toISOString();x.updatedAt=now;if(!x.createdAt)x.createdAt=now;if(!x.id)x.id=uid('g');delete x.localOnly;
   if(gas&&!clientsOld){var d=Object.assign({},x);delete d.id;
     try{await api('saveExpense',{id:x.id,data:d});}catch(e){if(e&&e.code==='accion'){clientsOld=true;x.localOnly=true;}else throw e;}}
   else if(gas)x.localOnly=true;
+  if(context!==workspaceEpoch||accountSwitching)throw {code:'connection_changed'};
   state.expenses=state.expenses.filter(function(y){return y.id!==x.id;});state.expenses.push(x);
-  if(!gas)saveLocal();else saveCache();renderMonth();return x;
+  if(!gas){if(!await saveLocal())throw {code:'local_conflict'};}else saveCache();if(context!==workspaceEpoch)throw {code:'connection_changed'};renderMonth();return x;
 }
 async function removeExpense(x){
   state.expenses=state.expenses.filter(function(y){return y.id!==x.id;});if(!gas)saveLocal();else saveCache();renderMonth();
@@ -2362,7 +2569,7 @@ $('addExp').onclick=function(){editExpense(null);};
 function shiftMonth(n){var p=(state.month||monthKey(new Date())).split('-');state.month=monthKey(new Date(+p[0],+p[1]-1+n,1));renderMonth();}
 /* Descarga el mes en CSV (se abre en Excel o Google Sheets): pedidos, gastos y totales. */
 $('mCsv').onclick=function(){
-  var mk=state.month||monthKey(new Date()),q=function(v){v=String(v==null?'':v);return /[;"\n]/.test(v)||/^[=+\-@]/.test(v)?'"'+v.replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"':v;},n=function(v){return String(Math.round(num(v)));};
+  var mk=state.month||monthKey(new Date()),q=function(v){if(typeof v==='number'&&isFinite(v))return String(v);v=String(v==null?'':v);return /[;"\r\n]/.test(v)||/^[=+\-@]/.test(v)?'"'+v.replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"':v;},n=function(v){var x=Number(v);return Math.round(isFinite(x)?x:0);};
   var rows=[['Tipo','Fecha','Cliente / concepto','Estado','Piezas','Ventas','Envío','Costo','Comisión','Cobrado','Saldo']];
   state.orders.filter(function(o){return o.status!=='Cancelado'&&o.status!=='Presupuesto'&&oMonth(o)===mk;}).forEach(function(o){var t=oTotals(o);
     rows.push(['Pedido',o.deliveredAt||o.due||'',o.client,o.status,o.items.map(function(i){return iQty(i)+'× '+i.name;}).join(' | '),n(t.items),n(t.ship),n(t.cost),n(t.items*num(o.feePct)/100),n(t.paid),n(t.saldo)]);});
@@ -2394,6 +2601,45 @@ function fillTaller(){
   renderEditRows('prnRows',state.printers,[['name','text','Nombre'],['watts','number','Consumo'],['printerCost','number','Costo'],['lifeHours','number','Vida útil']],'impresora',function(){renderPrnSelect();renderResult();saveListSoon('printers');});
 }
 function onTallerChange(){$('q-margin').placeholder=state.t.marginPct+' (taller)';renderResult();if(oDraft)renderOrderTotals();saveTallerSoon();}
+$('openSetup').onclick=function(){var m=curMat()||state.mats[0],p=curPrn()||state.printers[0];var values={business:state.t.bizName,material:m.name,kg:m.kgPrice,printer:p.name,watts:p.watts,electricity:state.t.kwh,'printer-cost':p.printerCost,life:p.lifeHours,labor:state.t.laborRate,margin:state.t.marginPct};Object.keys(values).forEach(function(k){$('setup-'+k).value=values[k]??'';});$('setupError').hidden=true;$('setupDlg').showModal();};
+$('saveSetup').onclick=async function(){
+  var fields=['business','material','kg','printer','watts','electricity','printer-cost','life','labor','margin'],bad=fields.find(function(k){var x=$('setup-'+k);return !x.value.trim()||!x.checkValidity();});
+  if(bad){$('setupError').textContent='Completá los campos con valores válidos para tu taller.';$('setupError').hidden=false;$('setup-'+bad).focus();return;}
+  var m=curMat()||state.mats[0],p=curPrn()||state.printers[0];m.name=$('setup-material').value.trim();m.kgPrice=$('setup-kg').value;m.priceAt=today();p.name=$('setup-printer').value.trim();p.watts=$('setup-watts').value;p.printerCost=$('setup-printer-cost').value;p.lifeHours=$('setup-life').value;
+  state.t.bizName=$('setup-business').value.trim();state.t.kwh=$('setup-electricity').value;state.t.laborRate=$('setup-labor').value;state.t.marginPct=$('setup-margin').value;state.t.profileReady=true;
+  if(gas){saveCache();saveConfigDurable('settings',state.t).catch(function(){});saveConfigDurable('materials',state.mats).catch(function(){});saveConfigDurable('printers',state.printers).catch(function(){});}else if(!await saveLocal())return;
+  renderAll();$('setupDlg').close();toast('Tu taller está listo. Los costos ya se usan en las cotizaciones nuevas.');
+};
+
+// ================= inventario de filamento =================
+function stockBalance(id){return state.inventory.filter(function(x){return x.materialId===id;}).reduce(function(n,x){return n+(Number(x.delta)||0);},0);}
+function stockTracked(id){return state.inventory.some(function(x){return x.materialId===id;});}
+function renderInventory(){
+  var low=state.mats.filter(function(m){return stockTracked(m.id)&&stockBalance(m.id)<=num(m.stockLow==null?100:m.stockLow);});
+  $('inventoryAlert').hidden=!low.length;$('inventoryAlertText').textContent=low.map(function(m){return m.name+': '+dec(stockBalance(m.id),0)+' g';}).join(' · ')+(low.length?' · conviene reponer filamento.':'');
+  if(!$('stockDlg').open)return;
+  var list=$('stockList');list.innerHTML='';
+  state.mats.forEach(function(m){var tracked=stockTracked(m.id),balance=stockBalance(m.id),threshold=el('input',{type:'number',min:'0',step:'any',class:'sel',inputmode:'decimal','aria-label':'Avisar con menos gramos de '+m.name});threshold.value=m.stockLow==null?'100':m.stockLow;threshold.onchange=function(){if(!threshold.checkValidity())return;m.stockLow=threshold.value;saveListSoon('mats');renderInventory();};
+    var incoming=el('button',{type:'button',class:'btn sm primary',text:tracked?'Ingresar filamento':'Registrar stock inicial'}),outgoing=el('button',{type:'button',class:'btn sm',text:'Registrar uso'});incoming.onclick=function(){stockMovement(m,1);};outgoing.onclick=function(){stockMovement(m,-1);};outgoing.disabled=!tracked;
+    list.appendChild(el('section',{class:'stock-card'},[el('div',{class:'xhd'},[el('strong',{text:m.name}),el('b',{class:'mono',text:tracked?dec(balance,0)+' g':'Sin registrar'})]),el('div',{class:'tools'},[incoming,outgoing]),el('label',{class:'hint'},['Avisar cuando queden menos de ',threshold,' gramos.'])]));
+  });
+  var history=$('stockHistory');history.innerHTML='';state.inventory.slice().sort(function(a,b){return(b.at||'').localeCompare(a.at||'');}).slice(0,30).forEach(function(x){history.appendChild(el('li',null,[el('span',{text:(x.materialName||'Material')+' · '+(x.note||'Movimiento')}),el('b',{class:'mono',text:(x.delta>0?'+':'')+dec(x.delta,0)+' g'}),el('small',{text:new Date(x.at).toLocaleString('es-AR')})]));});
+}
+async function saveInventory(){if(gas){saveCache();await saveConfigDurable('inventory',state.inventory).catch(function(){toast('El movimiento quedó guardado aquí y pendiente de sincronizar con Google.',8000);});}else if(!await saveLocal())return false;renderInventory();return true;}
+async function stockMovement(m,sign){var amount=el('input',{type:'number',min:'0.1',step:'any',inputmode:'decimal',class:'sel','aria-label':'Cantidad en gramos'});amount.value=sign>0?'1000':'';var note=el('input',{type:'text',class:'sel',placeholder:sign>0?'Compra, stock inicial, devolución…':'Prueba, descarte, uso fuera de un pedido…','aria-label':'Motivo del movimiento'});
+  if(await ask((sign>0?'Ingresar filamento: ':'Registrar uso: ')+m.name,['Cantidad en gramos',amount,'Motivo (opcional)',note], 'Registrar',{validate:function(){if(!num(amount.value)||!amount.checkValidity()){$('genErr').textContent='Ingresá una cantidad mayor que cero.';$('genErr').hidden=false;return false;}return true;}})){state.inventory.push({id:uid('stock'),materialId:m.id,materialName:m.name,delta:sign*num(amount.value),at:new Date().toISOString(),note:note.value.trim()});if(await saveInventory())toast('Stock actualizado.');}
+}
+function openInventory(){$('stockDlg').showModal();renderInventory();}
+$('openStock').onclick=openInventory;$('showLowStock').onclick=openInventory;
+async function consumeOrderStock(o){
+  var materials={};o.items.forEach(function(i){var m=state.mats.find(function(x){return x.id===i.materialId||x.name.toLowerCase()===String(i.material||'').toLowerCase();});if(m&&stockTracked(m.id)&&!state.inventory.some(function(x){return x.id==='pedido:'+o.id+':'+m.id;})){materials[m.id]=materials[m.id]||{m:m,grams:0};materials[m.id].grams+=iGramsU(i)*iQty(i)*(1+num(state.t.failPct)/100);}});
+  var rows=Object.values(materials).filter(function(x){return x.grams>0;});if(!rows.length)return;
+  var body=['Confirmá el consumo de filamento de este pedido. La estimación incluye el margen de fallo de tu taller. No se descuenta dos veces.'];
+  rows.forEach(function(x){x.input=el('input',{type:'number',min:'0',step:'any',class:'sel',inputmode:'decimal','aria-label':'Consumo de '+x.m.name+' en gramos'});x.input.value=String(Math.round(x.grams));body.push(el('label',{class:'f'},[x.m.name+' (g)',x.input]));});
+  if(await ask('Filamento para el pedido de '+o.client,body,'Registrar consumo',{cancel:'Todavía no',validate:function(){return rows.every(function(x){return x.input.checkValidity();});}})){
+    rows.forEach(function(x){state.inventory.push({id:'pedido:'+o.id+':'+x.m.id,orderId:o.id,materialId:x.m.id,materialName:x.m.name,delta:-num(x.input.value),note:'Pedido de '+o.client,at:new Date().toISOString()});});await saveInventory();
+  }
+}
 function renderEditRows(tbId,arr,cols,noun,onChange){
   var tb=$(tbId);tb.innerHTML='';
   arr.forEach(function(m){
@@ -2412,10 +2658,10 @@ function openTaller(){fillTaller();$('tallerDlg').showModal();}
 $('openTaller').onclick=openTaller;
 $('closeTaller').onclick=function(){$('tallerDlg').close();};
 var tT,lT={};
-function saveTallerSoon(){clearTimeout(tT);tT=setTimeout(function(){if(gas)saveCache();if(gas)api('saveConfig',{name:'settings',value:state.t}).catch(function(){toast('No se pudo guardar el taller en tu Google.');});else saveLocal();},900);}
+function saveTallerSoon(){clearTimeout(tT);tT=setTimeout(function(){if(gas)saveCache();if(gas)saveConfigDurable('settings',state.t).catch(function(){toast('El cambio quedó pendiente en este navegador. Se reintentará al recuperar la conexión con Google.',8000);renderSync();});else saveLocal();},900);}
 function saveListSoon(which,background){clearTimeout(lT[which]);lT[which]=setTimeout(function(){
   var arr=state[which].map(function(m){var o={};Object.keys(m).forEach(function(k){o[k]=String(m[k]==null?'':m[k]);});if(!o.name.trim())o.name='Sin nombre';return o;});
-  if(gas)saveCache(background);if(gas)api('saveConfig',{name:which==='mats'?'materials':'printers',value:arr}).catch(function(){toast('No se pudo guardar en tu Google.');});else saveLocal(background);},900);}
+  if(gas)saveCache(background);if(gas)saveConfigDurable(which==='mats'?'materials':'printers',arr).catch(function(){toast('Los cambios quedaron pendientes en este navegador. Reintentaremos al recuperar la conexión.',8000);renderSync();});else saveLocal(background);},900);}
 
 // ================= backup =================
 var BK_KEY='quiron-cotizador-3d-copia';
@@ -2424,7 +2670,7 @@ function bkSet(o){try{localStorage.setItem(BK_KEY,JSON.stringify(Object.assign(b
 function renderBkWarn(){
   var b=bkInfo(),has=state.list.length||state.orders.length||state.clients.length||state.expenses.length,last=b.last?daysSince(b.last):null,snz=b.snooze&&b.snooze>today();
   var paused=abk&&abk.state==='paused',active=abk&&abk.state==='on';
-  var show=paused||!gas&&has&&!active&&!snz&&(last==null||last>=30);$('bkWarn').hidden=!show;
+  var show=paused||!gas&&!accountProfile&&has&&!active&&!snz&&(last==null||last>=30);$('bkWarn').hidden=!show;
   $('bkNow').textContent=paused?'Permitir guardado':abk&&abk.ok?'Activar guardado':'Descargar copia';$('bkLater').hidden=!!paused;
   if(show)$('bkWarnTxt').textContent=paused?'Tu archivo no se está actualizando. Permití el acceso para seguir guardando.':last==null?'Guardá tus datos en un archivo que se actualice solo.':'Hace '+last+' días que no guardás una copia de tus datos.';
 }
@@ -2440,7 +2686,7 @@ $('bkDl').onclick=function(){
 // --- copia automática a un archivo (Chrome y Edge de computadora: File System Access) ---
 var ABK_INTERVAL=60000;
 var abk={ok:!!window.showSaveFilePicker,handle:null,state:'off',last:null,t:null,ready:false,dirty:false,revision:0,writing:null,remembered:true};
-function bkData(){return {app:'quiron-cotizador-3d',version:3,exportedAt:new Date().toISOString(),taller:state.t,materials:state.mats,printers:state.printers,quotes:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses};}
+function bkData(){return {app:'quiron-cotizador-3d',version:4,exportedAt:new Date().toISOString(),taller:state.t,materials:state.mats,printers:state.printers,quotes:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses,inventory:state.inventory,draft:currentDraft()};}
 function idb(fn){return new Promise(function(res,rej){var r=indexedDB.open('quiron-cotizador-3d',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv');};
   r.onsuccess=function(){var db=r.result,tx,q;try{tx=db.transaction('kv','readwrite');q=fn(tx.objectStore('kv'));}catch(e){db.close();rej(e);return;}tx.oncomplete=function(){db.close();res(q&&q.result);};tx.onabort=tx.onerror=function(){db.close();rej(tx.error);};};r.onerror=function(){rej(r.error);};});}
 async function abkWrite(force){
@@ -2454,7 +2700,7 @@ async function abkWrite(force){
       w=await handle.createWritable();await w.write(data);await w.close();
       if(abk.handle!==handle)return false;
       abk.state='on';abk.last=new Date();abk.dirty=abk.revision!==revision;bkSet({last:today(),autoLast:abk.last.toISOString()});
-      try{await idb(function(s){if(abk.handle===handle)return s.put({handle:handle,saved:true,last:abk.last.toISOString()},'bk');});abk.remembered=true;}catch(e){abk.remembered=false;}
+      try{await idb(function(s){if(abk.handle===handle)return s.put({handle:handle,saved:true,last:abk.last.toISOString()},scopedKey('bk'));});abk.remembered=true;}catch(e){abk.remembered=false;}
       return true;
     }catch(e){
       if(w)try{await w.abort();}catch(ignore){}
@@ -2478,10 +2724,11 @@ function renderAbk(){
   $('abkPick').textContent=$('storagePick').textContent=abk.state==='off'?'Elegir dónde guardar':'Elegir otro archivo';
   $('storagePick').classList.toggle('primary',abk.state==='off');
   $('storageResume').hidden=abk.state!=='paused';$('storageNow').hidden=abk.state!=='on';$('storageNow').disabled=!!abk.writing;
-  $('storageNo').hidden=abk.ok;$('storageDownload').hidden=abk.ok;
+  $('storageNo').hidden=abk.ok;$('storageDownload').hidden=abk.ok;$('storageGoogle').hidden=!!accountProfile;
+  $('storageAccountOffer').hidden=!CotizadorAccount.available||!!accountProfile||!!gas;
   st.textContent=!abk.ready?'Preparando tus datos…':!abk.ok?'Tus datos se guardan en este navegador.':abk.state==='saving'?'Guardando tu archivo… El autoguardado se activa cuando termine esta copia.':abk.state==='on'?'Activo: «'+abk.handle.name+'» se actualiza cada minuto si hay cambios'+(abk.last?'. Último guardado: '+abk.last.toLocaleString('es-AR'):'')+'.':
     abk.state==='paused'?'En pausa: no se pudo escribir en «'+abk.handle.name+'». Tocá «Permitir guardado» para autorizar el acceso o reintentar. Tus datos siguen en este navegador.':
-    'Todavía no elegiste un archivo. El autoguardado en tu PC está desactivado; por ahora se guarda solo en este navegador.';
+    gas?'Tus datos se guardan en tu planilla de Google. Podés sumar una copia automática en un archivo de esta PC.':accountProfile?'Podés sumar una copia en un archivo de esta PC al guardado de tu cuenta.':'Todavía no elegiste un archivo. El autoguardado en tu PC está desactivado; por ahora se guarda solo en este navegador.';
   if(abk.state==='on'&&!abk.remembered)st.textContent+=' Al volver a entrar, tendrás que elegir el archivo de nuevo: este navegador no pudo recordar tu elección.';
   $('storageSt').textContent=st.textContent;
   refreshAlert();renderBkWarn();
@@ -2500,7 +2747,7 @@ $('abkPick').onclick=async function(){
   }catch(e){toast('No se pudo leer el archivo. Elegí otro.');return;}
   if(abk.writing)await abk.writing;
   abk.handle=h;abk.state='saving';abk.dirty=true;abk.revision++;abk.last=null;abk.remembered=true;
-  try{await idb(function(s){return s.put({handle:h,saved:false},'bk');});}catch(e){abk.remembered=false;}
+  try{await idb(function(s){return s.put({handle:h,saved:false},scopedKey('bk'));});}catch(e){abk.remembered=false;}
   renderAbk();
   if(await abkWrite(true)){bkSet({prompted:true});if(abk.remembered)$('storageDlg').close();toast(abk.remembered?'Listo: tu archivo se actualizará automáticamente cada minuto si hay cambios.':'El archivo se guardó. Al volver a entrar tendrás que elegirlo de nuevo.',8000);}
 };
@@ -2508,7 +2755,7 @@ $('abkResume').onclick=async function(){
   if(!abk.handle)return;
   try{var p=await abk.handle.requestPermission({mode:'readwrite'});if(p==='granted'){abk.state='saving';renderAbk();if(await abkWrite(true))toast('Guardado automático activado.');}else toast('Sin permiso, el archivo no se actualiza. Tus datos siguen en este navegador.',7000);}catch(e){toast('No se pudo acceder al archivo. Tocá «Guardar mis datos» y elegí otro archivo.',8000);}renderAbk();
 };
-$('abkStop').onclick=async function(){clearTimeout(abk.t);abk.t=null;abk.state='off';abk.handle=null;abk.last=null;try{await idb(function(s){return s.delete('bk');});}catch(e){}renderAbk();toast('Copia automática desactivada. El archivo queda donde estaba.');};
+$('abkStop').onclick=async function(){clearTimeout(abk.t);abk.t=null;abk.state='off';abk.handle=null;abk.last=null;try{await idb(function(s){return s.delete(scopedKey('bk'));});}catch(e){}renderAbk();toast('Copia automática desactivada. El archivo queda donde estaba.');};
 $('storagePick').onclick=function(){$('abkPick').click();};
 $('storageResume').onclick=function(){$('abkResume').click();};
 $('storageNow').onclick=async function(){if(await abkWrite(true))toast('Archivo actualizado.');};
@@ -2517,15 +2764,17 @@ async function initAbk(){
   // Se carga primero la copia local completa. Nunca sobrescribir el archivo al iniciar.
   abk.dirty=false;abk.revision=0;abk.ready=true;
   if(!abk.ok){renderAbk();return;}
-  try{var record=await idb(function(s){return s.get('bk');}),h=record&&(record.handle||record);if(h){abk.handle=h;abk.state='paused';var p=await h.queryPermission({mode:'readwrite'});if(p==='granted'&&record.saved!==false){await h.getFile();abk.state='on';}var last=record.handle?record.last:bkInfo().autoLast;if(last&&!isNaN(Date.parse(last)))abk.last=new Date(last);}}catch(e){}
+  try{var record=await idb(function(s){return s.get(scopedKey('bk'));}),h=record&&(record.handle||record);if(h){abk.handle=h;abk.state='paused';var p=await h.queryPermission({mode:'readwrite'});if(p==='granted'&&record.saved!==false){await h.getFile();abk.state='on';}var last=record.handle?record.last:bkInfo().autoLast;if(last&&!isNaN(Date.parse(last)))abk.last=new Date(last);}}catch(e){}
   renderAbk();scheduleAbk();
-  if(!gas&&abk.state==='off'&&!bkInfo().prompted&&!document.querySelector('dialog[open]')){bkSet({prompted:true});openStorage();}
+  if(!gas&&!accountProfile&&abk.state==='off'&&!bkInfo().prompted&&!document.querySelector('dialog[open]')){bkSet({prompted:true});openStorage();}
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')abkWrite(false);});
 $('bkIn').addEventListener('change',async function(){
+  var context=workspaceEpoch;
   var f=$('bkIn').files[0];$('bkIn').value='';if(!f)return;
   var data;try{data=JSON.parse(await f.text());}catch(e){toast('Ese archivo no es una copia válida.');return;}
-  if(!data||data.app!=='quiron-cotizador-3d'){toast('Ese archivo no es una copia de este cotizador.');return;}
+  if(context!==workspaceEpoch)return;
+  var invalid=validateBackup(data);if(invalid){toast(invalid,9000);return;}
   var nq=(data.quotes||[]).length,no=(data.orders||[]).length;
   $('tallerDlg').close();$('storageDlg').close();
   var ok=await ask('Restaurar copia',['La copia es del '+new Date(data.exportedAt).toLocaleDateString('es-AR')+' y tiene '+nq+' piezas y '+no+' pedidos.','Se agregan o reemplazan los registros de la copia; lo que cargaste después y no está en la copia se mantiene. Tu taller pasa a ser el de la copia.'],'Restaurar');
@@ -2533,14 +2782,71 @@ $('bkIn').addEventListener('change',async function(){
   state.t=Object.assign({},T_DEFAULT,data.taller||{});
   if(Array.isArray(data.materials)&&data.materials.length)state.mats=data.materials;
   if(Array.isArray(data.printers)&&data.printers.length)state.printers=data.printers;
-  saveTallerSoon();saveListSoon('mats');saveListSoon('printers');
-  var n=0;
-  for(var i=0;i<(data.quotes||[]).length;i++){var q=Object.assign({},data.quotes[i]),id=q.id;delete q.id;if(!id)continue;try{await writeQuote(id,q);n++;}catch(e){}}
-  for(var j=0;j<(data.orders||[]).length;j++){var o=Object.assign({},data.orders[j]),oid=o.id;delete o.id;if(!oid)continue;try{await writeOrder(oid,o);n++;}catch(e){}}
-  for(var kc=0;kc<(data.clients||[]).length;kc++){try{await writeClient(data.clients[kc]);n++;}catch(e){}}
-  for(var kx=0;kx<(data.expenses||[]).length;kx++){try{await writeExpense(data.expenses[kx]);n++;}catch(e){}}
-  renderAll();toast('Copia restaurada ('+n+' registros).',6000);
+  if(gas){saveCache();await Promise.allSettled([saveConfigDurable('settings',state.t),saveConfigDurable('materials',state.mats),saveConfigDurable('printers',state.printers)]);}else if(!await saveLocal())return;
+  var n=0,failed=0;$('restoreWarning').hidden=true;
+  for(var i=0;context===workspaceEpoch&&i<(data.quotes||[]).length;i++){var q=Object.assign({},data.quotes[i]),id=q.id;delete q.id;try{await writeQuote(id,q);n++;}catch(e){failed++;}}
+  for(var j=0;context===workspaceEpoch&&j<(data.orders||[]).length;j++){var o=Object.assign({},data.orders[j]),oid=o.id;delete o.id;try{await writeOrder(oid,o);n++;}catch(e){failed++;}}
+  for(var kc=0;context===workspaceEpoch&&kc<(data.clients||[]).length;kc++){try{await writeClient(data.clients[kc]);n++;}catch(e){failed++;}}
+  for(var kx=0;context===workspaceEpoch&&kx<(data.expenses||[]).length;kx++){try{await writeExpense(data.expenses[kx]);n++;}catch(e){failed++;}}
+  if(context!==workspaceEpoch)return;
+  if(Array.isArray(data.inventory)){data.inventory.forEach(function(x){state.inventory=state.inventory.filter(function(y){return y.id!==x.id;});state.inventory.push(x);});if(!gas)await saveLocal();else await saveConfigDurable('inventory',state.inventory).catch(function(){});}
+  if(data.draft)await applyDraft(data.draft);
+  renderAll();if(failed){$('restoreWarning').hidden=false;$('restoreWarning').textContent='La restauración no se completó: se guardaron '+n+' registros y faltan '+failed+'. Conservá el archivo original y reintentá cuando se resuelva el problema de guardado.';toast('La copia se restauró parcialmente. Revisá el aviso de registros pendientes.',9000);}else toast('Copia restaurada ('+n+' registros).',6000);
 });
+function validateBackup(data){
+  if(!data||data.app!=='quiron-cotizador-3d')return 'Ese archivo no es una copia de este cotizador.';
+  if(Number(data.version)>4)return 'La copia es de una versión más nueva. Actualizá el cotizador antes de restaurarla.';
+  var keys=['materials','printers','quotes','orders','clients','expenses','inventory'];
+  function positive(v){return v==null||v===''||Number.isFinite(Number(v))&&Number(v)>=0;}
+  for(var k of keys){var rows=data[k];if(rows===undefined)continue;if(!Array.isArray(rows))return 'La copia tiene un formato inválido. No se cambió ningún dato.';var ids=new Set();for(var row of rows){if(!row||typeof row!=='object'||typeof row.id!=='string'||!row.id||ids.has(row.id))return 'La copia tiene registros inválidos o repetidos. No se cambió ningún dato.';ids.add(row.id);}}
+  if(data.taller&&(typeof data.taller!=='object'||Array.isArray(data.taller)))return 'La configuración de taller de la copia no es válida.';
+  for(var q of data.quotes||[]){if(!q.form||typeof q.form!=='object'||Array.isArray(q.form))return 'Hay una pieza sin sus valores de cálculo. Revisá la copia original.';for(var field of ['grams','hours','minutes','postMin','extras','kgPrice'])if(!positive(q.form[field]))return 'La copia tiene un valor de cálculo inválido.';}
+  for(var o of data.orders||[]){if(!Array.isArray(o.items)||o.payments!==undefined&&!Array.isArray(o.payments))return 'Hay un pedido con un formato inválido.';for(var item of o.items)if(!item||!positive(item.priceUnit)||!positive(item.costUnit)||!positive(item.qty)||Number(item.qty)<1||!Number.isInteger(Number(item.qty))||!positive(item.discPct)||Number(item.discPct)>100)return 'Hay un pedido con cantidades o importes inválidos.';for(var payment of o.payments||[])if(!payment||!positive(payment.amount))return 'Hay un pago con un importe inválido.';}
+  for(var x of data.inventory||[])if(!Number.isFinite(Number(x.delta))||typeof x.materialId!=='string')return 'La copia tiene un movimiento de stock inválido.';
+  return '';
+}
+
+// ================= borradores recuperables =================
+function currentDraft(){
+  var quote=QF.some(function(k){return String(state.q[k]||'').trim();})||String(state.q.marginPct||'').trim()||pending.length;
+  if(!quote&&!oDraft)return null;
+  return {at:Date.now(),quote:quote?clone(state.q):null,editingId:state.editingId,quoteId:draftQuoteId,order:oDraft?clone(oDraft):null,thumb:quote?thumb:null,slice:quote?slice:null,files:pending.map(function(p){return {name:p.file.name,size:p.file.size,type:p.file.type};})};
+}
+function saveDraft(){
+  if(!draftReady)return;
+  var data=currentDraft(),key=draftPrefix()+tabId;
+  var signatureData=data?JSON.stringify(Object.assign({},data,{at:0})):'empty';if(signatureData===draftSignature)return;draftSignature=signatureData;
+  try{if(data)localStorage.setItem(key,JSON.stringify(data));else localStorage.removeItem(key);}
+  catch(e){toast('No se pudo conservar el borrador. Guardá la pieza o el pedido antes de cerrar.',8000);}
+  var signature=pending.map(function(p){return p.file.name+':'+p.file.size+':'+p.file.lastModified;}).join('|');
+  if(signature!==draftFilesSignature){draftFilesSignature=signature;var files=pending.map(function(p){return p.file;});idb(function(s){return files.length?s.put(files,scopedKey('draftfiles:'+tabId)):s.delete(scopedKey('draftfiles:'+tabId));}).catch(function(){toast('El borrador conserva los valores, pero tendrás que volver a adjuntar los archivos al recargar.',8000);});}
+  $('quoteDraftStatus').textContent=data&&data.quote?'Borrador guardado en este navegador. Agregá la pieza a la lista cuando esté lista.':'';
+  $('orderDraftStatus').textContent=data&&data.order?'Borrador guardado. Tocá «Guardar pedido» para confirmar los cambios.':'';
+  autoBkSoon();
+}
+async function applyDraft(d,sourceTab){
+  var context=workspaceEpoch;
+  if(!d)return;draftReady=false;
+  if(d.quote){state.q=Object.assign({},Q_EMPTY,d.quote);draftQuoteId=d.quoteId||null;state.editingId=d.editingId&&state.list.some(function(x){return x.id===d.editingId;})?d.editingId:null;thumb=d.thumb||null;thumbSrc='saved';slice=d.slice||null;fillQuote();renderResult();renderThumb();}
+  if(d.order)await openOrder(d.order,null,{restore:true});
+  if(sourceTab){var files=await idb(function(s){return s.get(scopedKey('draftfiles:'+sourceTab));}).catch(function(){return null;});if(context!==workspaceEpoch)return;if(files){pending=files.map(function(f){return {file:f,kind:kindOf(f),thumb:/^image\//.test(f.type)?URL.createObjectURL(f):null};});renderPending();}else if(d.files&&d.files.length)toast('Recuperamos los valores. Volvé a adjuntar los archivos originales de esta pieza.',8000);}
+  draftReady=true;saveDraft();
+}
+async function initDraft(){
+  await tabIdentityReady;
+  try{var own=JSON.parse(localStorage.getItem(draftPrefix()+tabId)||'null');if(own){await applyDraft(own,tabId);toast('Recuperamos el trabajo que estabas preparando.',6000);}
+    recoveredDrafts=[];for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key.indexOf(draftPrefix())===0&&key!==draftPrefix()+tabId&&(accountProfile||!key.includes('-borrador-cuenta:'))){try{var d=JSON.parse(localStorage.getItem(key));if(d)recoveredDrafts.push({id:key.slice(draftPrefix().length),data:d});}catch(ignore){}}}
+    if(recoveredDrafts.length){$('draftNotice').hidden=false;$('draftNoticeText').textContent='Hay trabajo sin terminar guardado de otra sesión o pestaña.';}
+  }catch(ignore){}
+  draftReady=true;saveDraft();
+}
+$('recoverDraft').onclick=async function(){
+  var select=el('select',{class:'sel','aria-label':'Borrador para recuperar'});recoveredDrafts.sort(function(a,b){return b.data.at-a.data.at;}).forEach(function(x,i){select.appendChild(el('option',{value:String(i),text:(x.data.quote&&x.data.quote.name||x.data.order&&x.data.order.client||'Trabajo sin nombre')+' · '+new Date(x.data.at).toLocaleString('es-AR')}));});
+  if(await ask('Recuperar trabajo pendiente',['Se reemplaza solamente lo que estás preparando ahora; tus piezas y pedidos guardados se conservan.',select],'Recuperar')){var x=recoveredDrafts[+select.value];if(x)await applyDraft(x.data,x.id);$('draftNotice').hidden=true;}
+};
+$('dismissDraft').onclick=function(){$('draftNotice').hidden=true;};
+document.addEventListener('input',function(e){if(e.target.closest('#piece-grid,#oform'))saveDraft();});
+document.addEventListener('change',function(e){if(e.target.closest('#piece-grid,#oform'))saveDraft();});
 
 // ================= precios con punto de miles =================
 /* En los campos de plata, «25.000» el navegador lo toma como 25. Si tiene forma de miles, se pasa a 25000 y se avisa. */
@@ -2554,7 +2860,7 @@ document.addEventListener('change',function(e){
 
 // ================= mobile price bar =================
 if(window.IntersectionObserver){
-  new IntersectionObserver(function(en){var vis=en[0].isIntersecting;$('mbar').classList.toggle('show',!vis);$('mAdd').tabIndex=vis?-1:0;$('mbar').setAttribute('aria-hidden',String(vis));},{threshold:0.05}).observe($('res'));
+  new IntersectionObserver(function(en){resultVisible=en[0].isIntersecting;updateMobileActions();},{threshold:0.05}).observe($('res'));
 }
 
 // ================= persistence =================
@@ -2563,23 +2869,66 @@ if(window.IntersectionObserver){
 var spaceWarnAt=0;
 function stripImgs(d){var c=JSON.parse(JSON.stringify(d));(c.list||[]).forEach(function(q){delete q.thumb;});(c.orders||[]).forEach(function(o){(o.items||[]).forEach(function(i){delete i.thumb;});});return c;}
 function warnSpace(){if(Date.now()-spaceWarnAt<600000)return;spaceWarnAt=Date.now();toast('El navegador se quedó sin lugar y los últimos cambios pueden no guardarse. Guardá un archivo desde «Guardar mis datos» o descargá una copia en Mi taller.',12000);}
-function saveLocal(background){
-  var d={at:Date.now(),t:state.t,mats:state.mats,printers:state.printers,list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses},js=JSON.stringify(d),okLS=true;
-  try{localStorage.setItem(LS_KEY,js);}catch(e){okLS=false;try{localStorage.setItem(LS_KEY,JSON.stringify(stripImgs(d)));}catch(e2){}}
-  idb(function(st){return st.put(js,'local');}).catch(function(){if(!okLS)warnSpace();});
-  try{renderBkWarn();}catch(e){}if(!background)autoBkSoon();
+function localData(){return clone({at:Date.now(),t:state.t,mats:state.mats,printers:state.printers,list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses,inventory:state.inventory});}
+function showLocalConflict(base,data,error){
+  localConflict={base:base,local:data,remote:error.remote||null};
+  try{localStorage.setItem(LS_KEY+'-recuperacion-'+tabId,JSON.stringify(localConflict));}catch(ignore){}
+  $('localNotice').hidden=false;$('localNoticeText').textContent=error.code==='conflict'?'Estos datos también cambiaron en otra pestaña. Conservamos tu versión para que elijas qué guardar.':'No se pudo guardar en este navegador. Tu trabajo sigue en pantalla; revisá los cambios y descargá una copia.';
 }
-function applyLocal(d){state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];}
+function saveLocal(background){
+  if(localHydrating)return Promise.resolve(true);
+  var d=localData(),base=clone(localBase||d),revision=++localRevision;
+  if(localConflict){showLocalConflict(localConflict.base,d,{code:'conflict',remote:localConflict.remote});return Promise.resolve(false);}
+  localBase=clone(d);localSaving++;
+  try{localStorage.setItem(LS_KEY+'-pendiente-'+tabId,JSON.stringify({base:base,local:d,revision:revision}));}catch(ignore){}
+  var task=localQueue.then(function(){
+    if(localConflict)return false;
+    return CotizadorStore.write(base,d,LS_KEY).then(async function(saved){
+      if(revision===localRevision){var current=CotizadorStore.merge(d,localData(),saved,true);applyLocal(current);localBase=clone(saved);renderAll();
+        try{localStorage.removeItem(LS_KEY+'-pendiente-'+tabId);}catch(ignore){}
+      }
+      if(localChannel)localChannel.postMessage({key:LS_KEY,data:saved});
+      if(accountProfile&&!accountSwitching&&window.CotizadorAccount)await CotizadorAccount.enqueue(saved);
+      if(!background)autoBkSoon();return true;
+    }).catch(function(e){showLocalConflict(base,d,e);return false;});
+  });
+  localQueue=task.catch(function(){return false;});
+  return task.finally(function(){localSaving--;});
+}
+function receiveLocal(d){
+  if(gas||localHydrating||localSaving||localConflict||!d)return;
+  try{var merged=CotizadorStore.merge(localBase,localData(),d,false);applyLocal(merged);localBase=clone(d);renderAll();}
+  catch(e){showLocalConflict(localBase,localData(),e);}
+}
+window.addEventListener('storage',function(e){if(e.key===LS_KEY&&e.newValue)try{receiveLocal(JSON.parse(e.newValue));}catch(ignore){}});
+if(localChannel)localChannel.onmessage=function(e){if(e.data&&e.data.key===LS_KEY)receiveLocal(e.data.data);};
+$('reviewLocal').onclick=async function(){
+  var context=workspaceEpoch;
+  if(!localConflict)return;var c=localConflict;
+  var download=el('button',{type:'button',class:'btn sm',text:'Descargar mi versión antes de elegir'});download.onclick=function(){$('bkDl').click();};
+  var keep=await ask('Revisar cambios de otra pestaña',['Podés guardar tus cambios sobre la versión más reciente o usar lo que ya quedó guardado. Los registros que no modificaste se conservan.',download],'Guardar mis cambios',{cancel:'Usar la versión guardada'});
+  if(context!==workspaceEpoch)return;
+  if(keep){
+    try{var latest=await idb(function(s){return s.get(localRecordKey());});latest=latest?JSON.parse(latest):c.remote||c.base;
+      var mine=CotizadorStore.merge(c.base,localData(),latest,true);localBase=clone(latest);localConflict=null;$('localNotice').hidden=true;applyLocal(mine);await saveLocal();
+    }catch(e){toast('No se pudo guardar. Descargá tu versión para conservarla.',8000);return;}
+  }else{var saved=await idb(function(s){return s.get(localRecordKey());}).catch(function(){return null;});if(!saved){toast('Todavía no hay una copia guardada. Descargá tu versión.',8000);return;}localConflict=null;applyLocal(JSON.parse(saved));localBase=localData();$('localNotice').hidden=true;renderAll();}
+  try{localStorage.removeItem(LS_KEY+'-recuperacion-'+tabId);localStorage.removeItem(LS_KEY+'-pendiente-'+tabId);}catch(ignore){}
+};
+function applyLocal(d){state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];state.inventory=d.inventory||[];}
 function loadLocal(){
-  var at=0;
-  try{var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(d){applyLocal(d);at=d.at||0;}}catch(e){}
+  var at=0,source=null;
+  try{var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(d){source=d;applyLocal(d);at=d.at||0;}}catch(e){}
+  localBase=clone(source||{});localHydrating=true;
   renderAll();
   // si la copia de IndexedDB es más nueva (o tiene las imágenes que no entraron), se usa esa
-  return idb(function(st){return st.get('local');}).then(function(js){if(!js||gas)return;var x=JSON.parse(js);if(x&&(x.at||0)>=at&&(x.at||0)>0&&(x.at>at||JSON.stringify(x).length>JSON.stringify(stripImgs(x)).length)){applyLocal(x);renderAll();}}).catch(function(){});
+  return idb(function(st){return st.get(localRecordKey());}).then(function(js){if(!js||gas)return;var x=JSON.parse(js);if(x&&(x.at||0)>=at&&(x.at||0)>0&&(x.at>at||JSON.stringify(x).length>JSON.stringify(stripImgs(x)).length)){applyLocal(x);localBase=clone(x);renderAll();}}).catch(function(){}).then(function(){localHydrating=false;
+    try{var recovery=JSON.parse(localStorage.getItem(LS_KEY+'-recuperacion-'+tabId)||localStorage.getItem(LS_KEY+'-pendiente-'+tabId)||'null');if(recovery){applyLocal(CotizadorStore.merge(recovery.base,recovery.local,localBase,true));showLocalConflict(recovery.base,recovery.local,{code:'conflict',remote:localBase});renderAll();}}catch(ignore){}
+  });
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){if(stampPrices())saveListSoon('mats',true);renderBkWarn();fillQuote();renderResult();renderList();renderOrders();}
+function renderAll(){stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderInventory();}
 
 buildTaller();renderAll();
 
@@ -2600,7 +2949,7 @@ function saveCache(background){
   if(!gas)return;clearTimeout(cacheT);if(!background)autoBkSoon();
   cacheT=setTimeout(function(){
     try{localStorage.setItem(CACHE_KEY,JSON.stringify({t:state.t,mats:state.mats,printers:state.printers,
-      list:state.list.map(function(q){var c=Object.assign({},q);delete c.thumb;return c;}),orders:state.orders,clients:state.clients,expenses:state.expenses,clientsOld:clientsOld,at:Date.now()}));}catch(e){}
+      list:state.list.map(function(q){var c=Object.assign({},q);delete c.thumb;return c;}),orders:state.orders,clients:state.clients,expenses:state.expenses,inventory:state.inventory,clientsOld:clientsOld,at:Date.now()}));}catch(e){}
     try{var th={};state.list.forEach(function(q){if(q.thumb)th[q.id]=q.thumb;});localStorage.setItem(THUMB_KEY,JSON.stringify(th));}catch(e){try{localStorage.removeItem(THUMB_KEY);}catch(e2){}}
   },500);
 }
@@ -2609,7 +2958,7 @@ function loadCache(){
     var d=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(!d)return false;
     var th={};try{th=JSON.parse(localStorage.getItem(THUMB_KEY)||'{}')||{};}catch(e){}
     state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;
-    state.list=(d.list||[]).map(function(q){if(th[q.id])q.thumb=th[q.id];return q;});state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];clientsOld=!!d.clientsOld;
+    state.list=(d.list||[]).map(function(q){if(th[q.id])q.thumb=th[q.id];return q;});state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];state.inventory=d.inventory||[];clientsOld=!!d.clientsOld;
     renderAll();return true;
   }catch(e){return false;}
 }
@@ -2619,10 +2968,15 @@ function loadCfg(){try{return JSON.parse(localStorage.getItem(CFG_KEY)||'null');
 function saveCfg(c){try{if(c)localStorage.setItem(CFG_KEY,JSON.stringify(c));else localStorage.removeItem(CFG_KEY);}catch(e){}}
 var lastLoad=0;
 async function connect(c,quiet){
+  var epoch=++connectionEpoch;
   gas=c;cloud='pending';refreshAlert();
   try{
     var r=await api('load');
-    var cf=r.config||{};
+    scriptVersion=Number(r.version)||0;
+    var cf=r.config||{};confirmedConfig=clone(cf);
+    if(pendingConfigs().length){try{cf=await syncPendingConfig(cf);}catch(e){if(e.code==='connection_changed')throw e;cf=overlayPendingConfig(cf);}}
+    if(epoch!==connectionEpoch||gas!==c||accountProfile)throw {code:'connection_changed'};
+    state.inventory=Array.isArray(cf.inventory)?cf.inventory:[];
     state.t=Object.assign({},T_DEFAULT,cf.settings||{});
     if(Array.isArray(cf.materials)&&cf.materials.length)state.mats=cf.materials;
     if(Array.isArray(cf.printers)&&cf.printers.length)state.printers=cf.printers;
@@ -2632,20 +2986,23 @@ async function connect(c,quiet){
     if(Array.isArray(r.clients)){clientsOld=false;var pend=state.clients.filter(function(c){return c.localOnly;});state.clients=r.clients;pend.forEach(function(c){writeClient(c).catch(function(){});});}else clientsOld=true;
     state.notices=Array.isArray(r.notices)?r.notices:[];renderNotices();
     if(Array.isArray(r.expenses)){var pe=state.expenses.filter(function(x){return x.localOnly;});state.expenses=r.expenses;pe.forEach(function(x){writeExpense(x).catch(function(){});});}
-    cloud='ok';lastLoad=Date.now();refreshAlert();renderAll();saveCache();
+    cloud=pendingConfigs().length?'pending':'ok';renderSync();lastLoad=Date.now();refreshAlert();renderAll();saveCache();
     $('filesHint').textContent='Los archivos se guardan en tu Drive al agregar la pieza a la lista (hasta 15 MB cada uno).';
     api('thumbs').then(function(t){var m=t.thumbs||{};state.list.forEach(function(q){if(m[q.id])q.thumb=m[q.id];});renderList();renderOrders();saveCache();}).catch(function(){});
     return true;
   }catch(e){
+    if(e&&e.code==='connection_changed')throw e;
     var msg=e&&e.code==='clave'?'La clave no coincide con la del script.':'No pude conectar con el script. Revisá la URL y que esté implementado con acceso para «Cualquier usuario».';
-    if(quiet){cloud='offline';refreshAlert();toast(e&&e.code==='clave'?msg:'Sin conexión con tu Google: te muestro lo último guardado. Los cambios nuevos no se van a guardar hasta que vuelva la conexión.',8000);}else{gas=null;cloud='local';refreshAlert();}
+    if(quiet){cloud='offline';refreshAlert();toast(e&&e.code==='clave'?msg:'Sin conexión con tu Google: te muestro lo último guardado. La configuración pendiente se conservará aquí y se reintentará al volver la conexión. Para piezas y pedidos, revisá siempre la confirmación de guardado.',8000);}else{gas=null;cloud='local';refreshAlert();}
     throw {msg:msg};
   }
 }
-function openGoogle(){var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':'Sin conexión en este momento.'):'';$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();}
+function openGoogle(){if(accountProfile){toast('Cerrá sesión de tu cuenta para usar la conexión con una planilla.');return;}var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':cloud==='offline'?'Sin conexión en este momento.':'Hay cambios pendientes de sincronizar.'):'Tu conexión existente con una planilla es opcional.';$('c-serverUpdate').hidden=!gas||scriptVersion>=3;$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();}
 $('openCloud').onclick=function(){if(gas)openGoogle();else openStorage();};
 $('storageGoogle').onclick=function(){$('storageDlg').close();openGoogle();};
 $('c-on').onclick=async function(){
+  var context=workspaceEpoch;
+  if(accountProfile){$('c-status').textContent='Cerrá la sesión de tu cuenta antes de cambiar a la conexión con una planilla.';return;}
   var url=$('c-url').value.trim(),key=$('c-key').value;
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){$('c-status').textContent='La URL tiene que ser la de la implementación y terminar en /exec.';return;}
   if(!key){$('c-status').textContent='Poné la clave.';return;}
@@ -2656,8 +3013,8 @@ $('c-on').onclick=async function(){
     toast('Conectado a tu Google.');
     if(had&&!state.list.length&&!state.orders.length){
       var ok=await ask('Pasar tus datos a Google',['Tu Google está vacío y en este navegador tenés '+local.list.length+' piezas y '+local.orders.length+' pedidos. ¿Los subo?'],'Subir');
-      if(ok){for(var i=local.list.length-1;i>=0;i--){var q=local.list[i];try{await writeQuote(q.id,q);}catch(e){}}for(var j=0;j<local.orders.length;j++){var o=local.orders[j];try{await writeOrder(o.id,o);}catch(e){}}for(var kc=0;kc<local.clients.length;kc++){try{await writeClient(local.clients[kc]);}catch(e){}}for(var kx=0;kx<local.expenses.length;kx++){try{await writeExpense(local.expenses[kx]);}catch(e){}}
-        saveTallerSoon();saveListSoon('mats');saveListSoon('printers');toast('Datos subidos a tu Google.');}
+      if(ok){for(var i=local.list.length-1;context===workspaceEpoch&&i>=0;i--){var q=local.list[i];try{await writeQuote(q.id,q);}catch(e){}}for(var j=0;context===workspaceEpoch&&j<local.orders.length;j++){var o=local.orders[j];try{await writeOrder(o.id,o);}catch(e){}}for(var kc=0;context===workspaceEpoch&&kc<local.clients.length;kc++){try{await writeClient(local.clients[kc]);}catch(e){}}for(var kx=0;context===workspaceEpoch&&kx<local.expenses.length;kx++){try{await writeExpense(local.expenses[kx]);}catch(e){}}
+        if(context!==workspaceEpoch)return;saveTallerSoon();saveListSoon('mats');saveListSoon('printers');toast('Datos subidos a tu Google.');}
     }
   }catch(e){$('c-status').textContent=e.msg||'No pude conectar.';}
   $('c-on').disabled=false;
@@ -2666,6 +3023,7 @@ $('c-off').onclick=function(){try{localStorage.removeItem(CACHE_KEY);localStorag
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&gas&&!oDraft&&!state.editingId&&Date.now()-lastLoad>60000)connect(gas,true).catch(function(){});});
 // cada 5 minutos, si la app está a la vista y no estás editando, trae lo nuevo (por ejemplo, avisos de pago)
 setInterval(function(){if(document.visibilityState==='visible'&&gas&&!oDraft&&!state.editingId&&!$('genDlg').open&&Date.now()-lastLoad>290000)connect(gas,true).catch(function(){});},60000);
+setInterval(function(){if(gas&&pendingConfigs().length&&!configConflict)syncPendingConfig().then(function(){cloud=pendingConfigs().length?'pending':'ok';renderSync();refreshAlert();saveCache();}).catch(function(){cloud='offline';renderSync();refreshAlert();});},60000);
 
 
 // --- conectar otro dispositivo con un QR (sin copiar la URL ni la clave) ---
@@ -2673,10 +3031,12 @@ function b64u(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-')
 function unb64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)));}
 function loadQrLib(){return window.qrcode?Promise.resolve():new Promise(function(res,rej){var s=document.createElement('script');s.src='js/lib/qrcode-1.4.4.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
 $('c-dev').onclick=async function(){
+  var context=workspaceEpoch;
   if(!gas)return;
   var link='https://cotizador.quiron3d.com/#conectar='+b64u(JSON.stringify({u:gas.url,k:gas.key}));
   var box=el('div',{class:'qrbox',text:'Generando el código…'});
   $('cloudDlg').close();
+  if(context!==workspaceEpoch)return;
   ask('Conectar otro dispositivo',['Escaneá este código con la cámara del celular o de la otra compu. Se abre el cotizador y queda conectado a tu Google, sin copiar la URL ni la clave.',box,
     'No le muestres este código a nadie: quien lo escanee puede ver y cambiar tus datos. Si alguna vez pasa, en tu script de Google ejecutá la función «nuevaClave», y conectá de nuevo tus dispositivos con la clave nueva.'],'Listo').then(function(){$('genCancel').hidden=false;});
   $('genCancel').hidden=true;
@@ -2693,12 +3053,77 @@ function connectFromHash(){
   $('c-status').textContent='Tocá «Conectar» para usar tu Google en este dispositivo.';$('cloudDlg').showModal();
 }
 
-var cfg0=loadCfg();
-var dataReady;
-if(cfg0&&cfg0.url){gas=cfg0;if(!loadCache())renderAll();refreshAlert();dataReady=connect(cfg0,true).catch(function(){});}
-else{cloud='local';dataReady=loadLocal();refreshAlert();$('filesHint').textContent='Se leen los archivos de impresión para calcular. Conservá los originales en tu computadora.';}
-connectFromHash();
-dataReady.then(initAbk);
+// ================= cuenta opcional y aislamiento de datos =================
+function renderAccount(info){
+  accountSyncState=info;$('openAccount').hidden=!CotizadorAccount.available;
+  $('openAccount').textContent=info.user?'Mi cuenta':'Cuenta Google';
+  $('accountSignIn').hidden=!!info.user;$('accountSignOut').hidden=!info.user;
+  $('accountStatus').textContent=info.user?(info.user.email||'Cuenta Google')+(info.pending?' · '+info.pending+' cambios pendientes':info.error?'':' · Sin cambios pendientes'):'Usá tu cuenta para continuar en otro dispositivo.';
+  $('accountNotice').hidden=!info.user||!info.error&&!info.pending;
+  $('accountNoticeText').textContent=info.error||(info.pending+' cambios guardados aquí, pendientes de sincronizar con tu cuenta.');
+  $('accountRetry').textContent=accountConflictResolve?'Revisar cambios':'Reintentar';refreshAlert();
+}
+async function resetAccountScope(profile){
+  workspaceEpoch++;accountSwitching=true;
+  saveDraft();clearTimeout(tT);Object.values(lT).forEach(clearTimeout);await localQueue;
+  if(!gas&&!localConflict&&!localHydrating)await saveLocal(true);
+  if(abk.writing)await abk.writing;clearTimeout(abk.t);abk.t=null;abk.handle=null;abk.state='off';abk.ready=false;abk.last=null;
+  if(accountProfile&&(!profile||profile.uid!==accountProfile.uid)){
+    var oldUid=accountProfile.uid,oldBase=CotizadorAccount.flatten(accountIncomingBase||localBase||{}),oldData=CotizadorAccount.flatten(localData());
+    var oldQueue=await idb(function(s){return s.get('account-queue:'+oldUid);}).catch(function(){return {};})||{};
+    Object.keys(Object.assign({},oldBase,oldData)).forEach(function(k){var a=oldBase[k],b=oldData[k];if(CotizadorStore.equal(a&&a.value,b&&b.value))return;var info=b||a,prior=oldQueue[k];oldQueue[k]={group:info.group,id:info.id,before:prior?prior.before:a?a.value:null,after:b?b.value:null};});
+    await idb(function(s){return s.put(oldQueue,'account-queue:'+oldUid);});
+  }
+  connectionEpoch++;draftReady=false;draftSignature='';draftFilesSignature='';document.querySelectorAll('dialog[open]').forEach(function(d){d.close();});
+  accountProfile=profile;gas=null;cloud='local';accountIncomingBase=null;localConflict=null;localQueue=Promise.resolve();localSaving=0;localRevision=0;
+  LS_KEY=profile?'quiron-cotizador-3d-cuenta-'+profile.uid:DEFAULT_LS_KEY;BK_KEY=profile?'quiron-cotizador-3d-copia-cuenta-'+profile.uid:'quiron-cotizador-3d-copia';
+  msgOrder=null;budgetUrl=null;catUrl=null;resShot=null;resOrders=[];$('msgText').value='';['budgetImg','resImg','catImg'].forEach(function(id){$(id).removeAttribute('src');});
+  state.t=clone(T_DEFAULT);state.mats=clone(MAT_DEFAULT);state.printers=clone(PRN_DEFAULT);state.q=clone(Q_EMPTY);draftQuoteId=null;quoteSaving=false;state.list=[];state.orders=[];state.clients=[];state.expenses=[];state.inventory=[];state.notices=[];state.editingId=null;state.sel={};oDraft=null;resetFiles();
+  $('snack').hidden=true;clearTimeout(snackT);state.query='';state.oquery='';state.ofilter='active';state.statFilter='';state.month=null;$('q').value='';$('oq').value='';$('pvImg').removeAttribute('src');$('msgWa').href='#';
+  $('c-url').value='';$('c-key').value='';$('oform').hidden=true;$('localNotice').hidden=true;$('syncNotice').hidden=true;$('draftNotice').hidden=true;
+  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;return localData();
+}
+var accountHooks={
+  enter:function(user){accountTransition=accountTransition.catch(function(){}).then(async function(){document.querySelector('.wrap').inert=true;$('bootStatus').hidden=false;if(accountConflictResolve){accountConflictResolve(false);accountConflictResolve=null;}var profile={uid:user.uid,email:user.email||'',displayName:user.displayName||''};try{localStorage.setItem('quiron-cotizador-3d-cuenta-activa',JSON.stringify(profile));}catch(ignore){}return resetAccountScope(profile);});return accountTransition;},
+  exit:async function(){if(!accountProfile){try{localStorage.removeItem('quiron-cotizador-3d-cuenta-activa');}catch(ignore){}return;}accountTransition=accountTransition.catch(function(){}).then(async function(){if(accountConflictResolve){accountConflictResolve(false);accountConflictResolve=null;}await resetAccountScope(null);try{localStorage.removeItem('quiron-cotizador-3d-cuenta-activa');}catch(ignore){}document.querySelector('.wrap').inert=false;$('bootStatus').hidden=true;renderAccount({user:null,pending:0});});return accountTransition;},
+  ready:function(){document.querySelector('.wrap').inert=false;$('bootStatus').hidden=true;},
+  loadQueue:function(uid){return idb(function(s){return s.get('account-queue:'+uid);}).then(function(x){return x||{};});},
+  saveQueue:function(uid,data){return idb(function(s){return s.put(data,'account-queue:'+uid);});},
+  initial:async function(user,local){var source=accountSource;accountSource=null;var data=source||local;if(data.list.length||data.orders.length||data.clients.length||data.inventory.length){if(await ask('Llevar tus datos a esta cuenta',['La cuenta todavía está vacía. Podés copiar las piezas, pedidos y costos de este dispositivo. La copia que ya tenías se conserva.'],'Copiar mis datos',{cancel:'Empezar con la cuenta vacía'}))return data;}return null;},
+  remote:function(data){
+    var task=localQueue.catch(function(){}).then(async function(){
+      var current=localData(),merged;
+      try{merged=accountIncomingBase?CotizadorStore.merge(accountIncomingBase,data,current,false):data;}
+      catch(e){showLocalConflict(accountIncomingBase,current,e);return;}
+      var saved=await CotizadorStore.write(localBase||{},merged,LS_KEY);var next=CotizadorStore.merge(current,localData(),saved,true);applyLocal(next);localBase=clone(saved);accountIncomingBase=clone(data);renderAll();
+      if(localChannel)localChannel.postMessage({key:LS_KEY,data:saved});
+    });localQueue=task.catch(function(e){showLocalConflict(localBase,localData(),e);});return task;
+  },
+  status:renderAccount,
+  conflict:function(){return new Promise(function(resolve){accountConflictResolve=resolve;$('accountNotice').hidden=false;$('accountNoticeText').textContent='Los mismos datos cambiaron en otro dispositivo. Elegí qué versión conservar.';$('accountRetry').textContent='Revisar cambios';});}
+};
+$('openAccount').onclick=async function(){renderAccount(accountSyncState||{user:accountProfile,pending:0});$('accountDlg').showModal();if(!accountProfile&&CotizadorAccount.warmup){$('accountSignIn').disabled=true;$('accountStatus').textContent='Preparando el acceso con Google…';try{await CotizadorAccount.warmup();$('accountStatus').textContent='Listo para iniciar sesión con Google.';}catch(e){$('accountStatus').textContent='No se pudo conectar con Google. Podés usar el guardado en esta PC.';}finally{$('accountSignIn').disabled=false;}}};
+$('storageAccountSignIn').onclick=function(){$('storageDlg').close();$('openAccount').click();};
+$('accountSignIn').onclick=async function(){accountSource=localData();$('accountSignIn').disabled=true;$('accountSignIn').textContent='Conectando…';try{var login=CotizadorAccount.signIn();await Promise.all([login,!gas?saveLocal(true):Promise.resolve()]);}catch(e){toast(e.code==='auth/unauthorized-domain'?'Esta dirección de prueba no está autorizada para iniciar sesión. Usá cotizador.quiron3d.com.':'No se pudo iniciar sesión. Podés seguir usando y guardando tus datos en este dispositivo.',8000);}finally{$('accountSignIn').disabled=false;$('accountSignIn').textContent='Iniciar sesión con Google';}};
+$('accountSignOut').onclick=async function(){clearTimeout(tT);Object.values(lT).forEach(clearTimeout);await saveLocal();if(CotizadorAccount.pending&&!await ask('Cerrar sesión con cambios pendientes',['Los cambios quedan guardados en este dispositivo para cuando vuelvas a entrar con esta misma cuenta.'],'Cerrar sesión'))return;await CotizadorAccount.signOut();};
+$('accountRetry').onclick=async function(){if(accountConflictResolve){var resolve=accountConflictResolve;accountConflictResolve=null;var keep=await ask('Revisar cambios de tu cuenta',['Estos registros cambiaron también en otro dispositivo. Los demás datos se conservan.'],'Conservar mis cambios',{cancel:'Usar la versión de la cuenta'});resolve(keep);}else try{await CotizadorAccount.retry();}catch(e){toast('No se pudo conectar. Los cambios pendientes siguen guardados aquí.',8000);}};
+async function startWorkspace(){
+  var cfg0=loadCfg(),dataReady;
+  if(cfg0&&cfg0.url){gas=cfg0;if(!loadCache())renderAll();refreshAlert();dataReady=connect(cfg0,true).catch(function(){});}
+  else{cloud='local';dataReady=loadLocal();refreshAlert();$('filesHint').textContent='Se leen los archivos de impresión para calcular. Conservá los originales en tu computadora.';}
+  connectFromHash();await dataReady;await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();document.querySelector('.wrap').inert=false;$('bootStatus').hidden=true;
+}
+(async function(){
+  document.querySelector('.wrap').inert=true;$('bootStatus').hidden=false;
+  CotizadorAccount.prepare(accountHooks);
+  if(CotizadorAccount.available){
+    renderAccount({user:null,pending:0});
+    var remembered=false;try{remembered=!!localStorage.getItem('quiron-cotizador-3d-cuenta-activa');}catch(ignore){}
+    if(remembered){try{if(await CotizadorAccount.initialize(accountHooks)){renderAll();return;}}catch(e){toast('No se pudo conectar con la cuenta. Tu guardado local sigue disponible.',8000);}}
+  }
+  await startWorkspace();
+})();
+
 })();
 </script>
 

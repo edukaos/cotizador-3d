@@ -65,6 +65,14 @@ async function disk(page) {
     return JSON.parse(await (await handle.getFile()).text());
   });
 }
+async function waitForBackup(page, name) {
+  await page.waitForFunction(async expected => {
+    try {
+      const handle = await (await navigator.storage.getDirectory()).getFileHandle('cotizador-3d-copia.json');
+      return JSON.parse(await (await handle.getFile()).text()).taller.bizName === expected;
+    } catch { return false; } // The atomic file replacement may briefly hide the old entry.
+  }, name);
+}
 async function activate(page) {
   await page.locator('#storagePick').click();
   await page.waitForFunction(() => !document.querySelector('#storageDlg').open && document.querySelector('#alertTxt').textContent.includes('Guardado automático'));
@@ -74,6 +82,7 @@ async function editBusiness(page, name) {
   if (!await page.locator('#tallerDlg').evaluate(el => el.open)) await page.locator('#openTaller').click();
   await page.locator('#t-bizName').fill(name);
   await page.clock.runFor(1000);
+  await page.waitForFunction(name=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')||'{}').t?.bizName===name,name);
 }
 
 test('first visit offers a file, cancellation is harmless, and Google stays optional', async () => {
@@ -104,10 +113,7 @@ test('updates the same file every minute even during continuous work; no idle wr
     await editBusiness(page, 'Taller tres');
     await page.clock.runFor(20000);
     await page.waitForFunction(() => window.writeCount === 2);
-    await page.waitForFunction(async () => {
-      const h = await (await navigator.storage.getDirectory()).getFileHandle('cotizador-3d-copia.json');
-      return JSON.parse(await (await h.getFile()).text()).taller.bizName === 'Taller tres';
-    });
+    await waitForBackup(page, 'Taller tres');
     await page.clock.runFor(120000);
     assert.equal(await page.evaluate(() => window.writeCount), 2);
     assert.deepEqual(page.errors, []);
@@ -271,16 +277,10 @@ test('changes made during a write are saved in the following cycle without overl
     await editBusiness(page, 'Segunda versión');
     assert.equal(await page.evaluate(() => window.writeCount), 2);
     await page.evaluate(() => { window.holdWrite = false; window.releaseWrite(); });
-    await page.waitForFunction(async () => {
-      const h = await (await navigator.storage.getDirectory()).getFileHandle('cotizador-3d-copia.json');
-      return JSON.parse(await (await h.getFile()).text()).taller.bizName === 'Primera versión';
-    });
+    await waitForBackup(page, 'Primera versión');
     await page.clock.runFor(60000);
     await page.waitForFunction(() => window.writeCount === 3);
-    await page.waitForFunction(async () => {
-      const h = await (await navigator.storage.getDirectory()).getFileHandle('cotizador-3d-copia.json');
-      return JSON.parse(await (await h.getFile()).text()).taller.bizName === 'Segunda versión';
-    });
+    await waitForBackup(page, 'Segunda versión');
     assert.deepEqual(page.errors, []);
   } finally { await context.close(); }
 });
