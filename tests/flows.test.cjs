@@ -146,7 +146,7 @@ test('an already signed-in account can recover current script orders and explici
   let loads=0;
   try{
     await desktop.context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/previous/exec',key:'test'}));localStorage.setItem('quiron-cotizador-3d-cache',JSON.stringify(data));},remote);
-    await desktop.page.route('https://script.google.com/**',route=>{loads++;return route.fulfill({json:{ok:true,config:{settings:previous.t,materials:previous.mats,printers:previous.printers},quotes:previous.list,orders:previous.orders,clients:previous.clients,expenses:[]}});});
+    await desktop.page.route('https://script.google.com/**',route=>{const req=JSON.parse(route.request().postData());if(req.action==='thumbs')return route.fulfill({json:{ok:true,thumbs:{}}});loads++;return route.fulfill({json:{ok:true,config:{settings:previous.t,materials:previous.mats,printers:previous.printers},quotes:previous.list,orders:previous.orders,clients:previous.clients,expenses:[]}});});
     await desktop.page.reload();await readyOrders(desktop.page,6);await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountImport').click();
     await desktop.page.locator('#genDlg').waitFor({state:'visible'});
     cloud.records['orders:cloud-only']={group:'orders',id:'cloud-only',value:{id:'cloud-only',client:'Creado mientras elijo',status:'Presupuesto',items:[],payments:[]}};await readyOrders(desktop.page,7);
@@ -179,4 +179,48 @@ test('a server snapshot arriving after the offline timeout still offers the prev
     await desktop.page.locator('#genDlg').waitFor({state:'visible'});await desktop.page.locator('#genOk').click();await desktop.page.clock.runFor(300);await readyOrders(desktop.page,10);
     assert.deepEqual(desktop.errors,[]);
   }finally{await desktop.context.close();}
+});
+
+const recoveryPixel='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5xkAAAAASUVORK5CYII=';
+test('image recovery reads separate script thumbnails, falls back to cached images and syncs without changing orders',async()=>{
+  const remote=withOrders(1);remote.list=[quote,{...quote,id:'q2',name:'Segunda'},{...quote,id:'q3',name:'Con imagen actual',thumb:recoveryPixel+'#current'}];
+  remote.orders[0]={...remote.orders[0],notes:'Notas actuales',payments:[{id:'paid',amount:500,date:today}],items:[{quoteId:'q1',name:'Primera',material:'PLA',qty:2,priceUnit:900,thumb:recoveryPixel+'#current-item'},{quoteId:'q2',name:'Personalizada',material:'PETG',qty:3,priceUnit:1500}]};
+  const previous=JSON.parse(JSON.stringify(remote));previous.list.forEach(q=>delete q.thumb);previous.orders[0].notes='Notas anteriores';previous.orders[0].payments=[];previous.orders[0].items.reverse();previous.orders[0].items.forEach(i=>delete i.thumb);
+  const cached=JSON.parse(JSON.stringify(previous));cached.orders[0].items[0].name='Nombre antiguo de la pieza';cached.orders[0].items[0].thumb=recoveryPixel+'#custom';cached.orders[0].items[1].thumb=recoveryPixel+'#old-item';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true),mobile=await accountDevice(cloud,emptyDevice(),{width:390,height:844});let failThumbs=true;const requests=[];
+  try{
+    await desktop.page.reload();await readyOrders(desktop.page,1);await loginDevice(mobile.page);await readyOrders(mobile.page,1);
+    await desktop.page.evaluate(({cached,image})=>{localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/images/exec',key:'test'}));localStorage.setItem('quiron-cotizador-3d-cache',JSON.stringify(cached));localStorage.setItem('quiron-cotizador-3d-cache-img',JSON.stringify({q2:image}));},{cached,image:recoveryPixel+'#cached'});
+    await desktop.page.route('https://script.google.com/**',route=>{const req=JSON.parse(route.request().postData());requests.push(req.action);if(req.action==='thumbs')return failThumbs?route.abort('failed'):route.fulfill({json:{ok:true,thumbs:{q1:recoveryPixel+'#server',q3:recoveryPixel+'#old-server'}}});return route.fulfill({json:{ok:true,quotes:previous.list,orders:previous.orders,clients:[],expenses:[],config:{}}});});
+    await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountRecoverImages').click();
+    await desktop.page.waitForFunction(()=>document.getElementById('toast').textContent.includes('No se pudieron consultar todas las imágenes'));
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);assert.equal(cloud.records['list:q2'].value.thumb,recoveryPixel+'#cached');assert.equal(cloud.records['list:q1'].value.thumb,undefined);
+    failThumbs=false;await desktop.page.locator('#accountRecoverImages').click();await desktop.page.waitForFunction(()=>document.getElementById('toast').textContent.includes('Se recuperó 1 imagen'));
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
+    await mobile.page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).list.find(q=>q.id==='q1').thumb?.endsWith('#server'));
+    assert.deepEqual(requests.sort(),['load','load','thumbs','thumbs']);
+    assert.equal(cloud.records['list:q3'].value.thumb,recoveryPixel+'#current');
+    const order=cloud.records['orders:order-0'].value;assert.equal(order.notes,'Notas actuales');assert.deepEqual(order.payments,remote.orders[0].payments);assert.equal(order.items[0].thumb,recoveryPixel+'#current-item');assert.equal(order.items[1].thumb,recoveryPixel+'#custom');assert.equal(order.items[1].qty,3);assert.equal(order.items[1].priceUnit,1500);
+    await desktop.page.locator('#accountDlg [data-close]').click();await desktop.page.locator('#nav-prices').click();
+    await desktop.page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('#tbody img')];return imgs.length===3&&imgs.every(i=>i.complete&&i.naturalWidth>0);});
+    assert.deepEqual(desktop.errors,[]);assert.deepEqual(mobile.errors,[]);
+  }finally{await desktop.context.close();await mobile.context.close();}
+});
+
+test('image recovery uses a full older IndexedDB copy without restoring older local business values',async()=>{
+  const remote=withOrders(1),cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  try{
+    await desktop.page.reload();await readyOrders(desktop.page,1);
+    await desktop.page.evaluate(async({data,image})=>{const complete=JSON.parse(JSON.stringify(data));complete.at=Date.now();complete.list[0].thumb=image;complete.orders[0].notes='Versión vieja';const compact=JSON.parse(JSON.stringify(data));compact.at=Date.now()+1000;localStorage.setItem('quiron-cotizador-3d-v3',JSON.stringify(compact));await new Promise((resolve,reject)=>{const req=indexedDB.open('quiron-cotizador-3d',1);req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction('kv','readwrite');tx.objectStore('kv').put(JSON.stringify(complete),'local');tx.oncomplete=()=>{req.result.close();resolve();};};});},{data:remote,image:recoveryPixel+'#idb'});
+    await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountRecoverImages').click();await desktop.page.waitForFunction(()=>document.getElementById('toast').textContent.includes('Se recuperó 1 imagen'));await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
+    assert.equal(cloud.records['list:q1'].value.thumb,recoveryPixel+'#idb');assert.equal(cloud.records['orders:order-0'].value.notes,'Original');assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
+
+test('import fills missing images in existing records and never erases current images when older data replaces values',async()=>{
+  const sandbox={window:{addEventListener(){}}};vm.runInNewContext(await fs.readFile(path.join(root,'js/account.js'),'utf8'),sandbox);const api=sandbox.window.CotizadorAccount;
+  const remote=withOrders(1),source=JSON.parse(JSON.stringify(remote));source.list[0].thumb=recoveryPixel;
+  let plan=api.planImport(remote,source,false);assert.equal(plan.images,1);assert.equal(plan.added,0);assert.equal(plan.different,0);assert.equal(plan.data.list[0].thumb,recoveryPixel);
+  remote.list[0].thumb=recoveryPixel+'#keep';remote.orders[0].items[0].thumb=recoveryPixel+'#item';delete source.list[0].thumb;source.list[0].name='Nombre anterior';source.orders[0].notes='Notas anteriores';
+  plan=api.planImport(remote,source,true);assert.equal(plan.data.list[0].name,'Nombre anterior');assert.equal(plan.data.list[0].thumb,recoveryPixel+'#keep');assert.equal(plan.data.orders[0].items[0].thumb,recoveryPixel+'#item');
 });

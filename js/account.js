@@ -10,12 +10,25 @@
   function equal(a,b){if(a===b)return true;if(a==null||b==null||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;var ak=Object.keys(a).sort(),bk=Object.keys(b).sort();return ak.length===bk.length&&ak.every(function(k,i){return k===bk[i]&&equal(a[k],b[k]);});}
   function flatten(data){var result={};Object.keys(data.t||{}).forEach(function(k){result['t:'+encodeURIComponent(k)]={group:'t',id:k,value:copy(data.t[k])};});groups.forEach(function(group){(data[group]||[]).forEach(function(x){result[group+':'+encodeURIComponent(x.id)]={group:group,id:x.id,value:copy(x)};});});return result;}
   function expand(map){var data={t:{}};groups.forEach(function(k){data[k]=[];});Object.keys(map).sort().forEach(function(k){var r=map[k];if(!r||r.deleted||r.value==null)return;if(r.group==='t')data.t[r.id]=copy(r.value);else if(groups.includes(r.group))data[r.group].push(copy(r.value));});return data;}
+  function itemImage(item,items){
+    var matches=(items||[]).filter(function(x){return item.id?x.id===item.id:(x.quoteId||null)===(item.quoteId||null);});
+    if(!item.id&&(!item.quoteId||matches.length!==1))matches=matches.filter(function(x){return x.name===item.name&&(x.material||'')===(item.material||'');});
+    var images=matches.map(function(x){return x.thumb;}).filter(Boolean);return images.length===matches.length&&images.every(function(x){return x===images[0];})?images[0]:null;
+  }
+  function recoverImages(current,source){
+    var data=copy(current),images=0,quotes=new Map((source.list||[]).map(function(q){return [q.id,q];})),orders=new Map((source.orders||[]).map(function(o){return [o.id,o];}));
+    (data.list||[]).forEach(function(q){var old=quotes.get(q.id);if(!q.thumb&&old&&old.thumb){q.thumb=old.thumb;images++;}});
+    var currentQuotes=new Map((data.list||[]).map(function(q){return [q.id,q];}));
+    (data.orders||[]).forEach(function(o){var old=orders.get(o.id);(o.items||[]).forEach(function(i){if(i.thumb)return;var image=old&&itemImage(i,old.items),q=quotes.get(i.quoteId);if(!image&&!currentQuotes.has(i.quoteId)&&q)image=q.thumb;if(image){i.thumb=image;images++;}});});
+    return {data:data,images:images};
+  }
+  function recordContent(record){var value=copy(record.value);if(record.group==='list')delete value.thumb;if(record.group==='orders')(value.items||[]).forEach(function(i){delete i.thumb;});return value;}
   function planImport(remote,source,overwrite){
-    var target=flatten(remote),incoming=flatten(source),empty=!Object.keys(target).length,added=0,different=0;
+    var restored=recoverImages(remote,source),target=flatten(restored.data),incoming=flatten(source),empty=!Object.keys(target).length,added=0,different=0;
     Object.keys(incoming).forEach(function(k){var next=incoming[k],current=target[k];
       if(next.group==='t'){if(empty||overwrite)target[k]=next;return;}
-      if(!current){target[k]=next;added++;}else if(!equal(current.value,next.value)){different++;if(overwrite)target[k]=next;}
-    });return {data:expand(target),added:added,different:different};
+      if(!current){target[k]=next;added++;}else if(!equal(recordContent(current),recordContent(next))){different++;if(overwrite)target[k]=next;}
+    });return {data:recoverImages(expand(target),remote).data,added:added,different:different,images:restored.images};
   }
   function combined(){var result=copy(records);Object.keys(pending).forEach(function(k){var p=pending[k];result[k]={group:p.group,id:p.id,value:p.after,deleted:p.after==null};});return expand(result);}
   function status(error){if(hooks.status)hooks.status({user:user,pending:Object.keys(pending).length,error:error||null});}
@@ -77,7 +90,7 @@
     signIn:async function(){if(!sdk)await loadSDK();watchAuth();var provider=new sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await sdk.signInWithPopup(auth,provider);},
     signOut:async function(){if(auth)await sdk.signOut(auth);else{user=null;if(hooks.exit)await hooks.exit();}},enqueue:enqueue,retry:async function(){if(!sdk)await api.initialize(hooks);return flush();},
     // Funciones puras compartidas con las pruebas de migración.
-    flatten:flatten,expand:expand,planImport:planImport
+    flatten:flatten,expand:expand,planImport:planImport,recoverImages:recoverImages
   };
   window.CotizadorAccount=api;
   window.addEventListener('online',flush);
