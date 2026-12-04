@@ -19,7 +19,9 @@ Google ya está habilitado y el dominio oficial está autorizado. La base y sus 
 ## Comportamiento de los datos
 
 - Cada usuario tiene registros y copias locales separados por su UID. Una cuenta no carga los borradores, archivos de copia ni mensajes entre pestañas de otra.
-- La primera vez, si la cuenta está vacía, se puede copiar el trabajo de este dispositivo. La copia previa del modo local o del script se conserva.
+- Al entrar, se ofrece incorporar el trabajo anterior de este dispositivo aunque la cuenta ya tenga datos. Se agregan los registros que faltan y se conserva la versión de la cuenta para los identificadores coincidentes. Reemplazar versiones distintas y copiar los costos anteriores requiere marcar una opción explícita; los registros exclusivos de la cuenta y las copias originales se conservan.
+- Si ya iniciaste sesión y faltan pedidos anteriores: **Mi cuenta → Agregar mis datos anteriores**. En una computadora que tenía una planilla conectada, esta acción vuelve a leer esa planilla; en modo local recupera el guardado anterior del navegador. No toma datos de otras cuentas del navegador.
+- **Planilla conectada** y **Mi cuenta** son modos de guardado distintos. Para que los pedidos aparezcan en otros dispositivos al entrar con Google, deben estar incorporados a esa cuenta.
 - Cada registro se sincroniza por separado. Las transacciones detectan si el mismo registro cambió también desde otro dispositivo y piden elegir una versión.
 - Las modificaciones pendientes se conservan en IndexedDB y se reintentan al volver la conexión. Cerrar sesión conserva esa cola para la misma cuenta.
 - Se sincronizan costos, materiales, impresoras, piezas guardadas y miniaturas, pedidos, clientes, gastos y stock. Los borradores y archivos originales de impresión permanecen en el dispositivo; la copia JSON incluye el borrador y sus valores, sin los archivos originales.
@@ -27,4 +29,4 @@ Google ya está habilitado y el dominio oficial está autorizado. La base y sus 
 
 ## Validación antes de habilitarla a todos
 
-Probar en el proyecto real: iniciar sesión con dos cuentas distintas, comprobar que cada una solo vea sus datos, editar desde dos dispositivos, cortar y recuperar la conexión y cerrar sesión con cambios pendientes. Los tests locales usan un adaptador simulado para Auth/red; verifican la separación real del almacenamiento y las transiciones de la aplicación. No reemplazan la comprobación contra Firebase y sus reglas reales.
+Probar en el proyecto real: iniciar sesión con dos cuentas distintas, comprobar que cada una solo vea sus datos, editar desde dos dispositivos, cortar y recuperar la conexión y cerrar sesión con cambios pendientes. Las pruebas automatizadas también usan navegadores con almacenamientos separados y un servidor simulado compartido: cubren diez pedidos anteriores frente a seis en la cuenta, recuperación desde una planilla, una cuenta nueva y el retorno de la conexión. Auth y red se simulan; estas pruebas no reemplazan la comprobación contra Firebase y sus reglas reales.

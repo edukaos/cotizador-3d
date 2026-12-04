@@ -10,6 +10,13 @@
   function equal(a,b){if(a===b)return true;if(a==null||b==null||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;var ak=Object.keys(a).sort(),bk=Object.keys(b).sort();return ak.length===bk.length&&ak.every(function(k,i){return k===bk[i]&&equal(a[k],b[k]);});}
   function flatten(data){var result={};Object.keys(data.t||{}).forEach(function(k){result['t:'+encodeURIComponent(k)]={group:'t',id:k,value:copy(data.t[k])};});groups.forEach(function(group){(data[group]||[]).forEach(function(x){result[group+':'+encodeURIComponent(x.id)]={group:group,id:x.id,value:copy(x)};});});return result;}
   function expand(map){var data={t:{}};groups.forEach(function(k){data[k]=[];});Object.keys(map).sort().forEach(function(k){var r=map[k];if(!r||r.deleted||r.value==null)return;if(r.group==='t')data.t[r.id]=copy(r.value);else if(groups.includes(r.group))data[r.group].push(copy(r.value));});return data;}
+  function planImport(remote,source,overwrite){
+    var target=flatten(remote),incoming=flatten(source),empty=!Object.keys(target).length,added=0,different=0;
+    Object.keys(incoming).forEach(function(k){var next=incoming[k],current=target[k];
+      if(next.group==='t'){if(empty||overwrite)target[k]=next;return;}
+      if(!current){target[k]=next;added++;}else if(!equal(current.value,next.value)){different++;if(overwrite)target[k]=next;}
+    });return {data:expand(target),added:added,different:different};
+  }
   function combined(){var result=copy(records);Object.keys(pending).forEach(function(k){var p=pending[k];result[k]={group:p.group,id:p.id,value:p.after,deleted:p.after==null};});return expand(result);}
   function status(error){if(hooks.status)hooks.status({user:user,pending:Object.keys(pending).length,error:error||null});}
   async function persist(){if(user&&hooks.saveQueue)await hooks.saveQueue(user.uid,copy(pending));status();}
@@ -20,14 +27,14 @@
     generation++;var token=generation;if(unsubscribe)unsubscribe();unsubscribe=null;clearTimeout(retry);records={};pending={};localSnapshot=null;lastEmitted=null;user=next;flushTask=null;
     if(!next){if(hooks.exit)await hooks.exit();status();return;}
     var local=await hooks.enter(next);if(token!==generation)return;localSnapshot=copy(local);pending=await hooks.loadQueue(next.uid)||{};if(token!==generation)return;status();
-    await new Promise(function(resolve){var ready=false,applyQueue=Promise.resolve(),timeout=setTimeout(function(){if(!ready){ready=true;status('Sin conexión: tus cambios se conservarán en este dispositivo.');if(hooks.ready)hooks.ready();resolve();}},10000);
+    await new Promise(function(resolve){var ready=false,receivedServer=false,applyQueue=Promise.resolve(),timeout=setTimeout(function(){if(!ready){ready=true;status('Sin conexión: tus cambios se conservarán en este dispositivo.');if(hooks.ready)hooks.ready();resolve();}},10000);
       unsubscribe=sdk.onSnapshot(sdk.collection(db,'users',next.uid,'records'),{includeMetadataChanges:true},function(snapshot){applyQueue=applyQueue.then(async function(){
         if(token!==generation)return;
         if(snapshot.metadata.fromCache){status('Sin conexión con la cuenta. Se conserva la copia de este dispositivo.');return;}
-        try{var first=!ready;records={};snapshot.forEach(function(doc){records[doc.id]=doc.data();});
-          if(first&&snapshot.empty&&hooks.initial){var initial=await hooks.initial(next,local);if(token!==generation)return;if(initial){localSnapshot=expand({});await enqueue(initial);}}
+        try{var first=!receivedServer;receivedServer=true;clearTimeout(timeout);records={};snapshot.forEach(function(doc){records[doc.id]=doc.data();});
+          if(first&&hooks.initial){var initial=await hooks.initial(next,local,combined());if(token!==generation)return;if(initial){localSnapshot=combined();await enqueue(initial);}}
           if(token!==generation)return;
-          await emit();status();if(first){ready=true;clearTimeout(timeout);if(hooks.ready)hooks.ready();resolve();}flush();
+          await emit();status();if(!ready){ready=true;clearTimeout(timeout);if(hooks.ready)hooks.ready();resolve();}flush();
         }catch(e){status('No se pudo aplicar la sincronización. Tu copia local se conserva.');if(!ready){ready=true;clearTimeout(timeout);if(hooks.ready)hooks.ready();resolve();}}
       });},function(error){if(token!==generation)return;status(error.code==='permission-denied'?'La cuenta todavía no tiene habilitado el acceso a sus datos.':'No se pudo conectar con la cuenta. Tus datos locales se conservan.');if(!ready){ready=true;clearTimeout(timeout);if(hooks.ready)hooks.ready();resolve();}});
     });
@@ -70,7 +77,7 @@
     signIn:async function(){if(!sdk)await loadSDK();watchAuth();var provider=new sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await sdk.signInWithPopup(auth,provider);},
     signOut:async function(){if(auth)await sdk.signOut(auth);else{user=null;if(hooks.exit)await hooks.exit();}},enqueue:enqueue,retry:async function(){if(!sdk)await api.initialize(hooks);return flush();},
     // Funciones puras compartidas con las pruebas de migración.
-    flatten:flatten,expand:expand
+    flatten:flatten,expand:expand,planImport:planImport
   };
   window.CotizadorAccount=api;
   window.addEventListener('online',flush);
