@@ -2,7 +2,7 @@
 
 Calculadora de costos de impresión 3D con lista de precios, pedidos, pagos y presupuestos para mandar por WhatsApp.
 
-La aplicación se organiza en **Cotizar**, **Precios**, **Pedidos** y **Resumen**, con navegación por teclado y diseño para celular. Los costos detallados se pueden desplegar y las acciones de cotizar aparecen solo en esa sección.
+La aplicación se organiza en **Cotizar**, **Precios**, **Pedidos**, **Clientes** y **Resumen**, con navegación por teclado y diseño para celular. Los costos detallados se pueden desplegar y las acciones de cotizar aparecen solo en esa sección.
 
 **Usala online:** https://cotizador.quiron3d.com
 
@@ -33,7 +33,7 @@ Sin configurar nada, todo se guarda **solo en el navegador** de quien la usa.
 ## Guardar en un archivo de tu computadora
 
 1. Abrí el cotizador en **Chrome o Edge de Windows** (también funciona en las versiones de escritorio compatibles de otros sistemas).
-2. En el primer ingreso, tocá **Elegir dónde guardar**. También podés hacerlo después desde **Guardar mis datos**.
+2. En el primer ingreso, tocá **Elegir dónde guardar**. Después podés hacerlo desde **Mis datos** (o **Mi cuenta**) → **Guardar o restaurar una copia**.
 3. Elegí una carpeta y guardá el archivo `cotizador-3d-copia.json`.
 
 La primera copia se escribe en el momento. Mientras el cotizador está abierto, el mismo archivo se actualiza **cada minuto si hubo cambios**, sin generar descargas repetidas. Los datos siguen guardándose al instante en el navegador. Se muestra el nombre del archivo y la fecha del último guardado, y se puede usar **Guardar ahora**. Podés desactivar el guardado desde **Mi taller → Copia de seguridad**.
@@ -65,7 +65,7 @@ Con un script gratuito en tu cuenta de Google, la lista y los pedidos van a una 
    - Ejecutar como: **Yo**
    - Quién tiene acceso: **Cualquier usuario**
    - **Implementar** y copiá la **URL de la aplicación web** (termina en `/exec`).
-7. En el cotizador abrí **Guardar mis datos → Qué se guarda y otras opciones → Conectar mi script de Google (avanzado)**, pegá la URL y tu clave, y listo.
+7. En el cotizador abrí **Mis datos → Conexión con planilla · avanzado → Ver conexión con mi planilla**, pegá la URL y tu clave, y listo. Si usás una cuenta Google, primero cerrá esa sesión para pasar al modo planilla.
 
 La URL y la clave quedan guardadas solo en tu navegador. Sin la clave, nadie puede leer ni escribir tus datos aunque tenga la URL.
 
@@ -105,3 +105,5 @@ Las instrucciones para otra herramienta o desarrollador están en [AGENTS.md](AG
 El guardado de cada cuenta confirma en una transacción la copia local y su cola pendiente. Los pagos individuales de la planilla conservan una operación identificada hasta confirmar su resultado, evitando duplicarlos al reintentar una respuesta incierta. Las copias se validan antes de escribir y la conexión se reanuda automáticamente al volver la red.
 
 La privacidad del seguimiento requiere Apps Script **4**: los enlaces autorizan por identificador del cliente. Los pedidos antiguos sin identificador se vinculan explícitamente antes de compartir. Ver [Actualizar tu script](docs/ACTUALIZAR_SCRIPT.md).
+
+El [diseño aprobado](docs/DISENO.md) incorpora una solapa Clientes, orden configurable de precios, texto y controles mayores en móvil y un resumen con prioridades visuales. La lectura de 3MF y STL muestra sus etapas, se ejecuta en un Worker y permite cancelar o reintentar sin perder los adjuntos.

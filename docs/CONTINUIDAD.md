@@ -22,6 +22,8 @@ Esta guía acompaña al código y evita depender del historial de una conversaci
 | `pedido.html`, `js/pedido.js` | Vista pública de un cliente, autenticada por su enlace específico. |
 | `js/model3mf.js` | Unidades, componentes, transformaciones y límites de geometría 3MF. |
 | `css/quiron.css`, `css/workspace.css` | Identidad de Quirón, navegación y estilos del espacio de trabajo. |
+| `css/design.css` | Diseño aprobado, jerarquía del resumen, colores y distribución móvil. |
+| `js/file-worker.js`, `js/file-parser.js` | Lectura de archivos fuera de la pantalla, con etapas y cancelación. |
 | `sw.js` | Instalación y caché de recursos para funcionamiento sin conexión. |
 | `_headers` | Cabeceras de seguridad de Cloudflare Pages. |
 | `tests/` | Pruebas de persistencia, interfaz, importaciones, sincronización y seguridad. |
@@ -84,6 +86,8 @@ También hay que comprobar las sesiones reales de Google, las reglas desplegadas
 6. Confirmar que el dominio principal sirve el contenido nuevo, incluidas las bibliotecas locales y el service worker.
 7. Informar cualquier actualización manual de Apps Script. Nunca afirmar que el servidor privado quedó actualizado solo porque se publicó la web.
 
-## Trabajo de diseño pendiente
+## Diseño y usabilidad
 
-El propietario pidió continuar luego con diseño y usabilidad, manteniendo la identidad de Quirón: organizar cuenta/copias, simplificar avisos, adaptar textos a la sesión activa y revisar la distribución móvil. Esta entrega prioriza seguridad y fiabilidad; ese trabajo visual sigue separado.
+El propietario aprobó el boceto el 4 de diciembre de 2026 y se implementó en las pantallas reales. Ver [Diseño implementado](DISENO.md) para navegación, orden de precios, colores, cuenta/copias, carga de archivos, dependencias, compatibilidad y pruebas. [La lista original](PENDIENTES.md) conserva los pedidos del propietario y [la referencia visual](../design/README.md) conserva el boceto.
+
+La lectura de archivos usa `js/file-worker.js` y `js/file-parser.js`; `css/design.css` se carga después de los estilos anteriores. La caché pasa a v21. No se modificó el servidor privado de Apps Script ni Firebase. Consultar el registro de Git y el despliegue antes de afirmar que una versión está publicada.

@@ -73,6 +73,10 @@ async function waitForBackup(page, name) {
     } catch { return false; } // The atomic file replacement may briefly hide the old entry.
   }, name);
 }
+async function openStorageOptions(page,script=false) {
+  if(await page.locator('#openAccount').isVisible()){await page.locator('#openAccount').click();if(script)await page.locator('#accountAdvanced summary').click();await page.locator(script?'#accountScript':'#accountCopy').click();}
+  else await page.locator('#openCloud').click();
+}
 async function activate(page) {
   await page.locator('#storagePick').click();
   await page.waitForFunction(() => !document.querySelector('#storageDlg').open && document.querySelector('#alertTxt').textContent.includes('Guardado automático'));
@@ -139,7 +143,7 @@ test('reload remembers the file, waits for complete IndexedDB data, and never ov
     await page.waitForFunction(() => document.querySelector('#alertTxt').textContent.includes('Guardado automático'));
     await page.clock.runFor(120000);
     assert.deepEqual(await disk(page), original);
-    await page.locator('#openCloud').click();
+    await openStorageOptions(page);
     await page.locator('#storageNow').click();
     await page.waitForFunction(() => document.querySelector('#toast').textContent === 'Archivo actualizado.');
     const restored = await disk(page);
@@ -213,7 +217,7 @@ test('a missing file shows an action on reopening and can be replaced without te
     await page.reload();
     await page.waitForFunction(() => !document.querySelector('#bkWarn').hidden);
     assert.match(await page.locator('#alertTxt').textContent(), /pausado/);
-    await page.locator('#openCloud').click();
+    await openStorageOptions(page);
     assert.equal(await page.locator('#storagePick').textContent(), 'Elegir otro archivo');
     await activate(page);
     assert.deepEqual(page.errors, []);
@@ -236,7 +240,7 @@ test('restoring a file recovers saved records and the automatic file includes th
     await page.locator('#bkIn').setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
     await page.locator('#genOk').click();
     await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Copia restaurada'));
-    await page.locator('#openCloud').click();
+    await openStorageOptions(page);
     await activate(page);
     const saved = await disk(page);
     assert.equal(saved.taller.bizName, backup.taller.bizName);
@@ -259,7 +263,7 @@ test('an existing Google connection still loads and opens its original settings'
     await page.reload();
     await page.waitForFunction(() => document.querySelector('#cloudLbl').textContent === 'Planilla conectada');
     assert.equal(await page.locator('#storageDlg').evaluate(el => el.open), false);
-    await page.locator('#openCloud').click();
+    await openStorageOptions(page,true);
     assert.equal(await page.locator('#c-url').inputValue(), 'https://script.google.com/macros/s/test/exec');
     assert.equal(await page.locator('#c-key').inputValue(), 'test-key');
     assert.deepEqual(page.errors, []);
@@ -304,7 +308,7 @@ test('existing files require explicit replacement and cancellation keeps their c
 test('unsupported browsers offer a manual download without claiming automatic saving', async () => {
   const { context, page } = await setup({ unsupported: true });
   try {
-    await page.locator('#openCloud').click();
+    await openStorageOptions(page);
     assert.equal(await page.locator('#storagePick').isVisible(), false);
     assert.equal(await page.locator('#storageDownload').isVisible(), true);
     assert.equal(await page.locator('#storageNo').isVisible(), true);
