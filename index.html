@@ -742,6 +742,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
       <strong>¿Faltan pedidos que tenías antes?</strong>
       <p class="hint">Podés agregar los datos del guardado anterior de esta computadora o de tu planilla. Las copias originales se conservan.</p>
       <button type="button" class="btn" id="accountImport">Agregar mis datos anteriores</button>
+      <button type="button" class="btn" id="accountRecoverImages">Recuperar imágenes anteriores</button>
     </div>
   </div>
 </dialog>
@@ -964,7 +965,7 @@ function fmtDate(s,long){var d=parseIso(s);return d?d.toLocaleDateString('es-AR'
 var toastT;function toast(t,ms){$('toast').textContent=t;document.querySelectorAll('.dialogToast').forEach(function(x){x.remove();});var dlg=Array.from(document.querySelectorAll('dialog[open]')).pop();if(dlg)dlg.appendChild(el('div',{class:'dialogToast',role:'status',text:t}));clearTimeout(toastT);toastT=setTimeout(function(){$('toast').textContent='';document.querySelectorAll('.dialogToast').forEach(function(x){x.remove();});},ms||4000);}
 function refreshAlert(){
   var msgs=[];
-  if(accountProfile)msgs.push(accountSyncState&&accountSyncState.error?accountSyncState.error:accountSyncState&&accountSyncState.pending?'Guardado en este dispositivo · sincronización pendiente con tu cuenta':'Cuenta Google · '+(accountProfile.email||accountProfile.displayName||''));
+  if(accountProfile)msgs.push(accountSyncState&&accountSyncState.error?accountSyncState.error:accountSyncState&&accountSyncState.pending?'Guardado en este dispositivo · sincronización pendiente con tu cuenta':'Cuenta Google · '+(accountProfile.email||accountProfile.displayName||'')+' · Sin cambios pendientes');
   else if(!gas)msgs.push(abk&&abk.state==='on'?'Guardado automático en archivo · '+abk.handle.name:abk&&abk.state==='paused'?'Guardado en archivo pausado · permití el acceso':'Guardando solo en este navegador');
   else if(cloud==='offline')msgs.push('Sin conexión con tu Google · mostrando lo último guardado');
   $('alert').hidden=!msgs.length;$('alertTxt').textContent=msgs.join(' · ');
@@ -3090,15 +3091,23 @@ async function resetAccountScope(profile){
   await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;return localData();
 }
 async function previousAccountData(refresh){
-  if(accountSource&&!refresh)return clone(accountSource);
-  var cfg=loadCfg(),data=null;
-  try{data=JSON.parse(localStorage.getItem(cfg?CACHE_KEY:DEFAULT_LS_KEY)||'null');}catch(ignore){}
-  if(cfg&&refresh){
+  var cfg=loadCfg(),memory=accountSource&&!refresh?clone(accountSource):null,cached=null,disk=null,thumbs={},warning=false;
+  try{cached=JSON.parse(localStorage.getItem(cfg?CACHE_KEY:DEFAULT_LS_KEY)||'null');if(cfg)thumbs=JSON.parse(localStorage.getItem(THUMB_KEY)||'{}')||{};}catch(ignore){}
+  var data=memory||cached;
+  async function readScript(action){
     var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},15000);
-    try{var response=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},signal:controller.signal,body:JSON.stringify({key:cfg.key,action:'load'})});var r=await response.json();if(!r.ok)throw new Error('script');var c=r.config||{};
-      data={t:c.settings||{},mats:c.materials||[],printers:c.printers||[],inventory:c.inventory||[],list:r.quotes||[],orders:r.orders||[],clients:r.clients||[],expenses:r.expenses||[]};
-    }finally{clearTimeout(timer);}
-  }else if(!cfg){var raw=await idb(function(s){return s.get('local');}).catch(function(){return null;});if(raw){var disk=JSON.parse(raw);if(!data||(disk.at||0)>=(data.at||0))data=disk;}}
+    try{var response=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},signal:controller.signal,body:JSON.stringify({key:cfg.key,action:action})});var result=await response.json();if(!result.ok)throw new Error('script');return result;}finally{clearTimeout(timer);}
+  }
+  if(cfg&&(refresh||memory)){
+    var results=await Promise.allSettled([refresh?readScript('load'):Promise.resolve(null),readScript('thumbs')]);
+    if(refresh){if(results[0].status==='rejected')throw results[0].reason;var r=results[0].value,c=r.config||{};data={t:c.settings||{},mats:c.materials||[],printers:c.printers||[],inventory:c.inventory||[],list:r.quotes||[],orders:r.orders||[],clients:r.clients||[],expenses:r.expenses||[]};}
+    if(results[1].status==='fulfilled')Object.keys(results[1].value.thumbs||{}).forEach(function(id){if(results[1].value.thumbs[id])thumbs[id]=results[1].value.thumbs[id];});else warning=true;
+  }else if(!cfg){var raw=await idb(function(s){return s.get('local');}).catch(function(){return null;});if(raw){disk=JSON.parse(raw);if(!memory&&(!data||(disk.at||0)>=(data.at||0)))data=disk;}}
+  if(data){data=clone(data);(data.list||[]).forEach(function(q){if(!q.thumb&&thumbs[q.id])q.thumb=thumbs[q.id];});
+    if(cached)data=CotizadorAccount.recoverImages(data,cached).data;if(disk)data=CotizadorAccount.recoverImages(data,disk).data;
+    var quoteIds=new Set((data.list||[]).map(function(q){return q.id;}));(data.orders||[]).forEach(function(o){(o.items||[]).forEach(function(i){if(!i.thumb&&!quoteIds.has(i.quoteId)&&thumbs[i.quoteId])i.thumb=thumbs[i.quoteId];});});
+    if(warning)data.imageWarning=true;
+  }
   return data;
 }
 function accountImportStamp(data){var str=JSON.stringify(CotizadorAccount.flatten(data)),hash=2166136261;for(var i=0;i<str.length;i++){hash^=str.charCodeAt(i);hash=Math.imul(hash,16777619);}return String(hash>>>0);}
@@ -3112,10 +3121,12 @@ async function chooseAccountImport(user,remote,source,automatic){
   if(!hasPreviousAccountData(source)){if(!automatic)toast('No encontramos datos anteriores para agregar en este dispositivo.',8000);return null;}var key='quiron-cotizador-3d-importado:'+user.uid,stamp=accountImportStamp(source),plan=CotizadorAccount.planImport(remote,source,false);
   if(automatic){try{if(localStorage.getItem(key)===stamp)return null;}catch(ignore){}}
   var empty=!Object.keys(CotizadorAccount.flatten(remote)).length;
-  if(!plan.added&&!plan.different&&!(empty&&source.t&&source.t.profileReady)){if(!automatic)toast('No hay registros anteriores que falten o sean distintos en esta cuenta.',8000);return null;}
+  if(!plan.added&&!plan.different&&!plan.images&&!(empty&&source.t&&source.t.profileReady)){if(!automatic)toast('No hay registros anteriores que falten o sean distintos en esta cuenta.',8000);return null;}
   var checkbox=el('input',{type:'checkbox'}),label=el('label',{class:'hint'});label.appendChild(checkbox);label.appendChild(document.createTextNode(' También reemplazar los '+plan.different+' registros distintos por la versión del guardado anterior y copiar sus costos.'));
   var text=['Tu cuenta tiene '+(remote.orders||[]).length+' pedidos. El guardado anterior tiene '+(source.orders||[]).length+'.',
     'Se agregarán '+plan.added+' registros que faltan (pedidos, piezas, clientes u otros datos). Los registros que solo están en la cuenta y las copias originales se conservan.'];
+  if(plan.images)text.push((plan.images===1?'También se recuperará 1 imagen que faltaba':'También se recuperarán '+plan.images+' imágenes que faltaban')+' en registros de tu cuenta. Las imágenes actuales se conservan.');
+  if(source.imageWarning)text.push('No se pudieron consultar todas las imágenes de la planilla. Se usan las copias disponibles en este dispositivo; podés reintentar la recuperación de imágenes después.');
   if(plan.different)text.push('Hay '+plan.different+' registros con el mismo identificador y datos distintos. Se conserva la versión de la cuenta, salvo que marques la opción de reemplazar.',label);
   var accept=await ask(empty?'Llevar tus datos a esta cuenta':'Agregar datos a tu cuenta',text,'Agregar mis datos',{cancel:'Ahora no'});
   if(automatic){try{localStorage.setItem(key,stamp);}catch(ignore){}}
@@ -3142,6 +3153,13 @@ var accountHooks={
 };
 $('openAccount').onclick=async function(){renderAccount(accountSyncState||{user:accountProfile,pending:0});$('accountDlg').showModal();if(!accountProfile&&CotizadorAccount.warmup){$('accountSignIn').disabled=true;$('accountStatus').textContent='Preparando el acceso con Google…';try{await CotizadorAccount.warmup();$('accountStatus').textContent='Listo para iniciar sesión con Google.';}catch(e){$('accountStatus').textContent='No se pudo conectar con Google. Podés usar el guardado en esta PC.';}finally{$('accountSignIn').disabled=false;}}};
 $('storageAccountSignIn').onclick=function(){$('storageDlg').close();$('openAccount').click();};
+$('accountRecoverImages').onclick=async function(){
+  var context=workspaceEpoch;if($('accountImport').disabled)return;$('accountImport').disabled=true;$('accountRecoverImages').disabled=true;
+  try{var source=await previousAccountData(true);if(context!==workspaceEpoch)return;var recovered=CotizadorAccount.recoverImages(localData(),source||{});
+    if(!recovered.images){toast(source&&source.imageWarning?'No se pudieron consultar las imágenes de la planilla y no encontramos copias locales. Revisá la conexión y reintentá.':'No encontramos más imágenes para recuperar aquí. Probá desde la computadora original; si tampoco están en la planilla o en una copia, habrá que volver a adjuntarlas.',12000);return;}
+    applyLocal(recovered.data);if(await saveLocal()){renderAccount(accountSyncState||{user:accountProfile,pending:CotizadorAccount.pending});toast((recovered.images===1?'Se recuperó 1 imagen':'Se recuperaron '+recovered.images+' imágenes')+' sin reemplazar tus pedidos, precios ni pagos.'+(source.imageWarning?' No se pudieron consultar todas las imágenes de la planilla; podés reintentar.':' Se sincronizan con tu cuenta.'),12000);}
+  }catch(e){toast('No se pudieron consultar las imágenes anteriores. No se modificaron tus pedidos; revisá la conexión y reintentá.',10000);}finally{$('accountImport').disabled=false;$('accountRecoverImages').disabled=false;}
+};
 $('accountImport').onclick=async function(){var context=workspaceEpoch,user=accountProfile;$('accountImport').disabled=true;try{var source=await previousAccountData(true);if(context!==workspaceEpoch)return;var before=localData(),merged=await chooseAccountImport(user,before,source,false);if(context!==workspaceEpoch||!merged)return;applyLocal(CotizadorStore.merge(before,merged,localData(),false));if(await saveLocal()){renderAccount(accountSyncState||{user:user,pending:CotizadorAccount.pending});toast('Los datos anteriores se agregaron. Se sincronizan con tu cuenta; esperá a que no haya cambios pendientes.',8000);}}catch(e){toast(e.code==='conflict'?'Un registro cambió en la cuenta mientras elegías. Tu copia se conserva; volvé a revisar los datos anteriores.':'No se pudieron recuperar los datos anteriores. La copia original se conserva; revisá la conexión y volvé a intentar.',10000);}finally{$('accountImport').disabled=false;}};
 $('accountSignIn').onclick=async function(){accountSource=localData();$('accountSignIn').disabled=true;$('accountSignIn').textContent='Conectando…';try{var login=CotizadorAccount.signIn();await Promise.all([login,!gas?saveLocal(true):Promise.resolve()]);}catch(e){toast(e.code==='auth/unauthorized-domain'?'Esta dirección de prueba no está autorizada para iniciar sesión. Usá cotizador.quiron3d.com.':'No se pudo iniciar sesión. Podés seguir usando y guardando tus datos en este dispositivo.',8000);}finally{$('accountSignIn').disabled=false;$('accountSignIn').textContent='Iniciar sesión con Google';}};
 $('accountSignOut').onclick=async function(){clearTimeout(tT);Object.values(lT).forEach(clearTimeout);await saveLocal();if(CotizadorAccount.pending&&!await ask('Cerrar sesión con cambios pendientes',['Los cambios quedan guardados en este dispositivo para cuando vuelvas a entrar con esta misma cuenta.'],'Cerrar sesión'))return;await CotizadorAccount.signOut();};
