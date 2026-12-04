@@ -23,7 +23,7 @@ test('changing client updates an auto-filled contact and preserves manual contac
 
 test('CSV preserves a negative monthly profit',async()=>{const data=fixture();data.orders=[{id:'o1',client:'Ana',due:today,status:'Confirmado',items:[{name:'Soporte',qty:3,priceUnit:6400,costUnit:3100,hoursUnit:2}],feePct:5,payments:[]}];data.expenses=[{id:'e1',date:today,concept:'Reparación',amount:25000}];const{context,page,errors}=await setup(data);try{await page.locator('#nav-summary').click();const waiting=page.waitForEvent('download');await page.locator('#mCsv').click();const file=await waiting;const csv=await fs.readFile(await file.path(),'utf8');assert.match(csv,/Ganancia .*;;;;;-16060/);assert.deepEqual(errors,[]);}finally{await context.close();}});
 
-test('offline workshop edits are replayed on reconnection instead of reverting',async()=>{const{context,page,errors}=await setup();let offline=false;const cloud={settings:{bizName:'Taller',laborRate:'8000'}};try{await context.addInitScript(()=>localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/test/exec',key:'test'})));await page.route('https://script.google.com/**',async route=>{if(offline)return route.abort('internetdisconnected');const req=JSON.parse(route.request().postData());if(req.action==='saveConfig')cloud[req.name]=req.value;await route.fulfill({json:req.action==='load'?{ok:true,config:cloud,quotes:[],orders:[],clients:[],expenses:[]}:{ok:true,thumbs:{}}});});await page.reload();await page.waitForFunction(()=>document.getElementById('cloudLbl').textContent==='Google conectado');offline=true;await page.locator('#openTaller').click();await page.locator('#t-laborRate').fill('12000');await page.locator('#syncNotice').waitFor({state:'attached'});await page.waitForTimeout(1600);assert.ok(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.includes('-sincronizar-'))));offline=false;await page.reload();await page.waitForFunction(()=>document.getElementById('syncNotice').hidden);await page.locator('#openTaller').click();assert.equal(await page.locator('#t-laborRate').inputValue(),'12000');assert.equal(cloud.settings.laborRate,'12000');assert.deepEqual(errors,[]);}finally{await context.close();}});
+test('offline workshop edits are replayed on reconnection instead of reverting',async()=>{const{context,page,errors}=await setup();let offline=false;const cloud={settings:{bizName:'Taller',laborRate:'8000'}};try{await context.addInitScript(()=>localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/test/exec',key:'test'})));await page.route('https://script.google.com/**',async route=>{if(offline)return route.abort('internetdisconnected');const req=JSON.parse(route.request().postData());if(req.action==='saveConfig')cloud[req.name]=req.value;await route.fulfill({json:req.action==='load'?{ok:true,config:cloud,quotes:[],orders:[],clients:[],expenses:[]}:{ok:true,thumbs:{}}});});await page.reload();await page.waitForFunction(()=>document.getElementById('cloudLbl').textContent==='Planilla conectada');offline=true;await page.locator('#openTaller').click();await page.locator('#t-laborRate').fill('12000');await page.locator('#syncNotice').waitFor({state:'attached'});await page.waitForTimeout(1600);assert.ok(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.includes('-sincronizar-'))));offline=false;await page.reload();await page.waitForFunction(()=>document.getElementById('syncNotice').hidden);await page.locator('#openTaller').click();assert.equal(await page.locator('#t-laborRate').inputValue(),'12000');assert.equal(cloud.settings.laborRate,'12000');assert.deepEqual(errors,[]);}finally{await context.close();}});
 
 test('mobile navigation stays within the viewport and summary hides quote actions',async()=>{const{context,page,errors}=await setup(undefined,{width:390,height:844});try{await page.locator('#q-name').fill('Pieza');await page.locator('#q-grams').fill('20');await page.locator('#q-hours').fill('1');await page.locator('#nav-summary').click();assert.equal(await page.locator('#mbar').isVisible(),false);assert.equal(await page.locator('#view-quote').isVisible(),false);assert.equal(await page.locator('#view-summary').isVisible(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.locator('#nav-summary').press('Home');assert.equal(await page.locator('#nav-quote').getAttribute('aria-selected'),'true');assert.deepEqual(errors,[]);}finally{await context.close();}});
 
@@ -73,4 +73,110 @@ test('real account adapter retains its offline queue across reload and syncs aft
 
 test('malformed backup is rejected before modifying saved records',async()=>{const{context,page,errors}=await setup();try{const before=await read(page);await page.locator('#bkIn').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'quiron-cotizador-3d',version:4,orders:'not-an-array'}))});await page.waitForFunction(()=>document.getElementById('toast').textContent.includes('formato inválido'));assert.deepEqual(await read(page),before);assert.deepEqual(errors,[]);}finally{await context.close();}});
 
-test('retrying a lost save response reuses the quote id instead of duplicating it',async()=>{const{context,page,errors}=await setup();const quotes=new Map(),ids=[];let fail=true;try{await context.addInitScript(()=>localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/test/exec',key:'test'})));await page.route('https://script.google.com/**',async route=>{const req=JSON.parse(route.request().postData());if(req.action==='saveQuote'){quotes.set(req.id,{id:req.id,...req.data});ids.push(req.id);if(fail){fail=false;return route.abort('failed');}}await route.fulfill({json:req.action==='load'?{ok:true,config:{settings:{profileReady:true}},quotes:Array.from(quotes.values()),orders:[],clients:[],expenses:[]}:{ok:true,thumbs:{}}});});await page.reload();await page.waitForFunction(()=>document.getElementById('cloudLbl').textContent==='Google conectado');await page.locator('#q-name').fill('Guardar una sola vez');await page.locator('#q-grams').fill('20');await page.locator('#q-hours').fill('1');await page.locator('#addBtn').click();await page.waitForFunction(()=>document.getElementById('toast').textContent.includes('No se pudo guardar'));await page.locator('#addBtn').click();await page.waitForFunction(()=>document.getElementById('q-name').value==='');assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);assert.equal(quotes.size,1);assert.deepEqual(errors,[]);}finally{await context.close();}});
+test('retrying a lost save response reuses the quote id instead of duplicating it',async()=>{const{context,page,errors}=await setup();const quotes=new Map(),ids=[];let fail=true;try{await context.addInitScript(()=>localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/test/exec',key:'test'})));await page.route('https://script.google.com/**',async route=>{const req=JSON.parse(route.request().postData());if(req.action==='saveQuote'){quotes.set(req.id,{id:req.id,...req.data});ids.push(req.id);if(fail){fail=false;return route.abort('failed');}}await route.fulfill({json:req.action==='load'?{ok:true,config:{settings:{profileReady:true}},quotes:Array.from(quotes.values()),orders:[],clients:[],expenses:[]}:{ok:true,thumbs:{}}});});await page.reload();await page.waitForFunction(()=>document.getElementById('cloudLbl').textContent==='Planilla conectada');await page.locator('#q-name').fill('Guardar una sola vez');await page.locator('#q-grams').fill('20');await page.locator('#q-hours').fill('1');await page.locator('#addBtn').click();await page.waitForFunction(()=>document.getElementById('toast').textContent.includes('No se pudo guardar'));await page.locator('#addBtn').click();await page.waitForFunction(()=>document.getElementById('q-name').value==='');assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);assert.equal(quotes.size,1);assert.deepEqual(errors,[]);}finally{await context.close();}});
+
+// Distinct browser contexts share only the simulated server. No localStorage,
+// IndexedDB, Auth persistence or BroadcastChannel is shared between devices.
+async function accountDevice(cloud,data,viewport={width:1280,height:900},remembered=false){
+  const device=await setup(data,viewport),{page,context}=device;page.setDefaultTimeout(12000);
+  await page.exposeFunction('testCloudRead',()=>JSON.parse(JSON.stringify(cloud.records)));
+  await page.exposeFunction('testCloudCommit',({before,writes})=>{
+    if(writes.some(({ref})=>JSON.stringify(cloud.records[ref.key]||null)!==JSON.stringify(before[ref.key]||null)))return false;
+    for(const {ref,value}of writes)cloud.records[ref.key]=JSON.parse(JSON.stringify(value));return true;
+  });
+  await context.addInitScript(remembered=>{
+    window.testCloudOffline=false;
+    if(remembered){const user={uid:'shared-user',email:'same@example.test'};localStorage.setItem('test-cloud-user',JSON.stringify(user));localStorage.setItem('quiron-cotizador-3d-cuenta-activa',JSON.stringify(user));}
+  },remembered);
+  await page.route('https://www.gstatic.com/firebasejs/10.14.1/*',route=>{
+    const name=new URL(route.request().url()).pathname.split('/').pop();let body='';
+    if(name==='firebase-app.js')body='export function initializeApp(config){return config;}';
+    if(name==='firebase-auth.js')body=`let callback,initial;export function getAuth(){return {};}export class GoogleAuthProvider{setCustomParameters(){}}export function onAuthStateChanged(auth,cb){callback=cb;const user=JSON.parse(localStorage.getItem('test-cloud-user')||'null');initial=Promise.resolve().then(()=>cb(user));}export async function signInWithPopup(){await initial;const user={uid:'shared-user',email:'same@example.test'};localStorage.setItem('test-cloud-user',JSON.stringify(user));await callback(user);}export async function signOut(){localStorage.removeItem('test-cloud-user');await callback(null);}`;
+    if(name==='firebase-firestore.js')body=`
+      export function getFirestore(){return {};}
+      export function collection(){return {};}
+      export function doc(db,...parts){return {key:parts[3]};}
+      export function serverTimestamp(){return 1;}
+      export function onSnapshot(ref,options,callback){
+        let active=true,busy=false,last;const notify=async()=>{if(!active||busy)return;busy=true;try{const records=await window.testCloudRead(),signature=JSON.stringify([records,window.testCloudOffline]);if(active&&signature!==last){last=signature;callback({empty:!Object.keys(records).length,metadata:{fromCache:window.testCloudOffline},forEach:fn=>Object.entries(records).forEach(([id,data])=>fn({id,data:()=>data}))});}}finally{busy=false;}};
+        const timer=setInterval(notify,60);notify();return()=>{active=false;clearInterval(timer);};
+      }
+      export async function runTransaction(db,fn){
+        if(window.testCloudOffline)throw {code:'unavailable'};
+        for(let attempt=0;attempt<5;attempt++){
+          const before=await window.testCloudRead(),writes=[];
+          await fn({get:async ref=>({exists:()=>!!before[ref.key],data:()=>before[ref.key]}),set:(ref,value)=>writes.push({ref,value})});
+          if(await window.testCloudCommit({before,writes}))return;
+        }throw {code:'aborted'};
+      }`;
+    return route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body});
+  });
+  return device;
+}
+async function accountRecords(data){const sandbox={window:{addEventListener(){}}};vm.runInNewContext(await fs.readFile(path.join(root,'js/account.js'),'utf8'),sandbox);return JSON.parse(JSON.stringify(sandbox.window.CotizadorAccount.flatten(data)));}
+function withOrders(count){const data=fixture();data.orders=Array.from({length:count},(_,i)=>({id:'order-'+i,client:'Cliente '+i,status:'Confirmado',due:today,items:[{name:'Soporte',qty:1,priceUnit:6400,costUnit:3100}],payments:[],notes:'Original'}));return data;}
+function emptyDevice(){return {t:{},mats:[],printers:[],list:[],orders:[],clients:[],expenses:[],inventory:[]};}
+async function loginDevice(page){await page.reload();await page.locator('#openAccount').click();await page.locator('#accountSignIn').click();}
+async function readyOrders(page,count){try{await page.waitForFunction(count=>!!CotizadorAccount.user&&!document.querySelector('.wrap').inert&&JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')||'{}').orders?.length===count,count);}catch(e){console.log(await page.evaluate(()=>({user:CotizadorAccount.user,pending:CotizadorAccount.pending,status:document.getElementById('accountStatus').textContent,notice:document.getElementById('accountNoticeText').textContent,modal:document.getElementById('genBody').textContent,orders:JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')||'{}').orders?.length})));throw e;}}
+async function newAccountOrder(page,name){await orderForm(page);await page.locator('#o-client').fill(name);await page.locator('#oSave').click();await page.waitForFunction(()=>document.getElementById('oform').hidden);}
+
+test('ten desktop orders merge into six cloud orders and two devices receive new orders and offline changes',async()=>{
+  const original=withOrders(10),remote=withOrders(6);remote.orders[0].notes='Más reciente en la cuenta';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,original),mobile=await accountDevice(cloud,emptyDevice(),{width:390,height:844});
+  try{
+    await loginDevice(desktop.page);await desktop.page.locator('#genDlg').waitFor({state:'visible'});
+    assert.match(await desktop.page.locator('#genBody').innerText(),/cuenta tiene 6 pedidos.*guardado anterior tiene 10/s);
+    await desktop.page.locator('#genOk').click();await readyOrders(desktop.page,10);await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
+    assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Más reciente en la cuenta');
+    assert.equal((await read(desktop.page)).orders.length,10);
+    await loginDevice(mobile.page);await readyOrders(mobile.page,10);
+    await newAccountOrder(desktop.page,'Nuevo desde PC');await readyOrders(mobile.page,11);
+    await newAccountOrder(mobile.page,'Nuevo desde celular');await readyOrders(desktop.page,12);
+    await desktop.page.evaluate(()=>{window.testCloudOffline=true;});await newAccountOrder(desktop.page,'Sin conexión');
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending>0);assert.equal(await mobile.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.length),12);
+    await desktop.page.evaluate(()=>{window.testCloudOffline=false;window.dispatchEvent(new Event('online'));});await readyOrders(mobile.page,13);
+    await mobile.page.reload();await readyOrders(mobile.page,13);
+    assert.deepEqual(desktop.errors,[]);assert.deepEqual(mobile.errors,[]);
+  }finally{await desktop.context.close();await mobile.context.close();}
+});
+
+test('an already signed-in account can recover current script orders and explicitly replace a different version',async()=>{
+  const remote=withOrders(6),previous=withOrders(10);previous.orders[0].notes='Cambio anterior que quiero recuperar';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  let loads=0;
+  try{
+    await desktop.context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/previous/exec',key:'test'}));localStorage.setItem('quiron-cotizador-3d-cache',JSON.stringify(data));},remote);
+    await desktop.page.route('https://script.google.com/**',route=>{loads++;return route.fulfill({json:{ok:true,config:{settings:previous.t,materials:previous.mats,printers:previous.printers},quotes:previous.list,orders:previous.orders,clients:previous.clients,expenses:[]}});});
+    await desktop.page.reload();await readyOrders(desktop.page,6);await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountImport').click();
+    await desktop.page.locator('#genDlg').waitFor({state:'visible'});
+    cloud.records['orders:cloud-only']={group:'orders',id:'cloud-only',value:{id:'cloud-only',client:'Creado mientras elijo',status:'Presupuesto',items:[],payments:[]}};await readyOrders(desktop.page,7);
+    await desktop.page.locator('#genBody input[type=checkbox]').check();await desktop.page.locator('#genOk').click();
+    await readyOrders(desktop.page,11);await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
+    assert.equal(loads,1);assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Cambio anterior que quiero recuperar');
+    assert.equal(Object.values(cloud.records).filter(x=>x.group==='orders'&&!x.deleted).length,11);assert.ok(cloud.records['orders:cloud-only']);
+    assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cache')).orders.length),6);
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
+
+test('a new empty account shares its first order with a separate mobile browser',async()=>{
+  const cloud={records:{}},desktop=await accountDevice(cloud,emptyDevice()),mobile=await accountDevice(cloud,emptyDevice(),{width:390,height:844});
+  try{
+    await loginDevice(desktop.page);await readyOrders(desktop.page,0);assert.equal(await desktop.page.locator('#genDlg').isVisible(),false);
+    await add(desktop.page,'Primera pieza');await newAccountOrder(desktop.page,'Primer pedido');await loginDevice(mobile.page);await readyOrders(mobile.page,1);
+    assert.equal(await mobile.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders[0].client),'Primer pedido');
+    assert.deepEqual(desktop.errors,[]);assert.deepEqual(mobile.errors,[]);
+  }finally{await desktop.context.close();await mobile.context.close();}
+});
+
+test('a server snapshot arriving after the offline timeout still offers the previous orders',async()=>{
+  const cloud={records:await accountRecords(withOrders(6))},desktop=await accountDevice(cloud,withOrders(10));
+  try{
+    await desktop.context.addInitScript(()=>{window.testCloudOffline=true;});await desktop.page.clock.install();
+    await desktop.page.reload();await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountSignIn').click({noWaitAfter:true});
+    await desktop.page.clock.runFor(10500);await desktop.page.waitForFunction(()=>!!CotizadorAccount.user&&!document.querySelector('.wrap').inert);
+    await desktop.page.evaluate(()=>{window.testCloudOffline=false;});await desktop.page.clock.runFor(200);
+    await desktop.page.locator('#genDlg').waitFor({state:'visible'});await desktop.page.locator('#genOk').click();await desktop.page.clock.runFor(300);await readyOrders(desktop.page,10);
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});

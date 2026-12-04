@@ -257,7 +257,7 @@ test('an existing Google connection still loads and opens its original settings'
       await route.fulfill({ json: action === 'load' ? { ok: true, config: {}, quotes: [], orders: [], clients: [], expenses: [] } : { ok: true, thumbs: {} } });
     });
     await page.reload();
-    await page.waitForFunction(() => document.querySelector('#cloudLbl').textContent === 'Google conectado');
+    await page.waitForFunction(() => document.querySelector('#cloudLbl').textContent === 'Planilla conectada');
     assert.equal(await page.locator('#storageDlg').evaluate(el => el.open), false);
     await page.locator('#openCloud').click();
     assert.equal(await page.locator('#c-url').inputValue(), 'https://script.google.com/macros/s/test/exec');
