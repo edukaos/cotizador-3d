@@ -4,7 +4,7 @@
 (function(){
   'use strict';
   var config=window.COTIZADOR_FIREBASE_CONFIG||{},hooks={},sdk=null,auth=null,db=null,user=null,unsubscribe=null;
-  var records={},pending={},localSnapshot=null,lastEmitted=null,flushTask=null,retry=null,generation=0,firstAuth=null,watchingAuth=false;
+  var records={},pending={},localSnapshot=null,lastEmitted=null,flushTask=null,retry=null,generation=0,firstAuth=null,watchingAuth=false,sdkTask=null,initializeTask=null;
   var groups=['mats','printers','list','orders','clients','expenses','inventory'];
   function copy(v){return v==null?v:JSON.parse(JSON.stringify(v));}
   function equal(a,b){if(a===b)return true;if(a==null||b==null||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;var ak=Object.keys(a).sort(),bk=Object.keys(b).sort();return ak.length===bk.length&&ak.every(function(k,i){return k===bk[i]&&equal(a[k],b[k]);});}
@@ -32,9 +32,8 @@
   }
   function combined(){var result=copy(records);Object.keys(pending).forEach(function(k){var p=pending[k];result[k]={group:p.group,id:p.id,value:p.after,deleted:p.after==null};});return expand(result);}
   function status(error){if(hooks.status)hooks.status({user:user,pending:Object.keys(pending).length,error:error||null});}
-  async function persist(){if(user&&hooks.saveQueue)await hooks.saveQueue(user.uid,copy(pending));status();}
   async function emit(){var data=combined();localSnapshot=copy(data);if(equal(data,lastEmitted))return;lastEmitted=copy(data);if(hooks.remote)await hooks.remote(data);}
-  async function loadSDK(){if(sdk)return sdk;var version='https://www.gstatic.com/firebasejs/10.14.1/';var modules=await Promise.all([import(version+'firebase-app.js'),import(version+'firebase-auth.js'),import(version+'firebase-firestore.js')]);sdk=Object.assign({},...modules);var app=sdk.initializeApp(config);auth=sdk.getAuth(app);db=sdk.getFirestore(app);return sdk;}
+  function loadSDK(){if(sdk)return Promise.resolve(sdk);if(sdkTask)return sdkTask;return sdkTask=(async function(){var version='https://www.gstatic.com/firebasejs/10.14.1/';var modules=await Promise.all([import(version+'firebase-app.js'),import(version+'firebase-auth.js'),import(version+'firebase-firestore.js')]),loaded=Object.assign({},...modules);var app=loaded.initializeApp(config);auth=loaded.getAuth(app);db=loaded.getFirestore(app);sdk=loaded;return sdk;})().finally(function(){sdkTask=null;});}
   function watchAuth(){if(watchingAuth)return;watchingAuth=true;sdk.onAuthStateChanged(auth,function(next){enter(next).then(function(){if(firstAuth){firstAuth(!!next);firstAuth=null;}}).catch(function(){status('No se pudo abrir la cuenta. La copia local se conserva.');if(firstAuth){firstAuth(false);firstAuth=null;}});});}
   async function enter(next){
     generation++;var token=generation;if(unsubscribe)unsubscribe();unsubscribe=null;clearTimeout(retry);records={};pending={};localSnapshot=null;lastEmitted=null;user=next;flushTask=null;
@@ -52,10 +51,10 @@
       });},function(error){if(token!==generation)return;status(error.code==='permission-denied'?'La cuenta todavía no tiene habilitado el acceso a sus datos.':'No se pudo conectar con la cuenta. Tus datos locales se conservan.');if(!ready){ready=true;clearTimeout(timeout);if(hooks.ready)hooks.ready();resolve();}});
     });
   }
-  async function enqueue(data){
-    if(!user)return;var before=flatten(localSnapshot||data),after=flatten(data);
-    Object.keys(Object.assign({},before,after)).forEach(function(k){var a=before[k],b=after[k];if(equal(a&&a.value,b&&b.value))return;var prev=pending[k],info=b||a;pending[k]={group:info.group,id:info.id,before:prev?prev.before:a?a.value:null,after:b?b.value:null};});
-    localSnapshot=copy(data);await persist();flush();
+  async function enqueue(data,durable){
+    if(!user)return;var uid=user.uid,token=generation,changes=window.CotizadorStore.diff(localSnapshot||data,data);
+    var queue=durable?await hooks.loadQueue(uid):await hooks.mergeQueue(uid,changes);if(token!==generation)return;
+    pending=queue;localSnapshot=copy(data);status();flush();
   }
   function flush(){
     if(!user||!sdk||flushTask||!Object.keys(pending).length)return flushTask;
@@ -70,10 +69,10 @@
           refs.forEach(function(ref,i){var p=sent[keys[i]];tx.set(ref,{group:p.group,id:p.id,value:p.after,deleted:p.after==null,updatedAt:sdk.serverTimestamp()});});
         });
           if(token!==generation)return;
-          keys.forEach(function(k){if(equal(pending[k],sent[k]))delete pending[k];else if(pending[k])pending[k].before=sent[k].after;});await persist();
+          var remaining=await hooks.ackQueue(uid,sent);if(token!==generation)return;pending=remaining;status();
         }catch(e){
           if(token!==generation)return;
-          if(e.conflicts&&hooks.conflict){var keep=await hooks.conflict(e.conflicts);if(token!==generation)return;e.conflicts.forEach(function(c){if(!pending[c.key])return;if(keep)pending[c.key].before=c.current;else delete pending[c.key];});await persist();await emit();continue;}
+          if(e.conflicts&&hooks.conflict){var keep=await hooks.conflict(e.conflicts);if(token!==generation)return;var resolved=await hooks.resolveQueue(uid,e.conflicts,keep,sent);if(token!==generation)return;pending=resolved;status();await emit();continue;}
           status('No se pudo sincronizar con la cuenta. Los cambios pendientes están guardados en este dispositivo.');if(e.code!=='permission-denied')retry=setTimeout(flush,30000);break;
         }
       }
@@ -84,14 +83,14 @@
     get user(){return user;},get pending(){return Object.keys(pending).length;},
     prepare:function(callbacks){hooks=callbacks;},
     warmup:loadSDK,
-    initialize:async function(callbacks){hooks=callbacks;if(!api.available)return false;
-      try{await loadSDK();}catch(e){var cached=null;try{cached=JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-activa')||'null');}catch(ignore){}if(!cached)throw e;user=cached;localSnapshot=await hooks.enter(cached);pending=await hooks.loadQueue(cached.uid)||{};status('Sin conexión: se conserva la copia de esta cuenta en el dispositivo.');if(hooks.ready)hooks.ready();return true;}
-      if(watchingAuth)return !!user;return new Promise(function(resolve){firstAuth=resolve;watchAuth();});},
+    initialize:function(callbacks){hooks=callbacks;if(!api.available)return Promise.resolve(false);if(initializeTask)return initializeTask;
+      return initializeTask=(async function(){try{await loadSDK();}catch(e){var cached=null;try{cached=JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-activa')||'null');}catch(ignore){}if(!cached)throw e;if(!user||user.uid!==cached.uid){user=cached;localSnapshot=await hooks.enter(cached);}pending=await hooks.loadQueue(cached.uid)||{};status('Sin conexión: se conserva la copia de esta cuenta en el dispositivo.');if(hooks.ready)hooks.ready();return true;}
+      if(watchingAuth)return !!user;return new Promise(function(resolve){firstAuth=resolve;watchAuth();});})().finally(function(){initializeTask=null;});},
     signIn:async function(){if(!sdk)await loadSDK();watchAuth();var provider=new sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await sdk.signInWithPopup(auth,provider);},
-    signOut:async function(){if(auth)await sdk.signOut(auth);else{user=null;if(hooks.exit)await hooks.exit();}},enqueue:enqueue,retry:async function(){if(!sdk)await api.initialize(hooks);return flush();},
+    signOut:async function(){if(auth)await sdk.signOut(auth);else{generation++;user=null;pending={};if(hooks.exit)await hooks.exit();}},enqueue:enqueue,retry:async function(){if(!user)return;if(!sdk)await api.initialize(hooks);if(!user)return;var token=generation,queue=await hooks.loadQueue(user.uid);if(token!==generation)return;pending=queue;status();return flush();},
     // Funciones puras compartidas con las pruebas de migración.
     flatten:flatten,expand:expand,planImport:planImport,recoverImages:recoverImages
   };
   window.CotizadorAccount=api;
-  window.addEventListener('online',flush);
+  window.addEventListener('online',function(){api.retry().catch(function(){status('No se pudo reconectar. Tus cambios pendientes se conservan en este dispositivo.');});});
 })();

@@ -425,6 +425,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <button type="button" role="tab" id="nav-summary" data-view-target="summary" aria-controls="view-summary" aria-selected="false" tabindex="-1">Resumen</button>
   </nav>
   <div class="bkwarn" id="accountNotice" hidden role="status"><span id="accountNoticeText"></span><button type="button" class="btn sm" id="accountRetry">Reintentar</button></div>
+  <div class="bkwarn" id="paymentNotice" hidden role="status"><span id="paymentNoticeText"></span><button type="button" class="btn sm" id="reviewPayments">Revisar pagos pendientes</button></div>
   <div class="notices" id="notices" role="status" hidden></div>
   <div class="bkwarn" id="localNotice" role="alert" hidden><span id="localNoticeText"></span><button type="button" class="btn sm primary" id="reviewLocal">Revisar cambios</button></div>
   <div class="bkwarn" id="draftNotice" hidden><span id="draftNoticeText"></span><button type="button" class="btn sm" id="recoverDraft">Recuperar trabajo</button><button type="button" class="btn sm" id="dismissDraft">Cerrar aviso</button></div>
@@ -813,7 +814,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="f"><label for="c-url">URL del script (termina en /exec)</label><div class="box"><input id="c-url" type="text" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div></div>
     <div class="f"><label for="c-key">Clave</label><div class="box"><input id="c-key" type="text" class="secret" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"></div></div>
     <p class="hint" id="c-status" role="status"></p>
-    <p class="hint" id="c-serverUpdate" hidden>Tu conexión sigue funcionando. Para sumar las correcciones del seguimiento y los avisos de Calendar, hay una <a href="https://github.com/edukaos/cotizador-3d/blob/main/docs/ACTUALIZAR_SCRIPT.md" target="_blank" rel="noopener">actualización de la conexión</a> que se hace una sola vez.</p>
+    <p class="hint" id="c-serverUpdate" hidden>Tu conexión sigue funcionando. Para activar la protección de privacidad de enlaces y las correcciones del servidor, hay una <a href="https://github.com/edukaos/cotizador-3d/blob/main/docs/ACTUALIZAR_SCRIPT.md" target="_blank" rel="noopener">actualización de la conexión</a> que se hace una sola vez.</p>
     <p class="hint">La URL y la clave quedan guardadas solo en este navegador. <a href="https://github.com/edukaos/cotizador-3d#guardar-en-tu-google-sheet--drive--calendar" id="c-help" target="_blank" rel="noopener">Cómo instalar el script</a></p>
     <p><button type="button" class="btn sm" id="c-dev" hidden>Conectar otro dispositivo</button></p>
     <div class="dfoot"><button type="button" class="btn" id="c-off">Desconectar</button><button type="button" class="btn primary" id="c-on">Conectar</button></div>
@@ -924,6 +925,7 @@ if(navigator.locks){tabIdentityReady=new Promise(function(resolve){navigator.loc
 var draftReady=false,draftFilesSignature='',draftSignature='',recoveredDrafts=[];
 var confirmedConfig={},configSync=Promise.resolve(),configConflict=null,connectionEpoch=0,scriptVersion=0;
 var activeView='quote',quoteSaving=false,resultVisible=false,draftQuoteId=null;
+var paymentSync=Promise.resolve();
 var accountProfile=null,accountSource=null,accountIncomingBase=null,accountSyncState=null,accountConflictResolve=null,accountSwitching=false,accountTransition=Promise.resolve(),workspaceEpoch=0;
 function scopedKey(key){return LS_KEY===DEFAULT_LS_KEY?key:key+':'+LS_KEY;}
 function localRecordKey(){return LS_KEY===DEFAULT_LS_KEY?'local':'local:'+LS_KEY;}
@@ -1753,7 +1755,7 @@ $('oAddSel').onclick=function(){
 };
 function orderBody(d){
   var b={client:String(d.client||'').trim(),clientId:d.clientId||null,contact:d.contact||'',due:d.due||'',status:d.status||'Presupuesto',shipping:String(d.shipping||''),notes:d.notes||'',
-    payments:payments(d).filter(function(p){return num(p.amount);}).map(function(p){var q={date:p.date||today(),amount:num(p.amount),note:p.note||''};if(p.group){q.group=p.group;q.groupTotal=num(p.groupTotal);}if(p.receipt)q.receipt=p.receipt;return q;}),
+    payments:payments(d).filter(function(p){return num(p.amount);}).map(function(p){var q={date:p.date||today(),amount:num(p.amount),note:p.note||''};if(p.id)q.id=p.id;if(p.group){q.group=p.group;q.groupTotal=num(p.groupTotal);}if(p.receipt)q.receipt=p.receipt;return q;}),
     items:(d.items||[]).map(function(i){return {quoteId:i.quoteId||null,name:i.name,material:i.material||'',priceUnit:num(i.priceUnit),costUnit:Math.round(iCostU(i)),hoursUnit:num(i.hoursUnit),gramsUnit:iGramsU(i),qty:iQty(i),discPct:num(i.discPct),thumb:i.thumb||undefined};}),
     feePct:d.feePct!=null?num(d.feePct):num(state.t.feePct),
     calEventId:d.calEventId||null,deliveredAt:d.status==='Entregado'?(d.deliveredAt||today()):null,
@@ -1786,10 +1788,10 @@ async function payGroup(parts,grp,mk){
 }
 async function writeOrder(id,body){
   var context=workspaceEpoch;if(accountSwitching)throw {code:'connection_changed'};
-  var base=body&&body.baseAt;body=Object.assign({},body);delete body.id;
+  var base=body&&body.baseAt,existing=state.orders.find(function(o){return o.id===id;});if(!gas&&base!==undefined&&existing&&(existing.updatedAt||null)!==base)throw {code:'cambio',current:clone(existing)};body=Object.assign({},body);delete body.id;
   if(gas){
     var t=oTotals(body);
-    var r=await api('saveOrder',{id:id,base:base||undefined,data:body,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:body.items.map(function(i){return iQty(i)+'× '+i.name;}).join('\n')},
+    var r=await api('saveOrder',{id:id,base:base||null,data:body,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:body.items.map(function(i){return iQty(i)+'× '+i.name;}).join('\n')},
       calOn:state.t.calOn==='1',calTitle:calSummary(body),calDesc:calDesc(body)});
     if(r.conflict&&r.current){var cur=r.current;cur.id=id;state.orders=state.orders.filter(function(o){return o.id!==id;});state.orders.push(cur);saveCache();renderOrders();throw {code:'cambio',current:cur};}
     body.calEventId=r.calEventId||null;
@@ -1831,7 +1833,33 @@ async function setStatus(o,status){
     if(status==='En producción'&&o.status!=='En producción')await consumeOrderStock(state.orders.find(function(x){return x.id===o.id;})||o);
     if(status==='Listo'&&o.status!=='Listo'){var oo=state.orders.find(function(z){return z.id===o.id;});if(oo)snack('Pedido de '+o.client+' listo.','Avisarle',function(){openMsg(oo);},12000);}}catch(e){toast(errMsg(e,'No se pudo cambiar el estado.'),6000);renderOrders();}
 }
+function paymentPrefix(){return 'quiron-cotizador-3d-pago-pendiente:'+encodeURIComponent(gas&&gas.url||'')+':';}
+function pendingPayments(){if(!gas||accountProfile)return [];var result=[];try{var prefix=paymentPrefix();for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key.indexOf(prefix)!==0)continue;var entry=JSON.parse(localStorage.getItem(key));if(entry&&entry.orderId&&entry.pay&&entry.pay.id)result.push({key:key,entry:entry});}}catch(ignore){}return result;}
+function renderPaymentNotice(){var count=pendingPayments().length;$('paymentNotice').hidden=!count;$('paymentNoticeText').textContent=count+' pagos pendientes de confirmar con la planilla. Se comprueba su identificador antes de reintentarlos; no vuelvas a registrarlos como pagos nuevos.';}
+function finishPendingPayment(key,entry){try{if(localStorage.getItem(key)===JSON.stringify(entry))localStorage.removeItem(key);}catch(ignore){}renderPaymentNotice();}
+function confirmPendingPayment(key,entry){
+  var target=gas,context=workspaceEpoch;
+  var task=paymentSync.catch(function(){}).then(async function(){
+    if(gas!==target||context!==workspaceEpoch)throw {code:'connection_changed'};
+    var loaded=await api('load',null,target),current=(loaded.orders||[]).find(function(o){return o.id===entry.orderId;});
+    if(!current)throw {code:'pedido_ausente'};
+    for(var tries=0;tries<3;tries++){
+      if(payments(current).some(function(p){return p.id===entry.pay.id;})){state.orders=state.orders.filter(function(o){return o.id!==current.id;});state.orders.push(current);saveCache();renderOrders();finishPendingPayment(key,entry);return;}
+      try{await writeOrder(current.id,orderBody(Object.assign({},current,{payments:payments(current).concat([entry.pay])})));finishPendingPayment(key,entry);return;}
+      catch(e){if(e.code!=='cambio')throw e;current=e.current;}
+    }throw {code:'cambio'};
+  });paymentSync=task.catch(function(){});return task;
+}
+async function retryPendingPayments(){for(var item of pendingPayments()){try{await confirmPendingPayment(item.key,item.entry);}catch(e){if(e.code==='connection_changed')return;renderPaymentNotice();break;}}}
+$('reviewPayments').onclick=function(){
+  var box=el('div');pendingPayments().forEach(function(item){var text=el('p',{class:'hint',text:money(item.entry.pay.amount)+' · '+item.entry.client+' · '+(item.entry.pay.date||'')});
+    var retry=el('button',{type:'button',class:'btn sm primary',text:'Confirmar o reintentar'}),discard=el('button',{type:'button',class:'btn sm',text:'Descartar pendiente'});
+    retry.onclick=async function(){retry.disabled=true;try{await confirmPendingPayment(item.key,item.entry);text.textContent='Pago confirmado, sin duplicarlo.';retry.remove();discard.remove();}catch(e){text.textContent='No se pudo confirmar. Revisá la conexión y que el pedido siga existiendo.';}finally{retry.disabled=false;}};
+    discard.onclick=function(){armConfirm(discard,item.key,'Tocá otra vez para descartar el pendiente',function(){finishPendingPayment(item.key,item.entry);text.textContent='Pendiente descartado. Esto no borra un pago ya guardado en la planilla.';retry.remove();discard.remove();});};box.appendChild(el('div',{class:'dsec'},[text,retry,discard]));
+  });ask('Pagos pendientes de confirmar',['Primero comprobá si la planilla recibió el pago. Reintentar usa la misma operación. Descartar el pendiente no borra un pago que ya esté guardado.',box],'Listo');
+};
 function payDialog(o){
+  var pending=pendingPayments().find(function(x){return x.entry.orderId===o.id;});if(pending){confirmPendingPayment(pending.key,pending.entry).then(function(){toast('Pago anterior confirmado sin duplicarlo.');},function(){renderPaymentNotice();toast('El pago anterior sigue pendiente de confirmar. Revisá el aviso antes de registrar otro.',10000);});return;}
   var context=workspaceEpoch;
   var t=oTotals(o);
   var a=el('input',{id:'pd-a',type:'number',step:'any',min:'0',inputmode:'decimal'});a.value=t.saldo?String(Math.round(t.saldo)):'';
@@ -1849,10 +1877,11 @@ function payDialog(o){
     var date=d.value||today(),rec=null,f=rf.input.files[0];
     if(f){toast('Subiendo comprobante…',3000);try{rec=await uploadReceipt(f,o.client,date);}catch(e){toast('No se pudo subir el comprobante; el pago se registra igual.');}}
     if(context!==workspaceEpoch)return;
-    var pay={date:date,amount:num(a.value),note:n.value};if(rec)pay.receipt=rec;
-    async function put(src){var b=orderBody(Object.assign({},src,{payments:payments(src).concat([pay])}));await writeOrder(o.id,b);syncCal(o.id,b);}
-    try{await put(o);toast('Pago de '+money(num(a.value))+' registrado');}
-    catch(e){if(e&&e.code==='cambio'){try{await put(e.current);toast('Pago de '+money(num(a.value))+' registrado (el pedido había cambiado en otro dispositivo; se sumó a la versión nueva)',6000);return;}catch(e2){}}toast(errMsg(e,'No se pudo registrar el pago.'));}
+    var pay={id:'pay'+newToken(),date:date,amount:num(a.value),note:n.value};if(rec)pay.receipt=rec;
+    if(gas){var entry={orderId:o.id,client:o.client,pay:pay},key=paymentPrefix()+pay.id;try{localStorage.setItem(key,JSON.stringify(entry));}catch(e){toast('No se pudo conservar la operación. El pago no se envió; descargá una copia y liberá espacio antes de reintentar.',12000);return;}renderPaymentNotice();
+      try{await confirmPendingPayment(key,entry);toast('Pago de '+money(pay.amount)+' registrado');}catch(e){renderPaymentNotice();toast('El pago quedó pendiente de confirmar. No lo cargues de nuevo: usá el aviso para verificarlo o reintentar sin duplicarlo.',12000);}return;}
+    var latest=state.orders.find(function(x){return x.id===o.id;});if(!latest){toast('El pedido ya no existe. El pago no se registró.',9000);return;}
+    try{await writeOrder(o.id,orderBody(Object.assign({},latest,{payments:payments(latest).concat([pay])})));toast('Pago de '+money(pay.amount)+' registrado');}catch(e){toast(errMsg(e,'No se pudo registrar el pago.'));}
   });
 }
 function renderOrders(){
@@ -2104,8 +2133,12 @@ async function clientWithToken(name,fresh){
 async function shareLink(name){
   if(!gas){toast('El link de seguimiento necesita el cotizador conectado a tu Google.',5000);return;}
   if(clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  if(scriptVersion<4){toast('Actualizá la conexión de tu planilla para compartir enlaces con la protección de privacidad nueva.',9000);openGoogle();return;}
+  if(state.clients.filter(function(x){return normName(x.name)===normName(name);}).length>1){toast('Hay clientes con el mismo nombre. Diferencialos en la agenda antes de compartir un enlace.',9000);return;}
   var c;try{c=await clientWithToken(name);}catch(e){toast('No se pudo crear el link. Revisá la conexión.');return;}
   if(c.localOnly){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  var legacy=state.orders.filter(function(o){return !o.clientId&&normName(o.client)===normName(c.name);});
+  if(legacy.length){if(!await ask('Vincular pedidos anteriores',['Hay '+legacy.length+' pedidos antiguos sin cliente vinculado. Confirmá que pertenecen a '+c.name+' antes de incluirlos en su enlace.'],'Vincular pedidos'))return;try{for(var o of legacy)await writeOrder(o.id,orderBody(Object.assign({},o,{clientId:c.id})));}catch(e){toast('No se pudieron vincular todos los pedidos. Revisá la conexión antes de compartir.',9000);return;}}
   var inp=el('input',{id:'lk-u',type:'text',readonly:'readonly'}),warn=el('p',{class:'err',hidden:'hidden'});
   var copy=el('button',{type:'button',class:'btn sm',text:'Copiar link'}),open=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Ver como el cliente'}),wa=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Mandar por WhatsApp'});
   var regen=el('button',{type:'button',class:'linkbtn',text:'Cambiar el link (el anterior deja de andar)'});
@@ -2401,10 +2434,10 @@ async function ensureClient(name,contact){
   }catch(e){return c||null;}
   return c;
 }
-/* ¿El pedido es de este cliente? Por id si el pedido lo tiene (y ese cliente sigue en la agenda); si no, por nombre. */
+/* Un id explícito nunca se reasigna por nombre. Los pedidos sin id requieren un nombre no ambiguo. */
 function isClientOrder(o,c,k){
-  if(o.clientId&&state.clients.some(function(x){return x.id===o.clientId;}))return !!c&&o.clientId===c.id;
-  return normName(o.client)===k;
+  if(o.clientId)return !!c&&o.clientId===c.id;
+  return normName(o.client)===k&&state.clients.filter(function(x){return normName(x.name)===k;}).length<=1;
 }
 function clientForm(c){
   c=c||{};var ins={},g=el('div',{class:'cform'});
@@ -2471,12 +2504,12 @@ function renderMonth(){
   var mk=state.month,p=mk.split('-');
   var ml=new Date(+p[0],+p[1]-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});$('mLabel').textContent=ml.charAt(0).toUpperCase()+ml.slice(1);
   var os=state.orders.filter(function(o){return o.status!=='Cancelado'&&o.status!=='Presupuesto'&&oMonth(o)===mk;});
-  var sales=0,cost=0,fees=0,units=0,pieces={},cls={},cobr=0;
+  var sales=0,cost=0,fees=0,units=0,pieces=Object.create(null),cls=Object.create(null),cobr=0;
   os.forEach(function(o){var t=oTotals(o);sales+=t.items;cost+=t.cost;units+=t.units;fees+=t.items*num(o.feePct)/100;
     o.items.forEach(function(i){var k=i.name;pieces[k]=pieces[k]||{u:0,v:0};pieces[k].u+=iQty(i);pieces[k].v+=iLine(i);});
     var ck=(o.client||'').trim()||'Sin nombre';cls[ck]=(cls[ck]||0)+t.total;});
   state.orders.forEach(function(o){if(o.status==='Cancelado')return;payments(o).forEach(function(pp){if((pp.date||'').slice(0,7)===mk)cobr+=num(pp.amount);});});
-  var fil={};os.forEach(function(o){o.items.forEach(function(i){var k=(i.material||'Sin material').trim()||'Sin material';fil[k]=(fil[k]||0)+iGramsU(i)*iQty(i)*(1+num(state.t.failPct)/100);});});
+  var fil=Object.create(null);os.forEach(function(o){o.items.forEach(function(i){var k=(i.material||'Sin material').trim()||'Sin material';fil[k]=(fil[k]||0)+iGramsU(i)*iQty(i)*(1+num(state.t.failPct)/100);});});
   var fl=$('mFil');fl.innerHTML='';
   Object.keys(fil).filter(function(k){return fil[k]>0;}).sort(function(a,b){return fil[b]-fil[a];}).forEach(function(k){var g=fil[k];fl.appendChild(el('li',null,[el('span',{text:k}),el('span',{class:'mono',text:g>=1000?dec(g/1000,2)+' kg':Math.round(g)+' g'})]));});
   if(!fl.children.length)fl.appendChild(el('li',null,[el('span',{class:'hint',text:'Sin datos este mes'})]));
@@ -2800,17 +2833,34 @@ $('bkIn').addEventListener('change',async function(){
   renderAll();if(failed){$('restoreWarning').hidden=false;$('restoreWarning').textContent='La restauración no se completó: se guardaron '+n+' registros y faltan '+failed+'. Conservá el archivo original y reintentá cuando se resuelva el problema de guardado.';toast('La copia se restauró parcialmente. Revisá el aviso de registros pendientes.',9000);}else toast('Copia restaurada ('+n+' registros).',6000);
 });
 function validateBackup(data){
-  if(!data||data.app!=='quiron-cotizador-3d')return 'Ese archivo no es una copia de este cotizador.';
+  var invalid='La copia tiene un formato inválido. No se cambió ningún dato.';
+  function object(x){return !!x&&typeof x==='object'&&!Array.isArray(x);}
+  function text(x){return x==null||typeof x==='string';}
+  function texts(row,keys){return keys.every(function(k){return text(row[k]);});}
+  function number(x,signed){return x==null||x===''||(typeof x==='string'||typeof x==='number')&&Number.isFinite(Number(x))&&Math.abs(Number(x))<=Number.MAX_SAFE_INTEGER&&(signed||Number(x)>=0);}
+  function numbers(row,keys){return keys.every(function(k){return number(row[k],false);});}
+  function safeTree(x,depth){if(depth>24)return false;if(!x||typeof x!=='object')return true;return Object.keys(x).every(function(k){return !['__proto__','prototype','constructor'].includes(k)&&safeTree(x[k],depth+1);});}
+  function receipt(r){return r==null||object(r)&&texts(r,['id','name','url']);}
+  function payment(p){return object(p)&&p.amount!=null&&number(p.amount,false)&&texts(p,['id','date','note','group'])&&number(p.groupTotal,false)&&receipt(p.receipt);}
+  function order(o,incomplete){return object(o)&&typeof o.client==='string'&&(incomplete||!!o.client.trim())&&texts(o,['clientId','contact','due','status','notes','createdAt','updatedAt','deliveredAt','calEventId','calendarPending'])&&numbers(o,['shipping','feePct','deposit'])&&Array.isArray(o.items)&&o.items.every(function(i){return object(i)&&typeof i.name==='string'&&!!i.name.trim()&&texts(i,['id','quoteId','material','thumb'])&&numbers(i,['priceUnit','costUnit','hoursUnit','gramsUnit','discPct'])&&Number(i.discPct||0)<=100&&number(i.qty,false)&&Number.isInteger(Number(i.qty))&&Number(i.qty)>=1;})&&(o.payments===undefined||Array.isArray(o.payments)&&o.payments.every(payment));}
+  if(!object(data)||data.app!=='quiron-cotizador-3d')return 'Ese archivo no es una copia de este cotizador.';
   if(Number(data.version)>4)return 'La copia es de una versión más nueva. Actualizá el cotizador antes de restaurarla.';
+  if(!safeTree(data,0))return invalid;
+  if(!text(data.exportedAt))return invalid;
   var keys=['materials','printers','quotes','orders','clients','expenses','inventory'];
-  function positive(v){return v==null||v===''||Number.isFinite(Number(v))&&Number(v)>=0;}
-  for(var k of keys){var rows=data[k];if(rows===undefined)continue;if(!Array.isArray(rows))return 'La copia tiene un formato inválido. No se cambió ningún dato.';var ids=new Set();for(var row of rows){if(!row||typeof row!=='object'||typeof row.id!=='string'||!row.id||ids.has(row.id))return 'La copia tiene registros inválidos o repetidos. No se cambió ningún dato.';ids.add(row.id);}}
-  if(data.taller&&(typeof data.taller!=='object'||Array.isArray(data.taller)))return 'La configuración de taller de la copia no es válida.';
-  for(var q of data.quotes||[]){if(!q.form||typeof q.form!=='object'||Array.isArray(q.form))return 'Hay una pieza sin sus valores de cálculo. Revisá la copia original.';for(var field of ['grams','hours','minutes','postMin','extras','kgPrice'])if(!positive(q.form[field]))return 'La copia tiene un valor de cálculo inválido.';}
-  for(var o of data.orders||[]){if(!Array.isArray(o.items)||o.payments!==undefined&&!Array.isArray(o.payments))return 'Hay un pedido con un formato inválido.';for(var item of o.items)if(!item||!positive(item.priceUnit)||!positive(item.costUnit)||!positive(item.qty)||Number(item.qty)<1||!Number.isInteger(Number(item.qty))||!positive(item.discPct)||Number(item.discPct)>100)return 'Hay un pedido con cantidades o importes inválidos.';for(var payment of o.payments||[])if(!payment||!positive(payment.amount))return 'Hay un pago con un importe inválido.';}
-  for(var x of data.inventory||[])if(!Number.isFinite(Number(x.delta))||typeof x.materialId!=='string')return 'La copia tiene un movimiento de stock inválido.';
+  for(var k of keys){var rows=data[k];if(rows===undefined)continue;if(!Array.isArray(rows))return invalid;var ids=new Set();for(var row of rows){if(!object(row)||typeof row.id!=='string'||!row.id||ids.has(row.id))return 'La copia tiene registros inválidos o repetidos. No se cambió ningún dato.';ids.add(row.id);}}
+  if(data.taller!==undefined){if(!object(data.taller)||!texts(data.taller,['bizName','bizContact','payInfo'])||!numbers(data.taller,Object.keys(T_DEFAULT).filter(function(k){return !['bizName','bizContact','payInfo'].includes(k);}))||data.taller.profileReady!==undefined&&typeof data.taller.profileReady!=='boolean')return 'La configuración de taller de la copia no es válida.';}
+  for(var m of data.materials||[])if(typeof m.name!=='string'||!m.name.trim()||!texts(m,['priceAt'])||!numbers(m,['kgPrice','density','stockLow']))return invalid;
+  for(var prn of data.printers||[])if(typeof prn.name!=='string'||!prn.name.trim()||!numbers(prn,['watts','printerCost','lifeHours']))return invalid;
+  for(var q of data.quotes||[]){if(typeof q.name!=='string'||!q.name.trim()||!object(q.form)||!texts(q,['material','materialId','printer','printerId','thumb','date','createdAt','updatedAt'])||!numbers(q.form,['grams','hours','minutes','postMin','extras','kgPrice','watts','kwh','printerCost','lifeHours','laborRate','failPct','marginPct','feePct','minPrice','roundTo','perPlate'])||!texts(q.form,['name','material','printer','materialId','printerId']))return 'Hay una pieza con un formato inválido.';if(q.attachments!==undefined&&(!Array.isArray(q.attachments)||!q.attachments.every(function(a){return object(a)&&texts(a,['name','url','id','kind','mime'])&&number(a.size,false);})))return invalid;}
+  for(var o of data.orders||[])if(!order(o))return 'Hay un pedido con un formato inválido.';
+  for(var c of data.clients||[])if(typeof c.name!=='string'||!c.name.trim()||!texts(c,['whatsapp','instagram','email','address','notes','token','createdAt','updatedAt']))return invalid;
+  for(var e of data.expenses||[])if(typeof e.concept!=='string'||!texts(e,['date','notes','createdAt','updatedAt'])||e.amount==null||!number(e.amount,false))return invalid;
+  for(var x of data.inventory||[])if(x.delta==null||!number(x.delta,true)||typeof x.materialId!=='string'||!x.materialId||!texts(x,['materialName','at','note','orderId']))return 'La copia tiene un movimiento de stock inválido.';
+  if(data.draft!=null){var draft=data.draft;if(!object(draft)||!texts(draft,['editingId','quoteId','thumb'])||draft.order!=null&&!order(draft.order,true)||draft.quote!=null&&(!object(draft.quote)||!texts(draft.quote,['name','materialId','printerId'])||!numbers(draft.quote,['grams','hours','minutes','perPlate','postMin','extras','marginPct'])))return 'El borrador de la copia no es válido.';}
   return '';
 }
+function validateWorkspace(data){return validateBackup({app:'quiron-cotizador-3d',version:4,taller:data.t,materials:data.mats,printers:data.printers,quotes:data.list,orders:data.orders,clients:data.clients,expenses:data.expenses,inventory:data.inventory});}
 
 // ================= borradores recuperables =================
 function currentDraft(){
@@ -2889,12 +2939,12 @@ function saveLocal(background){
   try{localStorage.setItem(LS_KEY+'-pendiente-'+tabId,JSON.stringify({base:base,local:d,revision:revision}));}catch(ignore){}
   var task=localQueue.then(function(){
     if(localConflict)return false;
-    return CotizadorStore.write(base,d,LS_KEY).then(async function(saved){
+    return (accountProfile?CotizadorStore.writeAccount(base,d,LS_KEY,accountProfile.uid):CotizadorStore.write(base,d,LS_KEY)).then(async function(saved){
       if(revision===localRevision){var current=CotizadorStore.merge(d,localData(),saved,true);applyLocal(current);localBase=clone(saved);renderAll();
         try{localStorage.removeItem(LS_KEY+'-pendiente-'+tabId);}catch(ignore){}
       }
       if(localChannel)localChannel.postMessage({key:LS_KEY,data:saved});
-      if(accountProfile&&!accountSwitching&&window.CotizadorAccount)await CotizadorAccount.enqueue(saved);
+      if(accountProfile&&!accountSwitching&&window.CotizadorAccount)await CotizadorAccount.enqueue(saved,true);
       if(!background)autoBkSoon();return true;
     }).catch(function(e){showLocalConflict(base,d,e);return false;});
   });
@@ -2903,7 +2953,7 @@ function saveLocal(background){
 }
 function receiveLocal(d){
   if(gas||localHydrating||localSaving||localConflict||!d)return;
-  try{var merged=CotizadorStore.merge(localBase,localData(),d,false);applyLocal(merged);localBase=clone(d);renderAll();}
+  try{var merged=CotizadorStore.merge(localBase,localData(),d,false);applyLocal(merged);localBase=clone(d);renderAll();if(accountProfile)CotizadorAccount.retry().catch(function(){});}
   catch(e){showLocalConflict(localBase,localData(),e);}
 }
 window.addEventListener('storage',function(e){if(e.key===LS_KEY&&e.newValue)try{receiveLocal(JSON.parse(e.newValue));}catch(ignore){}});
@@ -2916,12 +2966,12 @@ $('reviewLocal').onclick=async function(){
   if(context!==workspaceEpoch)return;
   if(keep){
     try{var latest=await idb(function(s){return s.get(localRecordKey());});latest=latest?JSON.parse(latest):c.remote||c.base;
-      var mine=CotizadorStore.merge(c.base,localData(),latest,true);localBase=clone(latest);localConflict=null;$('localNotice').hidden=true;applyLocal(mine);await saveLocal();
+      var mine=CotizadorStore.merge(c.base,c.local,latest,true);localBase=clone(latest);localConflict=null;$('localNotice').hidden=true;applyLocal(mine);if(!await saveLocal())return;
     }catch(e){toast('No se pudo guardar. Descargá tu versión para conservarla.',8000);return;}
   }else{var saved=await idb(function(s){return s.get(localRecordKey());}).catch(function(){return null;});if(!saved){toast('Todavía no hay una copia guardada. Descargá tu versión.',8000);return;}localConflict=null;applyLocal(JSON.parse(saved));localBase=localData();$('localNotice').hidden=true;renderAll();}
   try{localStorage.removeItem(LS_KEY+'-recuperacion-'+tabId);localStorage.removeItem(LS_KEY+'-pendiente-'+tabId);}catch(ignore){}
 };
-function applyLocal(d){state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];state.inventory=d.inventory||[];}
+function applyLocal(d){var invalid=validateWorkspace(d);if(invalid)throw new Error(invalid);state.t=Object.assign({},T_DEFAULT,d.t||{});if(Array.isArray(d.mats)&&d.mats.length)state.mats=d.mats;if(Array.isArray(d.printers)&&d.printers.length)state.printers=d.printers;state.list=d.list||[];state.orders=d.orders||[];state.clients=d.clients||[];state.expenses=d.expenses||[];state.inventory=d.inventory||[];}
 function loadLocal(){
   var at=0,source=null;
   try{var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(d){source=d;applyLocal(d);at=d.at||0;}}catch(e){}
@@ -2934,7 +2984,7 @@ function loadLocal(){
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderInventory();}
+function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderInventory();}
 
 buildTaller();renderAll();
 
@@ -2995,7 +3045,7 @@ async function connect(c,quiet){
     cloud=pendingConfigs().length?'pending':'ok';renderSync();lastLoad=Date.now();refreshAlert();renderAll();saveCache();
     $('filesHint').textContent='Los archivos se guardan en tu Drive al agregar la pieza a la lista (hasta 15 MB cada uno).';
     api('thumbs').then(function(t){var m=t.thumbs||{};state.list.forEach(function(q){if(m[q.id])q.thumb=m[q.id];});renderList();renderOrders();saveCache();}).catch(function(){});
-    return true;
+    retryPendingPayments();return true;
   }catch(e){
     if(e&&e.code==='connection_changed')throw e;
     var msg=e&&e.code==='clave'?'La clave no coincide con la del script.':'No pude conectar con el script. Revisá la URL y que esté implementado con acceso para «Cualquier usuario».';
@@ -3003,7 +3053,7 @@ async function connect(c,quiet){
     throw {msg:msg};
   }
 }
-function openGoogle(){if(accountProfile){toast('Cerrá sesión de tu cuenta para usar la conexión con una planilla.');return;}var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':cloud==='offline'?'Sin conexión en este momento.':'Hay cambios pendientes de sincronizar.'):'Tu conexión existente con una planilla es opcional.';$('c-serverUpdate').hidden=!gas||scriptVersion>=3;$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();}
+function openGoogle(){if(accountProfile){toast('Cerrá sesión de tu cuenta para usar la conexión con una planilla.');return;}var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':cloud==='offline'?'Sin conexión en este momento.':'Hay cambios pendientes de sincronizar.'):'Tu conexión existente con una planilla es opcional.';$('c-serverUpdate').hidden=!gas||scriptVersion>=4;$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();}
 $('openCloud').onclick=function(){if(gas)openGoogle();else openStorage();};
 $('storageGoogle').onclick=function(){$('storageDlg').close();openGoogle();};
 $('c-on').onclick=async function(){
@@ -3029,6 +3079,8 @@ $('c-off').onclick=function(){try{localStorage.removeItem(CACHE_KEY);localStorag
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&gas&&!oDraft&&!state.editingId&&Date.now()-lastLoad>60000)connect(gas,true).catch(function(){});});
 // cada 5 minutos, si la app está a la vista y no estás editando, trae lo nuevo (por ejemplo, avisos de pago)
 setInterval(function(){if(document.visibilityState==='visible'&&gas&&!oDraft&&!state.editingId&&!$('genDlg').open&&Date.now()-lastLoad>290000)connect(gas,true).catch(function(){});},60000);
+window.addEventListener('online',function(){if(gas)retryPendingPayments();});
+setInterval(function(){if(gas&&pendingPayments().length)retryPendingPayments();},60000);
 setInterval(function(){if(gas&&pendingConfigs().length&&!configConflict)syncPendingConfig().then(function(){cloud=pendingConfigs().length?'pending':'ok';renderSync();refreshAlert();saveCache();}).catch(function(){cloud='offline';renderSync();refreshAlert();});},60000);
 
 
@@ -3076,10 +3128,7 @@ async function resetAccountScope(profile){
   if(!gas&&!localConflict&&!localHydrating)await saveLocal(true);
   if(abk.writing)await abk.writing;clearTimeout(abk.t);abk.t=null;abk.handle=null;abk.state='off';abk.ready=false;abk.last=null;
   if(accountProfile&&(!profile||profile.uid!==accountProfile.uid)){
-    var oldUid=accountProfile.uid,oldBase=CotizadorAccount.flatten(accountIncomingBase||localBase||{}),oldData=CotizadorAccount.flatten(localData());
-    var oldQueue=await idb(function(s){return s.get('account-queue:'+oldUid);}).catch(function(){return {};})||{};
-    Object.keys(Object.assign({},oldBase,oldData)).forEach(function(k){var a=oldBase[k],b=oldData[k];if(CotizadorStore.equal(a&&a.value,b&&b.value))return;var info=b||a,prior=oldQueue[k];oldQueue[k]={group:info.group,id:info.id,before:prior?prior.before:a?a.value:null,after:b?b.value:null};});
-    await idb(function(s){return s.put(oldQueue,'account-queue:'+oldUid);});
+    await CotizadorStore.mergeQueue(accountProfile.uid,CotizadorStore.diff(accountIncomingBase||localBase||{},localData()));
   }
   connectionEpoch++;draftReady=false;draftSignature='';draftFilesSignature='';document.querySelectorAll('dialog[open]').forEach(function(d){d.close();});
   accountProfile=profile;gas=null;cloud='local';accountIncomingBase=null;localConflict=null;localQueue=Promise.resolve();localSaving=0;localRevision=0;
@@ -3137,10 +3186,12 @@ var accountHooks={
   exit:async function(){if(!accountProfile){try{localStorage.removeItem('quiron-cotizador-3d-cuenta-activa');}catch(ignore){}return;}accountTransition=accountTransition.catch(function(){}).then(async function(){if(accountConflictResolve){accountConflictResolve(false);accountConflictResolve=null;}await resetAccountScope(null);try{localStorage.removeItem('quiron-cotizador-3d-cuenta-activa');}catch(ignore){}document.querySelector('.wrap').inert=false;$('bootStatus').hidden=true;renderAccount({user:null,pending:0});});return accountTransition;},
   ready:function(){document.querySelector('.wrap').inert=false;$('bootStatus').hidden=true;},
   loadQueue:function(uid){return idb(function(s){return s.get('account-queue:'+uid);}).then(function(x){return x||{};});},
-  saveQueue:function(uid,data){return idb(function(s){return s.put(data,'account-queue:'+uid);});},
+  mergeQueue:CotizadorStore.mergeQueue,ackQueue:CotizadorStore.ackQueue,resolveQueue:CotizadorStore.resolveQueue,
   initial:async function(user,local,remote){var source=await previousAccountData(false);accountSource=null;return chooseAccountImport(user,remote,source||local,true);},
   remote:function(data){
+    var invalid=validateWorkspace(data);if(invalid)return Promise.reject(new Error(invalid));
     var task=localQueue.catch(function(){}).then(async function(){
+      if(localConflict){accountIncomingBase=clone(data);localConflict.remote=clone(data);return;}
       var current=localData(),merged;
       try{merged=accountIncomingBase?CotizadorStore.merge(accountIncomingBase,data,current,false):data;}
       catch(e){showLocalConflict(accountIncomingBase,current,e);return;}
