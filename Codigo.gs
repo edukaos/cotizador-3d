@@ -58,7 +58,7 @@ function doGet(e) {
   if (c) {
     try { return json(seguimiento(String(c), !!e.parameter.ni)); } catch (err) { return json({ ok: false, error: 'servidor' }); }
   }
-  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, version: 3, mensaje: 'El servidor del cotizador está funcionando.' });
+  return json({ ok: true, app: 'quiron-cotizador-3d', seguimiento: 1, avisos: 1, version: 4, mensaje: 'El servidor del cotizador está funcionando.' });
 }
 
 /* ---------- aviso de pago que manda el cliente desde su link ----------
@@ -110,16 +110,13 @@ function seguimiento(t, sinImagenes) {   // sinImagenes: el link ya las tiene, s
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return { ok: false, error: 'link' };
   const cli = clientePorToken(t);
   if (!cli) return { ok: false, error: 'link' };
-  const n = s => String(s || '').trim().toLowerCase(), quien = n(cli.name);
   const cfg = {};
   filas('Config').forEach(r => { try { cfg[r[0]] = JSON.parse(r[1]); } catch (e) {} });
   const taller = cfg.settings || {};
-  // Los pedidos nuevos guardan el id del cliente de la agenda; los viejos (sin id) se buscan por nombre.
-  // (si el id es de un cliente que ya borraste de la agenda, también se busca por nombre).
-  const ids = {};
-  filas('Clientes').forEach(r => { ids[String(r[0])] = 1; });
+  // El nombre no autoriza acceso: puede repetirse o reutilizarse después de borrar un cliente.
+  // Los pedidos antiguos sin id se vinculan explícitamente desde el cotizador.
   const pedidos = filas('Pedidos').map(r => leer(r[r.length - 1], r[0]))
-    .filter(o => o && o.status !== 'Cancelado' && (o.clientId && ids[o.clientId] ? o.clientId === cli.id : n(o.client) === quien));
+    .filter(o => o && o.status !== 'Cancelado' && o.clientId === cli.id);
   const quiere = {};
   pedidos.forEach(o => (o.items || []).forEach(i => { if (!i.thumb && i.quoteId) quiere[i.quoteId] = 1; }));
   const imgs = {};
@@ -191,7 +188,7 @@ const ACCIONES = {
     const notices = filas('Avisos').map(r => leer(r[r.length - 1], r[0])).filter(Boolean);
     const config = {};
     filas('Config').forEach(r => { try { config[r[0]] = JSON.parse(r[1]); } catch (e) {} });
-    return { quotes, orders, clients, expenses, notices, config, version: 3 };
+    return { quotes, orders, clients, expenses, notices, config, version: 4 };
   },
 
   thumbs: () => {
@@ -215,10 +212,10 @@ const ACCIONES = {
   saveOrder: req => {
     const d = req.data || {}, s = req.summary || {};
     // Si el cotizador armó el cambio sobre una versión vieja (otro dispositivo guardó antes), no se pisa: se devuelve la actual.
-    if (req.base) {
+    if (Object.prototype.hasOwnProperty.call(req, 'base')) {
       const sh = hoja('Pedidos'), r = filaDe(sh, req.id);
       const cur = r ? leer(sh.getRange(r, HOJAS.Pedidos.length).getValue(), req.id) : null;
-      if (cur && cur.updatedAt && cur.updatedAt !== req.base) return { conflict: 1, current: cur };
+      if (cur && (cur.updatedAt || null) !== req.base) return { conflict: 1, current: cur };
     }
     let ev = d.calEventId || '';
     let calendarWarning = '';

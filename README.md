@@ -65,7 +65,7 @@ Con un script gratuito en tu cuenta de Google, la lista y los pedidos van a una 
    - Ejecutar como: **Yo**
    - Quién tiene acceso: **Cualquier usuario**
    - **Implementar** y copiá la **URL de la aplicación web** (termina en `/exec`).
-7. En el cotizador tocá **Conectar con Google**, pegá la URL y tu clave, y listo.
+7. En el cotizador abrí **Guardar mis datos → Qué se guarda y otras opciones → Conectar mi script de Google (avanzado)**, pegá la URL y tu clave, y listo.
 
 La URL y la clave quedan guardadas solo en tu navegador. Sin la clave, nadie puede leer ni escribir tus datos aunque tenga la URL.
 
@@ -73,7 +73,7 @@ La URL y la clave quedan guardadas solo en tu navegador. Sin la clave, nadie pue
 
 Si después cambiás el código del script: **Implementar › Gestionar implementaciones › lápiz › Versión: Nueva versión › Implementar** (la URL sigue siendo la misma). Ojo: abrilo desde [script.google.com](https://script.google.com) › Mis proyectos, el mismo proyecto que implementaste; si entrás por Extensiones › Apps Script desde otra planilla, puede abrirse otro proyecto.
 
-La versión 3 del servidor corrige el redondeo del seguimiento, detecta configuraciones concurrentes y avisa cuando Calendar falla. El despliegue del sitio no actualiza automáticamente ese proyecto privado: seguí [Actualizar tu script](docs/ACTUALIZAR_SCRIPT.md), conservando su URL, clave y valores personalizados.
+La versión 4 del servidor corrige el redondeo del seguimiento, detecta configuraciones concurrentes y avisa cuando Calendar falla. El despliegue del sitio no actualiza automáticamente ese proyecto privado: seguí [Actualizar tu script](docs/ACTUALIZAR_SCRIPT.md), conservando su URL, clave y valores personalizados.
 
 Los cambios de costos, materiales, impresoras y stock que no llegan a Google se conservan en una cola por conexión. Se reintentan antes de volver a cargar la configuración y al recuperar la red. Si el mismo dato también cambió en Google, se pide elegir qué versión usar.
 
@@ -97,3 +97,11 @@ Con Node.js, Playwright y Chromium disponibles: `node --test tests/*.test.cjs`. 
 Las pruebas verifican los archivos escritos por Chromium y su persistencia en IndexedDB, el intervalo durante trabajo continuo, la restauración de datos, permisos, errores de escritura, cambios durante un guardado, archivos existentes y descarga manual. Solo se simulan el selector de Windows y los avisos de permisos: el diálogo nativo se debe comprobar en Chrome o Edge de escritorio.
 
 También se ejercitan pestañas concurrentes, conflictos, borradores, contactos, pérdidas en CSV, recuperación sin conexión, navegación móvil, repetición de pedidos, 3MF con unidades y transformaciones, Calendar, stock e aislamiento por cuenta. La prueba del adaptador de cuenta ejecuta su código real con la red/Auth de Firebase simulados; no accede a cuentas ni planillas reales.
+
+## Retomar el proyecto
+
+Las instrucciones para otra herramienta o desarrollador están en [AGENTS.md](AGENTS.md) y [Continuidad del proyecto](docs/CONTINUIDAD.md). La [auditoría de seguridad](docs/AUDITORIA_2026-12-04.md) conserva los fallos encontrados, su corrección y las pruebas que deben seguir pasando.
+
+El guardado de cada cuenta confirma en una transacción la copia local y su cola pendiente. Los pagos individuales de la planilla conservan una operación identificada hasta confirmar su resultado, evitando duplicarlos al reintentar una respuesta incierta. Las copias se validan antes de escribir y la conexión se reanuda automáticamente al volver la red.
+
+La privacidad del seguimiento requiere Apps Script **4**: los enlaces autorizan por identificador del cliente. Los pedidos antiguos sin identificador se vinculan explícitamente antes de compartir. Ver [Actualizar tu script](docs/ACTUALIZAR_SCRIPT.md).
