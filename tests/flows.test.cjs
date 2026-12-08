@@ -80,6 +80,14 @@ test('retrying a lost save response reuses the quote id instead of duplicating i
 async function accountDevice(cloud,data,viewport={width:1280,height:900},remembered=false){
   const device=await setup(data,viewport),{page,context}=device;page.setDefaultTimeout(12000);
   await page.exposeFunction('testCloudRead',()=>JSON.parse(JSON.stringify(cloud.records)));
+  cloud.tracking=cloud.tracking||{};
+  await page.exposeFunction('testTrack',(op,parts,value)=>{const key=parts.join('/');
+    if(cloud.trackingDenied)throw new Error('permission-denied');
+    if(op==='set')cloud.tracking[key]=JSON.parse(JSON.stringify(value));
+    else if(op==='delete')delete cloud.tracking[key];
+    else if(op==='update')cloud.tracking[key]=Object.assign({},cloud.tracking[key],value);
+    else if(op==='list')return Object.keys(cloud.tracking).filter(k=>k.startsWith(key+'/')&&k.split('/').length===parts.length+1).map(k=>({id:k.split('/').pop(),data:cloud.tracking[k]}));
+    return null;});
   await page.exposeFunction('testCloudCommit',({before,writes})=>{
     if(writes.some(({ref})=>JSON.stringify(cloud.records[ref.key]||null)!==JSON.stringify(before[ref.key]||null)))return false;
     for(const {ref,value}of writes)cloud.records[ref.key]=JSON.parse(JSON.stringify(value));return true;
@@ -94,8 +102,12 @@ async function accountDevice(cloud,data,viewport={width:1280,height:900},remembe
     if(name==='firebase-auth.js')body=`let callback,initial;export function getAuth(){return {};}export class GoogleAuthProvider{setCustomParameters(){}}export function onAuthStateChanged(auth,cb){callback=cb;const user=JSON.parse(localStorage.getItem('test-cloud-user')||'null');initial=Promise.resolve().then(()=>cb(user));}export async function signInWithPopup(){await initial;const user={uid:'shared-user',email:'same@example.test'};localStorage.setItem('test-cloud-user',JSON.stringify(user));await callback(user);}export async function signOut(){localStorage.removeItem('test-cloud-user');await callback(null);}`;
     if(name==='firebase-firestore.js')body=`
       export function getFirestore(){return {};}
-      export function collection(){return {};}
-      export function doc(db,...parts){return {key:parts[3]};}
+      export function collection(db,...parts){return {path:parts};}
+      export function doc(db,...parts){return {key:parts[3],path:parts};}
+      export async function setDoc(ref,value){await window.testTrack('set',ref.path,value);}
+      export async function deleteDoc(ref){await window.testTrack('delete',ref.path);}
+      export async function updateDoc(ref,value){await window.testTrack('update',ref.path,value);}
+      export async function getDocs(ref){const list=await window.testTrack('list',ref.path);return {forEach:fn=>list.forEach(x=>fn({id:x.id,data:()=>x.data}))};}
       export function serverTimestamp(){return 1;}
       export function onSnapshot(ref,options,callback){
         let active=true,busy=false,last;const notify=async()=>{if(!active||busy)return;busy=true;try{const records=await window.testCloudRead(),signature=JSON.stringify([records,window.testCloudOffline]);if(active&&signature!==last){last=signature;callback({empty:!Object.keys(records).length,metadata:{fromCache:window.testCloudOffline},forEach:fn=>Object.entries(records).forEach(([id,data])=>fn({id,data:()=>data}))});}}finally{busy=false;}};
@@ -326,6 +338,7 @@ test('with the account open, the connected sheet keeps the client tracking link 
     await expectEventually(()=>Object.keys(sheet.orders).length===2&&!!sheet.clients['cli-0']&&!!sheet.config.settings);
     assert.equal(sheet.cal['order-0'],true);assert.equal(sheet.cal['order-1'],false);
     await expectEventually(()=>cloud.records['orders:order-0'].value.calEventId==='ev-order-0');
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0&&JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').calEventId==='ev-order-0');await desktop.page.waitForTimeout(300);
     assert.equal(await desktop.page.evaluate(()=>!document.getElementById('filesHint').textContent.includes('Conectá')),true);
     const o0=cloud.records['orders:order-0'];cloud.records['orders:order-0']=Object.assign({},o0,{value:Object.assign({},o0.value,{payments:[{date:'2026-12-08',amount:500,note:'Seña'}]})});
     await expectEventually(()=>(sheet.orders['order-0'].payments||[]).length===1);
@@ -334,7 +347,7 @@ test('with the account open, the connected sheet keeps the client tracking link 
     await desktop.page.locator('#nav-clients').click();
     await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
     await desktop.page.locator('#lk-u').waitFor({state:'visible'});
-    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#s=sheet&c=abcdefghijklmnopqrstuvwxyz12');
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#c=abcdefghijklmnopqrstuvwxyz12');
     assert.equal(await desktop.page.getByRole('link',{name:'Mandar por WhatsApp'}).count(),1);
     assert.deepEqual(desktop.errors,[]);
   }finally{await desktop.context.close();}
@@ -354,7 +367,6 @@ test('with the account open, the sheet can be connected without signing out and 
     });
     await desktop.page.reload();await readyOrders(desktop.page,1);
     await desktop.page.locator('#nav-clients').click();
-    assert.equal(await desktop.page.getByRole('button',{name:'Link',exact:true}).count(),0);
     await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountSheetBtn').click();
     await desktop.page.locator('#c-url').fill('https://script.google.com/macros/s/sheet/exec');await desktop.page.locator('#c-key').fill('mala');await desktop.page.locator('#c-on').click();
     await desktop.page.getByText('La clave no coincide con la del script.').waitFor();
@@ -363,7 +375,53 @@ test('with the account open, the sheet can be connected without signing out and 
     await expectEventually(()=>saved.includes('saveOrder')&&saved.includes('saveClient'));
     await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
     await desktop.page.locator('#lk-u').waitFor({state:'visible'});
-    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#s=sheet&c=abcdefghijklmnopqrstuvwxyz12');
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#c=abcdefghijklmnopqrstuvwxyz12');
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
+
+test('with only the Google account, the client link is published in the account and the client page reads it',async()=>{
+  const remote=withOrders(2);remote.t=Object.assign({},remote.t,{bizName:'Taller Prueba'});
+  remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'},{id:'cli-1',name:'Cliente 1'}];remote.orders[0].clientId='cli-0';remote.orders[0].payments=[{date:today,amount:1000,note:'Seña'}];remote.orders[0].notes='Nota privada';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const doc='tracking/abcdefghijklmnopqrstuvwxyz12';
+  try{
+    await desktop.page.reload();await readyOrders(desktop.page,2);
+    await expectEventually(()=>!!cloud.tracking[doc]);
+    const page=JSON.parse(cloud.tracking[doc].data);
+    assert.equal(cloud.tracking[doc].uid,'shared-user');assert.equal(page.client,'Cliente 0');assert.equal(page.biz,'Taller Prueba');assert.equal(page.orders.length,1);assert.equal(page.orders[0].payments[0].amount,1000);
+    assert.ok(!cloud.tracking[doc].data.includes('Nota privada'));assert.ok(!cloud.tracking[doc].data.includes('costUnit'));
+    assert.equal(Object.keys(cloud.tracking).filter(k=>!k.includes('/notices/')).length,1);
+    // un pago registrado se refleja en la página del cliente
+    const o0=cloud.records['orders:order-0'];cloud.records['orders:order-0']=Object.assign({},o0,{value:Object.assign({},o0.value,{status:'Listo',payments:o0.value.payments.concat([{date:today,amount:2000,note:'Saldo'}])})});
+    await expectEventually(()=>{const p=JSON.parse(cloud.tracking[doc].data);return p.orders[0].status==='Listo'&&p.orders[0].payments.length===2;});
+    // el link sale sin planilla
+    await desktop.page.locator('#nav-clients').click();
+    await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
+    await desktop.page.locator('#lk-u').waitFor({state:'visible'});
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#c=abcdefghijklmnopqrstuvwxyz12');
+    assert.equal(await desktop.page.getByRole('link',{name:'Mandar por WhatsApp'}).count(),1);
+    await desktop.page.locator('#genOk').click();
+    // la página del cliente lee de la cuenta y avisa un pago
+    const client=await desktop.context.newPage();const posted=[];
+    await client.route('https://firestore.googleapis.com/**',route=>{const u=new URL(route.request().url());
+      if(route.request().method()==='POST'){posted.push(JSON.parse(route.request().postData()));cloud.tracking[doc+'/notices/n1']={amount:Number(posted[0].fields.amount.integerValue),note:posted[0].fields.note.stringValue,date:posted[0].fields.date.stringValue,at:posted[0].fields.at.stringValue,status:'pendiente',mime:posted[0].fields.mime.stringValue,receipt:posted[0].fields.receipt.stringValue};return route.fulfill({json:{name:'x'}});}
+      const d=cloud.tracking[decodeURIComponent(u.pathname.split('/documents/')[1])];return d?route.fulfill({json:{fields:{data:{stringValue:d.data}}}}):route.fulfill({status:404,json:{error:{code:404}}});});
+    await client.goto(base+'/pedido.html#c=abcdefghijklmnopqrstuvwxyz12');
+    await client.getByText('Soporte').first().waitFor();assert.match(await client.locator('body').innerText(),/Listo/);
+    await client.locator('#tell').click();await client.locator('#pa').fill('1500');
+    await client.locator('#pf').setInputFiles({name:'comprobante.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=','base64')});
+    await client.locator('#ps').click();await client.getByText('¡Listo, gracias!').waitFor();
+    assert.equal(posted[0].fields.amount.integerValue,'1500');assert.match(posted[0].fields.receipt.stringValue,/^data:image\/(png|jpeg);base64,/);
+    // el aviso aparece en el cotizador y se acepta
+    await desktop.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await desktop.page.evaluate(()=>trackNotices(true)).catch(()=>{});
+    await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden,null,{timeout:15000}).catch(async e=>{await desktop.page.reload();await readyOrders(desktop.page,2);await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden,null,{timeout:15000});});
+    assert.match(await desktop.page.locator('#notices').textContent(),/Cliente 0 avisó un pago/);
+    await desktop.page.locator('#notices').getByRole('button',{name:'Revisar'}).click();
+    await desktop.page.locator('#genOk').click();
+    await expectEventually(()=>cloud.tracking[doc+'/notices/n1'].status==='aceptado');
+    await expectEventually(()=>JSON.parse(cloud.tracking[doc].data).orders[0].payments.length===3);
     assert.deepEqual(desktop.errors,[]);
   }finally{await desktop.context.close();}
 });
