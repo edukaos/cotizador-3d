@@ -1,0 +1,58 @@
+/* Estilo Aurora (aprobado por Edu el 07/12/2026): fondo fijo con manchas de color,
+   vidrio translúcido y sombras. El fondo queda quieto y el contenido pasa por encima. */
+:root{
+ --bg:#E7EAF2;--field:rgba(255,255,255,.5);
+ --e-l1:radial-gradient(760px 620px at 8% 12%,rgba(64,120,235,.55),transparent 60%);
+ --e-l2:radial-gradient(720px 620px at 96% 22%,rgba(214,70,200,.38),transparent 60%);
+ --e-l3:radial-gradient(900px 700px at 55% 105%,rgba(245,180,60,.48),transparent 60%);
+ --e-glass:rgba(255,255,255,.48);--e-edge:rgba(255,255,255,.75);
+ --e-shadow:0 1px 1px rgba(255,255,255,.7) inset,0 2px 6px rgba(30,30,80,.08),0 18px 44px -10px rgba(30,30,90,.28);
+ --e-shadow-hi:0 1px 1px rgba(255,255,255,.7) inset,0 4px 10px rgba(30,30,80,.10),0 30px 64px -14px rgba(30,30,90,.40);
+ --e-blur:30px;
+}
+/* Oscuro y oscuro suave */
+:root[data-theme="dark"],:root[data-theme="dim"]{
+ --field:rgba(12,24,40,.55);--e-glass:rgba(20,30,52,.5);--e-edge:rgba(170,195,235,.14);
+ --e-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 16px 40px -8px rgba(0,0,0,.55);
+ --e-shadow-hi:0 1px 0 rgba(255,255,255,.07) inset,0 28px 60px -12px rgba(0,0,0,.7);
+ --e-l1:radial-gradient(760px 620px at 8% 12%,rgba(50,100,230,.50),transparent 60%);
+ --e-l2:radial-gradient(720px 620px at 96% 22%,rgba(190,60,180,.38),transparent 60%);
+ --e-l3:radial-gradient(900px 700px at 55% 105%,rgba(245,170,50,.30),transparent 60%);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){
+ --bg:#0D1625;--line:#304058;
+ --field:rgba(12,24,40,.55);--e-glass:rgba(20,30,52,.5);--e-edge:rgba(170,195,235,.14);
+ --e-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 16px 40px -8px rgba(0,0,0,.55);
+ --e-shadow-hi:0 1px 0 rgba(255,255,255,.07) inset,0 28px 60px -12px rgba(0,0,0,.7);
+ --e-l1:radial-gradient(760px 620px at 8% 12%,rgba(50,100,230,.50),transparent 60%);
+ --e-l2:radial-gradient(720px 620px at 96% 22%,rgba(190,60,180,.38),transparent 60%);
+ --e-l3:radial-gradient(900px 700px at 55% 105%,rgba(245,170,50,.30),transparent 60%);
+}}
+
+/* ---------- Fondo fijo: queda quieto y el contenido pasa por encima ---------- */
+html body{background:var(--bg)}
+html body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:var(--e-l1),var(--e-l2),var(--e-l3),var(--bg)}
+
+/* ---------- Superficies de vidrio con sombra ---------- */
+html .card,html .ocard,html .appnav,
+html #view-prices,html .month-debts,html .tops>.dsec,
+html #mStats .stat:not(.monthly-sales):not(.monthly-profit):not(.monthly-receivable){
+ background:var(--e-glass);border:1px solid var(--e-edge);box-shadow:var(--e-shadow);
+ -webkit-backdrop-filter:blur(var(--e-blur)) saturate(1.6);backdrop-filter:blur(var(--e-blur)) saturate(1.6)}
+html .ocard{transition:box-shadow .2s,transform .2s}
+html .ocard:hover{box-shadow:var(--e-shadow-hi);transform:translateY(-2px)}
+html .res,html #mStats .monthly-sales{box-shadow:var(--e-shadow-hi)}
+html .stat{box-shadow:0 1px 2px rgba(23,44,71,.05)}
+html #stats .stat:not(:first-child){background:var(--e-glass);border-color:var(--e-edge);box-shadow:var(--e-shadow);
+ -webkit-backdrop-filter:blur(var(--e-blur));backdrop-filter:blur(var(--e-blur))}
+html .btn:not(.primary){background:var(--e-glass);box-shadow:0 1px 2px rgba(23,44,71,.06)}
+html .btn.primary{box-shadow:0 6px 16px -6px rgba(23,54,83,.55)}
+html .appnav button[aria-selected=true]{box-shadow:0 6px 16px -6px rgba(23,54,83,.6)}
+html .box,html .sel,html .search,html .ta{background:var(--field)}
+
+@media(prefers-reduced-transparency:reduce){
+ html .card,html .ocard,html .appnav,html #view-prices{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media(prefers-reduced-motion:reduce){html .ocard:hover{transform:none}}
+

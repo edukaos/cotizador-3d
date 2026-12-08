@@ -41,3 +41,14 @@ Resultado: las 52 pruebas de la batería completa y las dos pruebas adicionales 
 La revisión visual usa datos ficticios en Chromium a 320, 390, 768, 1024 y 1440 px en claro, oscuro y oscuro suave. No usa cuentas ni registros privados de producción. La autenticación real de Google y los datos privados siguen requiriendo la sesión del propietario; una prueba con Auth/red simulados no la certifica.
 
 Esta entrega no modifica Firebase, reglas de Firestore ni `Codigo.gs`. No requiere que el propietario vuelva a actualizar su Apps Script.
+
+## Estilo Aurora (7 de diciembre de 2026)
+
+El propietario eligió «Aurora» entre tres propuestas (Niebla, Taller, Aurora). `css/aurora.css` se carga después de `css/design.css` y agrega:
+
+- **Fondo fijo** (`body::before`, `position:fixed`) con tres manchas de color (azul, magenta, ámbar) sobre gris azulado `#E7EAF2` en claro y el fondo de cada tema en oscuro y oscuro suave. El contenido se desplaza por encima, así el vidrio deja ver el movimiento.
+- **Vidrio:** tarjetas, pedidos, navegación, precios e indicadores con fondo translúcido, borde claro y `backdrop-filter: blur(30px)`.
+- **Sombras** en capas; las tarjetas de pedido se elevan al pasar el mouse. El panel de precio y «Ventas» tienen la sombra más marcada.
+- Con «reducir transparencia» vuelve a fondos sólidos; con «reducir movimiento» las tarjetas no se elevan.
+
+No cambia datos, funciones ni `Codigo.gs`. Caché del service worker: **v22**.
