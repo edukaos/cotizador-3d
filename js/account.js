@@ -88,6 +88,13 @@
       if(watchingAuth)return !!user;return new Promise(function(resolve){firstAuth=resolve;watchAuth();});})().finally(function(){initializeTask=null;});},
     signIn:async function(){if(!sdk)await loadSDK();watchAuth();var provider=new sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await sdk.signInWithPopup(auth,provider);},
     signOut:async function(){if(auth)await sdk.signOut(auth);else{generation++;user=null;pending={};if(hooks.exit)await hooks.exit();}},enqueue:enqueue,retry:async function(){if(!user)return;if(!sdk)await api.initialize(hooks);if(!user)return;var token=generation,queue=await hooks.loadQueue(user.uid);if(token!==generation)return;pending=queue;status();return flush();},
+    // Página de seguimiento de cada cliente: un documento público por token (solo se puede leer sabiendo el token).
+    tracking:{
+      publish:async function(token,payload){if(!user||!sdk)throw {code:'unauthenticated'};await sdk.setDoc(sdk.doc(db,'tracking',token),{uid:user.uid,v:1,data:JSON.stringify(payload),at:sdk.serverTimestamp()});},
+      remove:async function(token){if(!user||!sdk)throw {code:'unauthenticated'};await sdk.deleteDoc(sdk.doc(db,'tracking',token));},
+      notices:async function(token){if(!user||!sdk)throw {code:'unauthenticated'};var snap=await sdk.getDocs(sdk.collection(db,'tracking',token,'notices'));var out=[];snap.forEach(function(d){out.push(Object.assign({},d.data(),{id:d.id}));});return out;},
+      resolve:async function(token,id,patch){if(!user||!sdk)throw {code:'unauthenticated'};await sdk.updateDoc(sdk.doc(db,'tracking',token,'notices',id),patch);}
+    },
     // Funciones puras compartidas con las pruebas de migración.
     flatten:flatten,expand:expand,planImport:planImport,recoverImages:recoverImages
   };

@@ -8,7 +8,7 @@ const quote={id:'q1',name:'Soporte',material:'PLA',materialId:'pla',printerId:'p
 function fixture(){return {at:Date.now(),t:{bizName:'Taller',profileReady:true},mats:[{id:'pla',name:'PLA',kgPrice:'25000',density:'1.24',priceAt:today},{id:'petg',name:'PETG',kgPrice:'',density:'1.27'}],printers:[{id:'p1',name:'Impresora',watts:'150',printerCost:'800000',lifeHours:'5000'}],list:[quote],orders:[],clients:[{id:'a',name:'Ana',whatsapp:'5491111111111'},{id:'b',name:'Bruno',whatsapp:'5492222222222'}],expenses:[],inventory:[]};}
 before(async()=>{server=http.createServer(async(req,res)=>{const file=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}try{res.setHeader('Content-Type',({'.html':'text/html','.css':'text/css','.js':'text/javascript','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));}catch{res.writeHead(404).end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox'],headless:true});});
 after(async()=>{await browser?.close();await new Promise(r=>server.close(r));});
-async function setup(data=fixture(),viewport={width:1280,height:900}){const context=await browser.newContext({viewport,locale:'es-AR',serviceWorkers:'block'});await context.addInitScript(data=>{if(!localStorage.getItem('flow-seed')){localStorage.setItem('flow-seed','1');localStorage.setItem('quiron-cotizador-3d-v3',JSON.stringify(data));localStorage.setItem('quiron-cotizador-3d-copia',JSON.stringify({prompted:true}));}},data);const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await page.waitForFunction(()=>!document.getElementById('storagePick').disabled);return{context,page,errors};}
+async function setup(data=fixture(),viewport={width:1280,height:900}){const context=await browser.newContext({viewport,locale:'es-AR',serviceWorkers:'block'});await context.addInitScript(()=>{window.COTIZADOR_GOOGLE_CLIENT_ID='';});await context.addInitScript(data=>{if(!localStorage.getItem('flow-seed')){localStorage.setItem('flow-seed','1');localStorage.setItem('quiron-cotizador-3d-v3',JSON.stringify(data));localStorage.setItem('quiron-cotizador-3d-copia',JSON.stringify({prompted:true}));}},data);const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await page.waitForFunction(()=>!document.getElementById('storagePick').disabled);return{context,page,errors};}
 async function read(page){return page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')));}
 async function add(page,name){await page.locator('#nav-quote').click();await page.locator('#q-name').fill(name);await page.locator('#q-grams').fill('100');await page.locator('#q-hours').fill('2');await page.locator('#addBtn').click();await page.waitForFunction(()=>document.getElementById('q-name').value==='');}
 async function orderForm(page){await page.locator('#nav-prices').click();await page.locator('#tbody input[type=checkbox]').first().check();await page.locator('#mkOrder').click();await page.locator('#oform').waitFor({state:'visible'});}
@@ -80,6 +80,14 @@ test('retrying a lost save response reuses the quote id instead of duplicating i
 async function accountDevice(cloud,data,viewport={width:1280,height:900},remembered=false){
   const device=await setup(data,viewport),{page,context}=device;page.setDefaultTimeout(12000);
   await page.exposeFunction('testCloudRead',()=>JSON.parse(JSON.stringify(cloud.records)));
+  cloud.tracking=cloud.tracking||{};
+  await page.exposeFunction('testTrack',(op,parts,value)=>{const key=parts.join('/');
+    if(cloud.trackingDenied)throw new Error('permission-denied');
+    if(op==='set')cloud.tracking[key]=JSON.parse(JSON.stringify(value));
+    else if(op==='delete')delete cloud.tracking[key];
+    else if(op==='update')cloud.tracking[key]=Object.assign({},cloud.tracking[key],value);
+    else if(op==='list')return Object.keys(cloud.tracking).filter(k=>k.startsWith(key+'/')&&k.split('/').length===parts.length+1).map(k=>({id:k.split('/').pop(),data:cloud.tracking[k]}));
+    return null;});
   await page.exposeFunction('testCloudCommit',({before,writes})=>{
     if(writes.some(({ref})=>JSON.stringify(cloud.records[ref.key]||null)!==JSON.stringify(before[ref.key]||null)))return false;
     for(const {ref,value}of writes)cloud.records[ref.key]=JSON.parse(JSON.stringify(value));return true;
@@ -94,8 +102,12 @@ async function accountDevice(cloud,data,viewport={width:1280,height:900},remembe
     if(name==='firebase-auth.js')body=`let callback,initial;export function getAuth(){return {};}export class GoogleAuthProvider{setCustomParameters(){}}export function onAuthStateChanged(auth,cb){callback=cb;const user=JSON.parse(localStorage.getItem('test-cloud-user')||'null');initial=Promise.resolve().then(()=>cb(user));}export async function signInWithPopup(){await initial;const user={uid:'shared-user',email:'same@example.test'};localStorage.setItem('test-cloud-user',JSON.stringify(user));await callback(user);}export async function signOut(){localStorage.removeItem('test-cloud-user');await callback(null);}`;
     if(name==='firebase-firestore.js')body=`
       export function getFirestore(){return {};}
-      export function collection(){return {};}
-      export function doc(db,...parts){return {key:parts[3]};}
+      export function collection(db,...parts){return {path:parts};}
+      export function doc(db,...parts){return {key:parts[3],path:parts};}
+      export async function setDoc(ref,value){await window.testTrack('set',ref.path,value);}
+      export async function deleteDoc(ref){await window.testTrack('delete',ref.path);}
+      export async function updateDoc(ref,value){await window.testTrack('update',ref.path,value);}
+      export async function getDocs(ref){const list=await window.testTrack('list',ref.path);return {forEach:fn=>list.forEach(x=>fn({id:x.id,data:()=>x.data}))};}
       export function serverTimestamp(){return 1;}
       export function onSnapshot(ref,options,callback){
         let active=true,busy=false,last;const notify=async()=>{if(!active||busy)return;busy=true;try{const records=await window.testCloudRead(),signature=JSON.stringify([records,window.testCloudOffline]);if(active&&signature!==last){last=signature;callback({empty:!Object.keys(records).length,metadata:{fromCache:window.testCloudOffline},forEach:fn=>Object.entries(records).forEach(([id,data])=>fn({id,data:()=>data}))});}}finally{busy=false;}};
@@ -146,13 +158,13 @@ test('an already signed-in account can recover current script orders and explici
   let loads=0;
   try{
     await desktop.context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/previous/exec',key:'test'}));localStorage.setItem('quiron-cotizador-3d-cache',JSON.stringify(data));},remote);
-    await desktop.page.route('https://script.google.com/**',route=>{const req=JSON.parse(route.request().postData());if(req.action==='thumbs')return route.fulfill({json:{ok:true,thumbs:{}}});loads++;return route.fulfill({json:{ok:true,config:{settings:previous.t,materials:previous.mats,printers:previous.printers},quotes:previous.list,orders:previous.orders,clients:previous.clients,expenses:[]}});});
+    await desktop.page.route('https://script.google.com/**',route=>{const req=JSON.parse(route.request().postData());if(req.action==='thumbs')return route.fulfill({json:{ok:true,thumbs:{}}});if(req.action!=='load')return route.fulfill({json:{ok:true}});loads++;return route.fulfill({json:{ok:true,config:{settings:previous.t,materials:previous.mats,printers:previous.printers},quotes:previous.list,orders:previous.orders,clients:previous.clients,expenses:[]}});});
     await desktop.page.reload();await readyOrders(desktop.page,6);await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountImport').click();
     await desktop.page.locator('#genDlg').waitFor({state:'visible'});
     cloud.records['orders:cloud-only']={group:'orders',id:'cloud-only',value:{id:'cloud-only',client:'Creado mientras elijo',status:'Presupuesto',items:[],payments:[]}};await readyOrders(desktop.page,7);
     await desktop.page.locator('#genBody input[type=checkbox]').check();await desktop.page.locator('#genOk').click();
     await readyOrders(desktop.page,11);await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
-    assert.equal(loads,1);assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Cambio anterior que quiero recuperar');
+    assert.equal(loads,2);assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Cambio anterior que quiero recuperar');
     assert.equal(Object.values(cloud.records).filter(x=>x.group==='orders'&&!x.deleted).length,11);assert.ok(cloud.records['orders:cloud-only']);
     assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cache')).orders.length),6);
     assert.deepEqual(desktop.errors,[]);
@@ -307,3 +319,163 @@ test('security: saving an open stale order requires an explicit choice after ano
 });
 
 test('legacy orders are linked to their single matching client from the clients view',async()=>{const data=fixture();data.clients.push({id:'c1',name:'Caro'},{id:'c2',name:'caro'});data.orders=[{id:'l1',client:'Ana',due:today,status:'Entregado',items:[],payments:[]},{id:'l2',client:'ana',due:today,status:'Confirmado',items:[],payments:[]},{id:'l3',client:'Caro',due:today,status:'Confirmado',items:[],payments:[]},{id:'l4',client:'Bruno',clientId:'b',due:today,status:'Confirmado',items:[],payments:[]}];const{context,page,errors}=await setup(data);try{await page.locator('#nav-clients').click();await page.locator('#cLink').waitFor({state:'visible'});assert.match(await page.locator('#cLinkTxt').innerText(),/^2 pedidos antiguos/);await page.locator('#cLinkBtn').click();assert.match(await page.locator('#genBody').innerText(),/Ana: 2 pedidos/);await page.locator('#genOk').click();await page.locator('#cLink').waitFor({state:'hidden'});const orders=(await read(page)).orders;const by=Object.fromEntries(orders.map(o=>[o.id,o.clientId||null]));assert.equal(by.l1,'a');assert.equal(by.l2,'a');assert.equal(by.l3,null);assert.equal(by.l4,'b');assert.deepEqual(errors,[]);}finally{await context.close();}});
+
+test('with the account open, the connected sheet keeps the client tracking link and payment notices up to date',async()=>{
+  const remote=withOrders(2);remote.t=Object.assign({},remote.t,{calOn:'1'});remote.orders[1].status='Entregado';remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'}];remote.orders[0].clientId='cli-0';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const sheet={orders:{},clients:{},config:{},deleted:[]};
+  try{
+    await desktop.context.addInitScript(()=>{localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/sheet/exec',key:'test'}));});
+    await desktop.page.route('https://script.google.com/**',route=>{
+      if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,avisos:1,version:4}});
+      const req=JSON.parse(route.request().postData());
+      if(req.action==='load')return route.fulfill({json:{ok:true,quotes:[],orders:[],clients:[],expenses:[],config:{},notices:[{id:'av1',clientId:'cli-0',client:'Cliente 0',amount:1000,date:'2026-12-08',status:'pendiente',at:'2026-12-08T10:00:00Z'}],version:4}});
+      if(req.action==='saveOrder'){sheet.orders[req.id]=req.data;sheet.cal=sheet.cal||{};sheet.cal[req.id]=!!req.calOn;if(req.calOn)return route.fulfill({json:{ok:true,calEventId:'ev-'+req.id,calendarWarning:''}});}
+      if(req.action==='upload'){sheet.uploads=(sheet.uploads||0)+1;return route.fulfill({json:{ok:true,id:'f1',url:'https://drive.google.com/file/d/f1'}});}else if(req.action==='saveClient')sheet.clients[req.id]=req.data;else if(req.action==='saveConfig')sheet.config[req.name]=req.value;else if(/^delete/.test(req.action))sheet.deleted.push(req.id);
+      return route.fulfill({json:{ok:true}});
+    });
+    await desktop.page.reload();await readyOrders(desktop.page,2);
+    await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden);
+    assert.match(await desktop.page.locator('#notices').textContent(),/Cliente 0 avisó un pago/);
+    await expectEventually(()=>Object.keys(sheet.orders).length===2&&!!sheet.clients['cli-0']&&!!sheet.config.settings);
+    assert.equal(sheet.cal['order-0'],true);assert.equal(sheet.cal['order-1'],false);
+    await expectEventually(()=>cloud.records['orders:order-0'].value.calEventId==='ev-order-0');
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0&&JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').calEventId==='ev-order-0');await desktop.page.waitForTimeout(300);
+    assert.equal(await desktop.page.evaluate(()=>!document.getElementById('filesHint').textContent.includes('Conectá')),true);
+    const o0=cloud.records['orders:order-0'];cloud.records['orders:order-0']=Object.assign({},o0,{value:Object.assign({},o0.value,{payments:[{date:'2026-12-08',amount:500,note:'Seña'}]})});
+    await expectEventually(()=>(sheet.orders['order-0'].payments||[]).length===1);
+    cloud.records['orders:order-1']=Object.assign({},cloud.records['orders:order-1'],{value:null,deleted:true});
+    await expectEventually(()=>sheet.deleted.includes('order-1'));
+    await desktop.page.locator('#nav-clients').click();
+    await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
+    await desktop.page.locator('#lk-u').waitFor({state:'visible'});
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#c=abcdefghijklmnopqrstuvwxyz12');
+    assert.equal(await desktop.page.getByRole('link',{name:'Mandar por WhatsApp'}).count(),1);
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
+async function expectEventually(fn,ms=10000){const end=Date.now()+ms;while(Date.now()<end){if(fn())return;await new Promise(r=>setTimeout(r,100));}assert.fail('timed out');}
+
+test('with the account open, the sheet can be connected without signing out and the client link appears',async()=>{
+  const remote=withOrders(1);remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'}];remote.orders[0].clientId='cli-0';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const saved=[];
+  try{
+    await desktop.page.route('https://script.google.com/**',route=>{
+      if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,avisos:1,version:4}});
+      const req=JSON.parse(route.request().postData());if(req.key!=='clave-buena')return route.fulfill({json:{ok:false,error:'clave'}});
+      if(req.action==='load')return route.fulfill({json:{ok:true,quotes:[],orders:[],clients:[],expenses:[],config:{},notices:[],version:4}});
+      saved.push(req.action);return route.fulfill({json:{ok:true}});
+    });
+    await desktop.page.reload();await readyOrders(desktop.page,1);
+    await desktop.page.locator('#nav-clients').click();
+    await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountSheetBtn').click();
+    await desktop.page.locator('#c-url').fill('https://script.google.com/macros/s/sheet/exec');await desktop.page.locator('#c-key').fill('mala');await desktop.page.locator('#c-on').click();
+    await desktop.page.getByText('La clave no coincide con la del script.').waitFor();
+    await desktop.page.locator('#c-key').fill('clave-buena');await desktop.page.locator('#c-on').click();
+    await desktop.page.locator('#cloudDlg').waitFor({state:'hidden'});
+    await expectEventually(()=>saved.includes('saveOrder')&&saved.includes('saveClient'));
+    await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
+    await desktop.page.locator('#lk-u').waitFor({state:'visible'});
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#c=abcdefghijklmnopqrstuvwxyz12');
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
+
+test('with only the Google account, the client link is published in the account and the client page reads it',async()=>{
+  const remote=withOrders(2);remote.t=Object.assign({},remote.t,{bizName:'Taller Prueba'});
+  remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'},{id:'cli-1',name:'Cliente 1'}];remote.orders[0].clientId='cli-0';remote.orders[0].payments=[{date:today,amount:1000,note:'Seña'}];remote.orders[0].notes='Nota privada';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const doc='tracking/abcdefghijklmnopqrstuvwxyz12';
+  try{
+    await desktop.page.reload();await readyOrders(desktop.page,2);
+    await expectEventually(()=>!!cloud.tracking[doc]);
+    const page=JSON.parse(cloud.tracking[doc].data);
+    assert.equal(cloud.tracking[doc].uid,'shared-user');assert.equal(page.client,'Cliente 0');assert.equal(page.biz,'Taller Prueba');assert.equal(page.orders.length,1);assert.equal(page.orders[0].payments[0].amount,1000);
+    assert.ok(!cloud.tracking[doc].data.includes('Nota privada'));assert.ok(!cloud.tracking[doc].data.includes('costUnit'));
+    assert.equal(Object.keys(cloud.tracking).filter(k=>!k.includes('/notices/')).length,1);
+    // un pago registrado se refleja en la página del cliente
+    const o0=cloud.records['orders:order-0'];cloud.records['orders:order-0']=Object.assign({},o0,{value:Object.assign({},o0.value,{status:'Listo',payments:o0.value.payments.concat([{date:today,amount:2000,note:'Saldo'}])})});
+    await expectEventually(()=>{const p=JSON.parse(cloud.tracking[doc].data);return p.orders[0].status==='Listo'&&p.orders[0].payments.length===2;});
+    // el link sale sin planilla
+    await desktop.page.locator('#nav-clients').click();
+    await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
+    await desktop.page.locator('#lk-u').waitFor({state:'visible'});
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#c=abcdefghijklmnopqrstuvwxyz12');
+    assert.equal(await desktop.page.getByRole('link',{name:'Mandar por WhatsApp'}).count(),1);
+    await desktop.page.locator('#genOk').click();
+    // la página del cliente lee de la cuenta y avisa un pago
+    const client=await desktop.context.newPage();const posted=[];
+    await client.route('https://firestore.googleapis.com/**',route=>{const u=new URL(route.request().url());
+      if(route.request().method()==='POST'){posted.push(JSON.parse(route.request().postData()));cloud.tracking[doc+'/notices/n1']={amount:Number(posted[0].fields.amount.integerValue),note:posted[0].fields.note.stringValue,date:posted[0].fields.date.stringValue,at:posted[0].fields.at.stringValue,status:'pendiente',mime:posted[0].fields.mime.stringValue,receipt:posted[0].fields.receipt.stringValue};return route.fulfill({json:{name:'x'}});}
+      const d=cloud.tracking[decodeURIComponent(u.pathname.split('/documents/')[1])];return d?route.fulfill({json:{fields:{data:{stringValue:d.data}}}}):route.fulfill({status:404,json:{error:{code:404}}});});
+    await client.goto(base+'/pedido.html#c=abcdefghijklmnopqrstuvwxyz12');
+    await client.getByText('Soporte').first().waitFor();assert.match(await client.locator('body').innerText(),/Listo/);
+    await client.locator('#tell').click();await client.locator('#pa').fill('1500');
+    await client.locator('#pf').setInputFiles({name:'comprobante.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=','base64')});
+    await client.locator('#ps').click();await client.getByText('¡Listo, gracias!').waitFor();
+    assert.equal(posted[0].fields.amount.integerValue,'1500');assert.match(posted[0].fields.receipt.stringValue,/^data:image\/(png|jpeg);base64,/);
+    // el aviso aparece en el cotizador y se acepta
+    await desktop.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await desktop.page.evaluate(()=>trackNotices(true)).catch(()=>{});
+    await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden,null,{timeout:15000}).catch(async e=>{await desktop.page.reload();await readyOrders(desktop.page,2);await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden,null,{timeout:15000});});
+    assert.match(await desktop.page.locator('#notices').textContent(),/Cliente 0 avisó un pago/);
+    await desktop.page.locator('#notices').getByRole('button',{name:'Revisar'}).click();
+    await desktop.page.locator('#genOk').click();
+    await expectEventually(()=>cloud.tracking[doc+'/notices/n1'].status==='aceptado');
+    await expectEventually(()=>JSON.parse(cloud.tracking[doc].data).orders[0].payments.length===3);
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
+
+test('with the account, Drive and Calendar work directly with Google permissions and say what is missing',async()=>{
+  const remote=withOrders(2);remote.orders[1].status='Entregado';remote.clients=[{id:'cli-0',name:'Cliente 0'}];remote.orders[0].clientId='cli-0';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const g={events:{},uploads:[],folders:0,calendars:[],grant:'https://www.googleapis.com/auth/drive.file'};
+  try{
+    await desktop.context.addInitScript(()=>{window.COTIZADOR_GOOGLE_CLIENT_ID='test-client.apps.googleusercontent.com';});
+    await desktop.context.exposeFunction('testGrant',()=>g.grant);
+    await desktop.page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){return {requestAccessToken(){window.testGrant().then(scope=>setTimeout(()=>o.callback({access_token:'tok-'+Date.now(),expires_in:3600,scope}),10));}};}}}};`}));
+    await desktop.page.route('https://www.googleapis.com/**',async route=>{const r=route.request(),u=new URL(r.url());
+      if(u.pathname==='/calendar/v3/calendars'&&r.method()==='POST'){const c=JSON.parse(r.postData());g.calendars.push(c);return route.fulfill({json:{id:'cal'+g.calendars.length+'@group.calendar.google.com',summary:c.summary}});}
+      if(/^\/calendar\/v3\/calendars\/[^/]+$/.test(u.pathname)&&r.method()==='GET'){const id=decodeURIComponent(u.pathname.split('/').pop());return g.calendars.some((c,i)=>'cal'+(i+1)+'@group.calendar.google.com'===id)?route.fulfill({json:{id}}):route.fulfill({status:404,json:{}});}
+      if(u.pathname.startsWith('/calendar/v3/calendars/primary/'))return route.fulfill({status:403,json:{}});
+      if(/^\/calendar\/v3\/calendars\/[^/]+\/events/.test(u.pathname)){const id=u.pathname.split('/events/')[1];
+        if(r.method()==='POST'){const ev=JSON.parse(r.postData()),nid='ev'+Object.keys(g.events).length;g.events[nid]=ev;return route.fulfill({json:{id:nid}});}
+        if(r.method()==='PATCH'){g.events[id]=JSON.parse(r.postData());return route.fulfill({json:{id}});}
+        if(r.method()==='DELETE'){delete g.events[id];return route.fulfill({status:204,body:''});}}
+      if(u.pathname==='/drive/v3/files'&&r.method()==='GET')return route.fulfill({json:{files:[]}});
+      if(u.pathname==='/drive/v3/files'&&r.method()==='POST'){g.folders++;return route.fulfill({json:{id:'folder1'}});}
+      if(u.pathname==='/upload/drive/v3/files'){g.uploads.push(r.postDataBuffer().toString('latin1'));return route.fulfill({json:{id:'file1',webViewLink:'https://drive.google.com/file/d/file1/view'}});}
+      return route.fulfill({status:404,json:{}});});
+    await desktop.page.reload();await readyOrders(desktop.page,2);
+    // sin permisos: avisa qué no funciona
+    await desktop.page.locator('#gNotice').waitFor({state:'visible'});
+    assert.match(await desktop.page.locator('#gNoticeText').textContent(),/Drive.*Calendar/);
+    // da solo Drive: sigue avisando que falta Calendar
+    await desktop.page.locator('#gNoticeBtn').click();
+    await desktop.page.waitForFunction(()=>/Calendar/.test(document.getElementById('gNoticeText').textContent)&&!/Drive/.test(document.getElementById('gNoticeText').textContent));
+    assert.equal(Object.keys(g.events).length,0);
+    // comprobante a Drive
+    await desktop.page.locator('#nav-orders').click();await desktop.page.locator('#oq').fill('Cliente 0');
+    await desktop.page.locator('#cfPay').click();await desktop.page.locator('#cp-a').fill('1000');
+    await desktop.page.locator('#cp-f').setInputFiles({name:'comprobante.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 prueba')});
+    await desktop.page.locator('#genOk').click();
+    await expectEventually(()=>g.uploads.length===1);assert.equal(g.folders,1);assert.match(g.uploads[0],/Comprobante Cliente 0/);
+    await expectEventually(()=>JSON.stringify(cloud.records['orders:order-0'].value.payments).includes('drive.google.com/file/d/file1'));
+    // da también Calendar: agenda solo el pedido activo y guarda el id del evento
+    g.grant='https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.app.created';
+    await desktop.page.locator('#gNoticeBtn').click();
+    await desktop.page.locator('#gNotice').waitFor({state:'hidden'});
+    await expectEventually(()=>Object.keys(g.events).length===1);
+    const ev=Object.values(g.events)[0];assert.equal(ev.start.date,today);assert.match(ev.summary,/Cliente 0/);
+    assert.equal(g.calendars.length,1);assert.equal(g.calendars[0].summary,'Cotizador 3D');
+    await expectEventually(()=>Object.values(cloud.records).some(r=>r&&r.value&&r.value.gcalCal==='cal1@group.calendar.google.com')||JSON.stringify(cloud.records).includes('cal1@group.calendar.google.com'));
+    await expectEventually(()=>cloud.records['orders:order-0'].value.calEventId==='ev0');
+    // al borrar el pedido se borra el evento
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);await desktop.page.waitForTimeout(300);
+    cloud.records['orders:order-0']=Object.assign({},cloud.records['orders:order-0'],{value:null,deleted:true});
+    await expectEventually(()=>Object.keys(g.events).length===0);
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});

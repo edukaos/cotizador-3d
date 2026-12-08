@@ -9,6 +9,9 @@ var P=q();
 var GAS_RE=/^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
 var URLS=!P.s?'':/^[A-Za-z0-9_-]{20,120}$/.test(P.s)?'https://script.google.com/macros/s/'+P.s+'/exec':GAS_RE.test(P.s)?P.s:'';
 var TOKEN_OK=/^[A-Za-z0-9_-]{20,64}$/.test(P.c||'');
+// Página guardada en la cuenta de Google del taller (Firebase). Si no está, se usa el script de Google del link.
+var FB=window.COTIZADOR_FIREBASE_CONFIG||{},FS=FB.projectId&&FB.apiKey&&/^[a-z0-9-]+$/.test(FB.projectId)?'https://firestore.googleapis.com/v1/projects/'+FB.projectId+'/databases/(default)/documents/tracking/'+encodeURIComponent(P.c||''):'';
+var mode='';   // 'cuenta' o 'script', según de dónde se cargó
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function money(n){return '$ '+Math.round(Number(n)||0).toLocaleString('es-AR');}
 function pd(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null;}
@@ -92,13 +95,14 @@ function openTell(left){
   dlg.showModal();
 }
 function err(t){var e=document.getElementById('pe');e.textContent=t;e.hidden=false;}
-function shrink(file){
+function shrink(file,max,quality){
+  max=max||1800;quality=quality||0.85;
   return new Promise(function(res){
     if(!/^image\/(jpeg|png|webp)$/.test(file.type)){res(file);return;}
     var u=URL.createObjectURL(file),im=new Image();
-    im.onload=function(){var k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    im.onload=function(){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
       c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
-      c.toBlob(function(b){res(b&&b.size<file.size?new File([b],'comprobante.jpg',{type:'image/jpeg'}):file);},'image/jpeg',0.85);};
+      c.toBlob(function(b){res(b&&b.size<file.size?new File([b],'comprobante.jpg',{type:'image/jpeg'}):file);},'image/jpeg',quality);};
     im.onerror=function(){URL.revokeObjectURL(u);res(file);};im.src=u;});
 }
 function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'');};r.onerror=rej;r.readAsDataURL(blob);});}
@@ -110,30 +114,57 @@ async function send(){
   bt.disabled=true;bt.textContent='Enviando…';
   try{
     var g=await shrink(f);
+    if(mode==='cuenta'){
+      if(/^image\//.test(g.type)&&g.size>520000)g=await shrink(f,1300,0.7);
+      if(g.size>520000){err(/pdf/.test(g.type)?'El PDF es muy pesado. Mandá una captura de pantalla del comprobante.':'La foto es muy pesada. Probá con una captura de pantalla.');bt.disabled=false;bt.textContent='Enviar aviso';return;}
+      var now=new Date(),day=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+      var resp=await fetch(FS+'/notices?key='+encodeURIComponent(FB.apiKey),{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({fields:{amount:{integerValue:String(a)},note:{stringValue:n.slice(0,200)},date:{stringValue:day},at:{stringValue:now.toISOString()},status:{stringValue:'pendiente'},mime:{stringValue:g.type},receipt:{stringValue:'data:'+g.type+';base64,'+await b64(g)}}})});
+      var rr=resp.ok?{ok:true}:{ok:false,error:resp.status===403||resp.status===404?'link':''};return sent(rr);
+    }
     if(g.size>5*1024*1024){err('El comprobante pesa más de 5 MB. Probá con una captura de pantalla.');bt.disabled=false;bt.textContent='Enviar aviso';return;}
     var r=await fetch(URLS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',
       body:JSON.stringify({action:'informPayment',t:P.c,amount:a,note:n,mime:g.type,b64:await b64(g)})}).then(function(x){return x.json();});
+    return sent(r);
+  }catch(e){err('No se pudo enviar. Revisá tu conexión.');bt.disabled=false;bt.textContent='Enviar aviso';}
+}
+function sent(r){
+  var bt=document.getElementById('ps');
+  {
     if(!r||!r.ok){var m={muchos:'Ya tenés 3 avisos esperando confirmación. Esperá a que los revisen.',grande:'El comprobante es muy pesado.',archivo:'El comprobante tiene que ser una foto o un PDF.',link:'Este link ya no funciona.',monto:'Revisá el monto.'};
       err(m[r&&r.error]||'No se pudo enviar. Probá de nuevo en un rato.');bt.disabled=false;bt.textContent='Enviar aviso';return;}
     dlg.querySelector('.dl').innerHTML='<div class="okk"><b>¡Listo, gracias!</b><span class="mut">Le avisamos a '+esc(data.biz||'el taller')+'. Vas a ver el pago en tu saldo cuando lo confirme.</span></div><div class="acts"><button type="button" class="btnp" id="pk">Cerrar</button></div>';
     document.getElementById('pk').onclick=function(){dlg.close();};
     load();
-  }catch(e){err('No se pudo enviar. Revisá tu conexión.');bt.disabled=false;bt.textContent='Enviar aviso';}
+  }
+}
+function show(r,light){
+  var old=data&&data.thumbs;data=clean(r);
+  if(light&&old)Object.keys(old).forEach(function(k){if(!data.thumbs[k])data.thumbs[k]=old[k];});
+  data.needImgs=data.orders.some(function(o){return o.items.some(function(i){return i.img&&!data.thumbs[i.img];});});
+  render();
 }
 function load(){
-  if(busy||!URLS||!TOKEN_OK)return;busy=true;
+  if(busy||!TOKEN_OK)return;
+  if(mode!=='script'&&FS){busy=true;
+    fetch(FS+'?key='+encodeURIComponent(FB.apiKey),{cache:'no-store',credentials:'omit'}).then(function(r){return r.status===200?r.json():{missing:r.status};}).then(function(doc){
+      busy=false;var r=null;try{r=doc&&doc.fields&&doc.fields.data?JSON.parse(doc.fields.data.stringValue):null;}catch(e){}
+      if(r&&r.ok&&Array.isArray(r.orders)){mode='cuenta';show(r,false);return;}
+      if(mode==='cuenta'&&doc&&doc.missing===404){data=null;msg('Este link ya no funciona','Pedile a quien te lo mandó un link nuevo.');return;}
+      if(!mode&&URLS){mode='script';load();return;}
+      if(!data)msg(doc&&doc.missing===404||doc&&doc.missing===403?'Este link ya no funciona':'No pudimos cargar tus pedidos',doc&&(doc.missing===404||doc.missing===403)?'Pedile a quien te lo mandó un link nuevo.':'Probá de nuevo en un rato.');
+    }).catch(function(){busy=false;if(!mode&&URLS){mode='script';load();return;}if(!data)msg('No pudimos cargar tus pedidos','Revisá tu conexión y volvé a abrir el link.');});
+    return;}
+  if(!URLS)return;busy=true;
   var light=!!(data&&!data.needImgs);   // las imágenes se piden la primera vez (o cuando aparece una nueva)
   fetch(URLS+'?t='+encodeURIComponent(P.c)+(light?'&ni=1':''),{cache:'no-store',credentials:'omit'}).then(function(r){return r.json();}).then(function(r){
     busy=false;
-    if(r&&r.ok&&Array.isArray(r.orders)){var old=data&&data.thumbs;data=clean(r);
-      if(light&&old)Object.keys(old).forEach(function(k){if(!data.thumbs[k])data.thumbs[k]=old[k];});
-      data.needImgs=data.orders.some(function(o){return o.items.some(function(i){return i.img&&!data.thumbs[i.img];});});
-      render();return;}
+    if(r&&r.ok&&Array.isArray(r.orders)){show(r,light);return;}
     if(r&&r.error==='link'){data=null;msg('Este link ya no funciona','Pedile a quien te lo mandó un link nuevo.');return;}
     if(!data)msg('No pudimos cargar tus pedidos','Probá de nuevo en un rato.');
   }).catch(function(){busy=false;if(!data)msg('No pudimos cargar tus pedidos','Revisá tu conexión y volvé a abrir el link.');});
 }
-if(!URLS||!TOKEN_OK)msg('Link incompleto','Abrí el link completo que te mandaron.');
+if((!URLS&&!FS)||!TOKEN_OK)msg('Link incompleto','Abrí el link completo que te mandaron.');
 else{load();timer=setInterval(function(){if(!document.hidden)load();},180000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)load();});}
 })();

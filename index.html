@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; frame-src https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com; frame-src https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#081424">
 <script>/* La dirección oficial es cotizador.quiron3d.com: la copia de GitHub Pages lleva ahí, con la conexión y el tema. */
@@ -430,6 +430,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
   <div class="bkwarn" id="accountNotice" hidden role="status"><span id="accountNoticeText"></span><button type="button" class="btn sm" id="accountRetry">Reintentar</button></div>
   <div class="bkwarn" id="paymentNotice" hidden role="status"><span id="paymentNoticeText"></span><button type="button" class="btn sm" id="reviewPayments">Revisar pagos pendientes</button></div>
   <div class="notices" id="notices" role="status" hidden></div>
+  <div class="notices" id="gNotice" role="status" hidden><div class="nrow"><span class="ndot"></span><span class="ntx" id="gNoticeText"></span><button type="button" class="btn sm primary" id="gNoticeBtn">Dar permisos</button><button type="button" class="btn sm" id="gNoticeHide">Ahora no</button></div></div>
   <div class="bkwarn" id="localNotice" role="alert" hidden><span id="localNoticeText"></span><button type="button" class="btn sm primary" id="reviewLocal">Revisar cambios</button></div>
   <div class="bkwarn" id="draftNotice" hidden><span id="draftNoticeText"></span><button type="button" class="btn sm" id="recoverDraft">Recuperar trabajo</button><button type="button" class="btn sm" id="dismissDraft">Cerrar aviso</button></div>
   <div class="bkwarn" id="syncNotice" role="status" hidden><span id="syncNoticeText"></span><button type="button" class="btn sm primary" id="retrySync">Reintentar sincronización</button></div>
@@ -654,7 +655,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="clist" id="cList"></div>
     <div class="empty" id="cEmpty" hidden><strong>Todavía no hay clientes</strong>Agregá uno con «Nuevo cliente» o se van sumando al guardar pedidos.</div>
   </section>
-  <footer class="qfoot"><span>Una app de</span><a class="qbrand" href="https://apps.quiron3d.com" title="Quirón · más apps"><svg class="qbrand-svg" xmlns="http://www.w3.org/2000/svg" viewBox="160 102 692 283" role="img" aria-label="Quirón"><path fill="#E600FF" d="M398.4,376.5l-84.3-84.3l-0.0,0.0l-0.0-0.0c-9.4,4.1-20.0,6.2-31.2,5.7 c-36.4-1.6-65.8-31.4-67.0-67.8c-1.3-41.1,32.7-74.6,74.0-72.4c34.6,1.8,63,29.2,66.0,63.7 c0.6,7.7,0.1,15.2-1.5,22.3l-0.7,2.2c-4.5,14.4-13.0,27.3-24.6,37.0l-1.7,1.5l0,0c-0.0,0.0-0.1,0.0-0.1,0.1 l34.1,34.1c25.9-21.4,42.5-53.6,42.9-89.8c0.7-64.8-51.6-118.5-116.4-119.4c-66.0-0.9-119.8,52.3-119.8,118.1 c0,65.2,52.9,118.1,118.1,118.1c4.4,0,8.7-0.2,13.0-0.7l31.4,31.4L398.4,376.5z"></path><path fill="#A928C9" d="M314.1,291.9L314.1,292l-0.0-0.0c-8.5,3.7-18.0,5.8-28.0,5.8c-38.8,0-70.2-31.4-70.2-70.2 c0-17.1,6.1-32.8,16.3-45.0l-62.4,65.7c8.5,48.6,46.9,86.9,95.5,95.6l49.1-51.7L314.1,291.9z"></path><g fill="currentColor" transform="translate(444.0 187.5) scale(1.672) translate(-168 -391)"><path d="M207.0,457.7l-7.5-9.0c-2.0,0.5-4.2,0.7-6.4,0.7c-4.6,0-8.9-1.0-12.7-3.2 c-3.8-2.1-6.9-5.2-9.2-9.0c-2.2-3.8-3.4-8.2-3.4-13.1c0-4.8,1.1-9.1,3.4-13.0c2.2-3.8,5.3-6.8,9.2-9.0 c3.8-2.1,8.1-3.2,12.7-3.2c4.6,0,8.9,1.0,12.8,3.2c3.8,2.1,6.9,5.2,9.1,9.0c2.2,3.8,3.3,8.2,3.3,13.0 c0,4.4-0.9,8.4-2.8,12.0c-1.8,3.6-4.4,6.5-7.6,8.8l11.3,12.7H207.0z M179.8,432.8c1.2,2.5,3.0,4.4,5.3,5.7 c2.3,1.3,4.9,2.0,7.9,2.0s5.6-0.6,7.8-2.0c2.2-1.3,4.0-3.2,5.3-5.7c1.2-2.5,1.9-5.4,1.9-8.7 c0-3.3-0.6-6.2-1.9-8.7c-1.2-2.4-3.0-4.3-5.3-5.7c-2.2-1.3-4.9-1.9-7.8-1.9s-5.6,0.6-7.9,1.9 c-2.3,1.3-4.0,3.2-5.3,5.7c-1.2,2.4-1.9,5.3-1.9,8.7C177.8,427.4,178.5,430.3,179.8,432.8z"></path><path d="M263.1,409.6v39.3h-10.0v-4.9c-1.2,1.7-2.9,3.0-5.0,4.0c-2.0,0.9-4.3,1.4-6.7,1.4 c-3.0,0-5.8-0.6-8.1-1.9c-2.3-1.3-4.2-3.2-5.5-5.7c-1.3-2.5-2.0-5.5-2.0-9.0v-23.1h9.9v21.6 c0,3.1,0.7,5.5,2.3,7.2c1.5,1.6,3.7,2.5,6.4,2.5c2.7,0,4.9-0.8,6.4-2.5c1.5-1.6,2.3-4.0,2.3-7.2v-21.6H263.1 z"></path><path d="M273.6,403.3c-1.1-1.1-1.7-2.5-1.7-4.1c0-1.6,0.5-3.0,1.7-4.1c1.1-1.1,2.6-1.6,4.3-1.6 c1.7,0,3.2,0.5,4.3,1.6c1.1,1.1,1.7,2.5,1.7,4.1c0,1.6-0.5,3.0-1.7,4.1c-1.1,1.1-2.6,1.6-4.3,1.6 C276.2,404.9,274.8,404.4,273.6,403.3z M282.9,409.6v39.3h-9.9v-39.3H282.9z"></path><path d="M307.7,410.8c2.0-1.1,4.4-1.7,7.0-1.7v10.4h-2.6c-3.1,0-5.4,0.7-7.0,2.2 c-1.5,1.4-2.3,4.0-2.3,7.6v19.6h-9.9v-39.3h9.9v6.1C303.9,413.6,305.6,412.0,307.7,410.8z"></path><path d="M328.7,447.1c-3.0-1.6-5.4-4.0-7.1-7.1c-1.7-3.0-2.5-6.6-2.5-10.6 c0-4.0,0.8-7.5,2.6-10.6c1.7-3.0,4.2-5.4,7.2-7.1c3.0-1.6,6.5-2.5,10.3-2.5c3.7,0,7.2,0.8,10.3,2.5 c3.0,1.6,5.5,4.0,7.2,7.1c1.7,3.0,2.6,6.6,2.6,10.6c0,4.0-0.9,7.5-2.7,10.6c-1.8,3.0-4.2,5.4-7.3,7.1 c-3.1,1.6-6.5,2.5-10.4,2.5C335.1,449.6,331.7,448.8,328.7,447.1z M344.0,439.6c1.5-0.8,2.8-2.1,3.8-3.9 c0.9-1.7,1.4-3.8,1.4-6.4c0-3.7-0.9-6.6-2.9-8.6c-1.9-2.0-4.3-3.0-7.2-3.0c-2.8,0-5.2,1.0-7.1,3.0 c-1.9,2.0-2.8,4.8-2.8,8.6c0,3.7,0.9,6.6,2.8,8.6c1.8,2.0,4.2,3.0,7.0,3.0 C340.7,441.0,342.4,440.5,344.0,439.6z M347.4,398.9l-16.3,7.4v-7.1l16.3-8.4V398.9z"></path><path d="M400,413.5c2.8,2.9,4.3,7.1,4.3,12.4v23.1h-9.9v-21.7c0-3.1-0.7-5.5-2.3-7.2 c-1.5-1.6-3.7-2.5-6.4-2.5c-2.7,0-4.9,0.8-6.5,2.5c-1.5,1.6-2.3,4.0-2.3,7.2v21.7h-9.9v-39.3h9.9v4.9 c1.3-1.7,3.0-3.0,5.0-4.0c2.0-0.9,4.3-1.4,6.7-1.4C393.3,409.0,397.1,410.5,400,413.5z"></path></g></svg></a><span>·</span><a href="https://apps.quiron3d.com">Más apps</a></footer>
+  <footer class="qfoot"><span>Una app de</span><a class="qbrand" href="https://apps.quiron3d.com" title="Quirón · más apps"><svg class="qbrand-svg" xmlns="http://www.w3.org/2000/svg" viewBox="160 102 692 283" role="img" aria-label="Quirón"><path fill="#E600FF" d="M398.4,376.5l-84.3-84.3l-0.0,0.0l-0.0-0.0c-9.4,4.1-20.0,6.2-31.2,5.7 c-36.4-1.6-65.8-31.4-67.0-67.8c-1.3-41.1,32.7-74.6,74.0-72.4c34.6,1.8,63,29.2,66.0,63.7 c0.6,7.7,0.1,15.2-1.5,22.3l-0.7,2.2c-4.5,14.4-13.0,27.3-24.6,37.0l-1.7,1.5l0,0c-0.0,0.0-0.1,0.0-0.1,0.1 l34.1,34.1c25.9-21.4,42.5-53.6,42.9-89.8c0.7-64.8-51.6-118.5-116.4-119.4c-66.0-0.9-119.8,52.3-119.8,118.1 c0,65.2,52.9,118.1,118.1,118.1c4.4,0,8.7-0.2,13.0-0.7l31.4,31.4L398.4,376.5z"></path><path fill="#A928C9" d="M314.1,291.9L314.1,292l-0.0-0.0c-8.5,3.7-18.0,5.8-28.0,5.8c-38.8,0-70.2-31.4-70.2-70.2 c0-17.1,6.1-32.8,16.3-45.0l-62.4,65.7c8.5,48.6,46.9,86.9,95.5,95.6l49.1-51.7L314.1,291.9z"></path><g fill="currentColor" transform="translate(444.0 187.5) scale(1.672) translate(-168 -391)"><path d="M207.0,457.7l-7.5-9.0c-2.0,0.5-4.2,0.7-6.4,0.7c-4.6,0-8.9-1.0-12.7-3.2 c-3.8-2.1-6.9-5.2-9.2-9.0c-2.2-3.8-3.4-8.2-3.4-13.1c0-4.8,1.1-9.1,3.4-13.0c2.2-3.8,5.3-6.8,9.2-9.0 c3.8-2.1,8.1-3.2,12.7-3.2c4.6,0,8.9,1.0,12.8,3.2c3.8,2.1,6.9,5.2,9.1,9.0c2.2,3.8,3.3,8.2,3.3,13.0 c0,4.4-0.9,8.4-2.8,12.0c-1.8,3.6-4.4,6.5-7.6,8.8l11.3,12.7H207.0z M179.8,432.8c1.2,2.5,3.0,4.4,5.3,5.7 c2.3,1.3,4.9,2.0,7.9,2.0s5.6-0.6,7.8-2.0c2.2-1.3,4.0-3.2,5.3-5.7c1.2-2.5,1.9-5.4,1.9-8.7 c0-3.3-0.6-6.2-1.9-8.7c-1.2-2.4-3.0-4.3-5.3-5.7c-2.2-1.3-4.9-1.9-7.8-1.9s-5.6,0.6-7.9,1.9 c-2.3,1.3-4.0,3.2-5.3,5.7c-1.2,2.4-1.9,5.3-1.9,8.7C177.8,427.4,178.5,430.3,179.8,432.8z"></path><path d="M263.1,409.6v39.3h-10.0v-4.9c-1.2,1.7-2.9,3.0-5.0,4.0c-2.0,0.9-4.3,1.4-6.7,1.4 c-3.0,0-5.8-0.6-8.1-1.9c-2.3-1.3-4.2-3.2-5.5-5.7c-1.3-2.5-2.0-5.5-2.0-9.0v-23.1h9.9v21.6 c0,3.1,0.7,5.5,2.3,7.2c1.5,1.6,3.7,2.5,6.4,2.5c2.7,0,4.9-0.8,6.4-2.5c1.5-1.6,2.3-4.0,2.3-7.2v-21.6H263.1 z"></path><path d="M273.6,403.3c-1.1-1.1-1.7-2.5-1.7-4.1c0-1.6,0.5-3.0,1.7-4.1c1.1-1.1,2.6-1.6,4.3-1.6 c1.7,0,3.2,0.5,4.3,1.6c1.1,1.1,1.7,2.5,1.7,4.1c0,1.6-0.5,3.0-1.7,4.1c-1.1,1.1-2.6,1.6-4.3,1.6 C276.2,404.9,274.8,404.4,273.6,403.3z M282.9,409.6v39.3h-9.9v-39.3H282.9z"></path><path d="M307.7,410.8c2.0-1.1,4.4-1.7,7.0-1.7v10.4h-2.6c-3.1,0-5.4,0.7-7.0,2.2 c-1.5,1.4-2.3,4.0-2.3,7.6v19.6h-9.9v-39.3h9.9v6.1C303.9,413.6,305.6,412.0,307.7,410.8z"></path><path d="M328.7,447.1c-3.0-1.6-5.4-4.0-7.1-7.1c-1.7-3.0-2.5-6.6-2.5-10.6 c0-4.0,0.8-7.5,2.6-10.6c1.7-3.0,4.2-5.4,7.2-7.1c3.0-1.6,6.5-2.5,10.3-2.5c3.7,0,7.2,0.8,10.3,2.5 c3.0,1.6,5.5,4.0,7.2,7.1c1.7,3.0,2.6,6.6,2.6,10.6c0,4.0-0.9,7.5-2.7,10.6c-1.8,3.0-4.2,5.4-7.3,7.1 c-3.1,1.6-6.5,2.5-10.4,2.5C335.1,449.6,331.7,448.8,328.7,447.1z M344.0,439.6c1.5-0.8,2.8-2.1,3.8-3.9 c0.9-1.7,1.4-3.8,1.4-6.4c0-3.7-0.9-6.6-2.9-8.6c-1.9-2.0-4.3-3.0-7.2-3.0c-2.8,0-5.2,1.0-7.1,3.0 c-1.9,2.0-2.8,4.8-2.8,8.6c0,3.7,0.9,6.6,2.8,8.6c1.8,2.0,4.2,3.0,7.0,3.0 C340.7,441.0,342.4,440.5,344.0,439.6z M347.4,398.9l-16.3,7.4v-7.1l16.3-8.4V398.9z"></path><path d="M400,413.5c2.8,2.9,4.3,7.1,4.3,12.4v23.1h-9.9v-21.7c0-3.1-0.7-5.5-2.3-7.2 c-1.5-1.6-3.7-2.5-6.4-2.5c-2.7,0-4.9,0.8-6.5,2.5c-1.5,1.6-2.3,4.0-2.3,7.2v21.7h-9.9v-39.3h9.9v4.9 c1.3-1.7,3.0-3.0,5.0-4.0c2.0-0.9,4.3-1.4,6.7-1.4C393.3,409.0,397.1,410.5,400,413.5z"></path></g></svg></a><span>·</span><a href="https://apps.quiron3d.com">Más apps</a><span>·</span><a href="/privacidad">Privacidad y condiciones</a></footer>
 </div>
 
 <div class="snack" id="snack" role="status" hidden><span id="snackTxt"></span><button type="button" class="btn sm primary" id="snackBtn"></button><button type="button" class="ib" id="snackX" aria-label="Cerrar">✕</button></div>
@@ -747,6 +748,8 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <button type="button" class="btn" id="accountSignOut" hidden>Cerrar sesión</button>
     <div class="data-copy-section"><strong>Copia en tu computadora</strong><p class="hint">Guardá una copia adicional o recuperá un archivo anterior.</p><button type="button" class="btn" id="accountCopy">Guardar o restaurar una copia</button></div>
     <details id="accountAdvanced"><summary>Conexión con planilla · avanzado</summary><p class="hint">Tu script de Google sigue siendo un modo de guardado separado de esta cuenta.</p><button type="button" class="btn" id="accountScript">Ver conexión con mi planilla</button></details>
+    <div class="data-copy-section" id="accountPerms" hidden><strong>Permisos de Google</strong><p class="hint" id="permDrive"></p><p class="hint" id="permCal"></p><p class="hint">Si no das un permiso, solo esa parte deja de funcionar. Tus datos siguen guardándose en tu cuenta.</p><button type="button" class="btn" id="permBtn">Dar permisos</button></div>
+    <div class="data-copy-section" id="accountSheet" hidden><strong>Planilla de Google (opcional)</strong><p class="hint" id="accountSheetText"></p><button type="button" class="btn" id="accountSheetBtn">Conectar mi planilla</button></div>
     <div id="accountPreviousOffer" class="dsec" hidden>
       <strong>¿Faltan pedidos que tenías antes?</strong>
       <p class="hint">Podés agregar los datos del guardado anterior de esta computadora o de tu planilla. Las copias originales se conservan.</p>
@@ -892,6 +895,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
 <script src="js/file-parser.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/account.js"></script>
+<script src="js/google.js"></script>
 <script>
 (function(){
 // ================= constants =================
@@ -905,7 +909,7 @@ var JSZIP_URL='js/lib/jszip-3.10.1.min.js';
 var STATUSES=['Presupuesto','Confirmado','En producción','Listo','Entregado','Cancelado'];
 var T_DEFAULT={kwh:'150',laborRate:'8000',failPct:'10',marginPct:'100',feePct:'0',
   roundTo:'100',minPrice:'0',d1q:'0',d1p:'0',d2q:'0',d2p:'0',hoursPerDay:'10',bufferDays:'2',calOn:'1',
-  infill:'20',shell:'30',gph:'12',bizName:'Quirón 3D',bizContact:'',depositPct:'50',validDays:'7',payInfo:''};
+  infill:'20',shell:'30',gph:'12',bizName:'Quirón 3D',bizContact:'',depositPct:'50',validDays:'7',payInfo:'',gcalCal:''};
 var T_FIELDS={
   'tg-energy':[['kwh','Precio de la luz','$/kWh']],
   'tg-work':[['laborRate','Tu hora de trabajo','$/h'],['failPct','Margen de fallo','%'],['marginPct','Ganancia por defecto','%'],['feePct','Comisión de cobro','%']],
@@ -1361,6 +1365,212 @@ async function api(action,payload,connection){
     if(!j.ok)throw {code:j.error||'error'};return j;
   }finally{clearTimeout(timeout);}
 }
+/* ================= copia a la planilla con la cuenta abierta =================
+   Con la cuenta de Google abierta, los datos se guardan en la cuenta. Si este navegador también tiene
+   tu script de Google conectado, se copian clientes, pedidos (con pagos), piezas y datos del taller a la
+   planilla, para que el link de seguimiento del cliente y «Avisar un pago» sigan al día. */
+var mirror={t:null,run:null,again:false,ver:0,fail:0,warned:false,noticesAt:0};
+function mirrorCfg(){if(!accountProfile||gas)return null;var c=loadCfg();return c&&c.url&&c.key?c:null;}
+function linkGas(){return gas||mirrorCfg();}
+function hashStr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+'.'+s.length.toString(36);}
+function mirrorKey(c){return 'quiron-cotizador-3d-espejo-'+accountProfile.uid+'-'+hashStr(c.url);}
+async function mirrorCall(action,payload,cfg){
+  cfg=cfg||mirrorCfg();if(!cfg)throw {code:'connection_changed'};
+  var controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},30000);
+  try{var r=await fetch(cfg.url,{method:'POST',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:cfg.key,action:action},payload||{}))});
+    var j;try{j=await r.json();}catch(e){throw {code:'respuesta'};}
+    if(!j.ok)throw {code:j.error||'error'};return j;
+  }finally{clearTimeout(timeout);}
+}
+function linkApi(action,payload){return gas?api(action,payload):mirrorCall(action,payload);}
+async function mirrorVersion(cfg){
+  cfg=cfg||mirrorCfg();if(!cfg)return 0;if(mirror.ver)return mirror.ver;
+  try{var r=await (await fetch(cfg.url,{cache:'no-store',credentials:'omit'})).json();mirror.ver=r&&r.seguimiento?Number(r.version)||0:0;}catch(e){}
+  return mirror.ver;
+}
+function mirrorItems(){
+  var out=[];
+  state.clients.forEach(function(c){if(!c.id)return;var d=clone(c);delete d.id;delete d.localOnly;out.push({k:'c:'+c.id,a:'saveClient',p:{id:c.id,data:d}});});
+  state.orders.forEach(function(o){if(o.id)out.push(mirrorOrder(o));});
+  out.push({k:'s:settings',a:'saveConfig',p:{name:'settings',value:clone(state.t)}});
+  state.list.forEach(function(q){if(!q.id)return;var d=clone(q);delete d.id;var th=d.thumb||'';delete d.thumb;var s={};
+    try{var c=calc(d.form||{});s={perPlate:c.pp,grams:Math.round(c.grams*10)/10,hours:Math.round(c.hours*100)/100,cost:Math.round(c.cost),price:Math.round(c.price)};}catch(e){}
+    out.push({k:'q:'+q.id,a:'saveQuote',p:{id:q.id,data:d,thumb:th,summary:s},sig:hashStr(JSON.stringify(d)+JSON.stringify(s))+'|'+hashStr(th.slice(0,200)+th.slice(-200))+th.length});});
+  return out;
+}
+function mirrorOrder(o){var d=clone(o);delete d.id;var t=oTotals(d),p={id:o.id,data:d,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:(d.items||[]).map(function(i){return iQty(i)+'× '+i.name;}).join('\n')}};
+  // Entregas en Google Calendar, igual que con la planilla sola. No se crean eventos nuevos para pedidos ya entregados o cancelados.
+  if(state.t.calOn==='1'&&!gOn('calendar')&&(d.calEventId||isActive(d))){p.calOn=true;p.calTitle=calSummary(d);p.calDesc=calDesc(d);}
+  return {k:'o:'+o.id,a:'saveOrder',p:p};}
+function mirrorSoon(ms){if(!mirrorCfg()||accountSwitching)return;clearTimeout(mirror.t);mirror.t=setTimeout(function(){runMirror().catch(function(){});},ms==null?2000:ms);}
+async function runMirror(){
+  if(mirror.run){mirror.again=true;return mirror.run;}
+  var cfg=mirrorCfg();if(!cfg)return false;
+  mirror.run=(async function(){
+    var uid=accountProfile.uid,key=mirrorKey(cfg),sent={};
+    function stale(){var c=mirrorCfg();return accountSwitching||!accountProfile||accountProfile.uid!==uid||!c||c.url!==cfg.url;}
+    function keep(){try{localStorage.setItem(key,JSON.stringify(sent));}catch(e){}}
+    try{sent=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+    try{
+      var items=mirrorItems(),seen={},calChanged=false,calPatch={};
+      for(var i=0;i<items.length;i++){var it=items[i];seen[it.k]=1;var sig=it.sig||hashStr(JSON.stringify(it.p));if(sent[it.k]===sig)continue;
+        var r=await mirrorCall(it.a,it.p,cfg);if(stale())return false;
+        if(it.a==='saveOrder'){var cur=state.orders.find(function(o){return o.id===it.p.id;});
+          if(cur&&((r.calEventId||null)!==(cur.calEventId||null)||(r.calendarWarning||null)!==(cur.calendarPending||null))){var fixed=Object.assign(clone(cur),{calEventId:r.calEventId||null,calendarPending:r.calendarWarning||null});calPatch[cur.id]={calEventId:fixed.calEventId,calendarPending:fixed.calendarPending};sig=hashStr(JSON.stringify(mirrorOrder(fixed).p));calChanged=true;}}
+        sent[it.k]=sig;keep();}
+      if(calChanged&&!stale()){await localQueue.catch(function(){});if(!stale()&&!localConflict){var any=false;state.orders=state.orders.map(function(o){var p=calPatch[o.id];if(!p)return o;any=true;return Object.assign({},o,p);});if(any)saveLocal(true);}}
+      var del={c:'deleteClient',o:'deleteOrder',q:'deleteQuote'};
+      for(var k of Object.keys(sent)){if(seen[k]||!del[k[0]])continue;await mirrorCall(del[k[0]],{id:k.slice(2)},cfg);if(stale())return false;delete sent[k];keep();}
+      mirror.fail=0;return true;
+    }catch(e){
+      mirror.fail++;
+      if(e&&e.code==='clave'&&!mirror.warned){mirror.warned=true;toast('No se pudo copiar a tu planilla: la clave del script no coincide. El link del cliente puede mostrar datos viejos.',10000);}
+      if(e&&e.code!=='clave')setTimeout(function(){mirrorSoon(0);},Math.min(600000,30000*mirror.fail));
+      return false;
+    }
+  })();
+  try{return await mirror.run;}finally{mirror.run=null;if(mirror.again){mirror.again=false;mirrorSoon(500);}}
+}
+async function mirrorFlush(){clearTimeout(mirror.t);if(mirror.run)await mirror.run.catch(function(){});return runMirror();}
+async function mirrorNotices(force){
+  var cfg=mirrorCfg();if(!cfg||(!force&&Date.now()-mirror.noticesAt<60000))return;mirror.noticesAt=Date.now();
+  try{var r=await mirrorCall('load',null,cfg);if(mirrorCfg()!==null&&Array.isArray(r.notices)){mirror.notices=r.notices;mergeNotices();}}catch(e){}
+}
+setInterval(function(){mirrorNotices();},300000);
+window.addEventListener('focus',function(){mirrorNotices();});
+/* ================= página de seguimiento en la cuenta =================
+   Con la cuenta de Google abierta, cada cliente que tiene link («token») tiene su página en la cuenta:
+   un documento público con solo lo que el cliente puede ver (sin costos ni notas). Se actualiza al guardar. */
+var track={t:null,run:null,again:false,notices:[],noticesAt:0,denied:false};
+function trackOn(){return !!(accountProfile&&window.CotizadorAccount&&CotizadorAccount.tracking&&CotizadorAccount.user&&CotizadorAccount.user.uid===accountProfile.uid);}
+function linkReady(){return !!(gas||accountProfile);}
+function trackPayload(c){
+  var t=state.t||{},quotes={};state.list.forEach(function(q){quotes[q.id]=q;});
+  var thumbs={},room=600000,num0=function(v){return Number(v)||0;};
+  var orders=state.orders.filter(function(o){return o&&o.status!=='Cancelado'&&o.clientId===c.id;}).map(function(o){
+    var pays=Array.isArray(o.payments)?o.payments:[];
+    if(!pays.length&&num0(o.deposit))pays=[{date:String(o.createdAt||'').slice(0,10),amount:num0(o.deposit),note:'Seña'}];
+    return {id:o.id,status:o.status||'Presupuesto',due:o.due||'',created:String(o.createdAt||'').slice(0,10),delivered:o.deliveredAt||'',shipping:num0(o.shipping),
+      items:(o.items||[]).map(function(i){var q=Math.max(1,Math.round(num0(i.qty))||1),d=num0(i.discPct),u=num0(i.priceUnit)*(1-d/100),img='',src=i.thumb||(quotes[i.quoteId]&&quotes[i.quoteId].thumb)||'';
+        if(src&&/^data:image\//.test(src)){var key=i.thumb?o.id+':'+i.name:String(i.quoteId);if(thumbs[key])img=key;else if(src.length<room){thumbs[key]=src;room-=src.length;img=key;}}
+        return {name:i.name||'Pieza',qty:q,unit:u,disc:d,line:u*q,img:img};}),
+      payments:pays.filter(function(p){return num0(p.amount);}).map(function(p){return {date:p.date||'',amount:num0(p.amount),note:p.note||'',group:p.group||''};})};
+  });
+  var hace30=new Date(Date.now()-30*864e5).toISOString();
+  var notices=(state.notices||[]).filter(function(n){return n.clientId===c.id&&(n.status==='pendiente'||n.status==='rechazado'&&(n.resolvedAt||'')>hace30);}).map(function(n){return {amount:n.amount,date:n.date,note:n.note||'',status:n.status};});
+  return {ok:true,client:c.name,notices:notices,notify:1,biz:t.bizName||'Quirón 3D',contact:t.bizContact||'',payInfo:t.payInfo||'',orders:orders,thumbs:thumbs};
+}
+function trackSoon(ms){if(!trackOn()||accountSwitching)return;clearTimeout(track.t);track.t=setTimeout(function(){runTrack().catch(function(){});},ms==null?1500:ms);}
+async function runTrack(){
+  if(track.run){track.again=true;return track.run;}
+  if(!trackOn())return false;
+  track.run=(async function(){
+    var uid=accountProfile.uid,key='quiron-cotizador-3d-seguimiento-'+uid,sent={};
+    function stale(){return accountSwitching||!accountProfile||accountProfile.uid!==uid;}
+    function keep(){try{localStorage.setItem(key,JSON.stringify(sent));}catch(e){}}
+    try{sent=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+    try{
+      var seen={};
+      for(var c of state.clients.slice()){if(!c||!c.token||!c.id)continue;seen[c.token]=1;var p=trackPayload(c),sig=hashStr(JSON.stringify(p));if(sent[c.token]===sig)continue;
+        p.at=new Date().toISOString();await CotizadorAccount.tracking.publish(c.token,p);if(stale())return false;sent[c.token]=sig;keep();}
+      for(var tk of Object.keys(sent)){if(seen[tk])continue;try{await CotizadorAccount.tracking.remove(tk);}catch(e){if(!e||e.code!=='not-found')throw e;}if(stale())return false;delete sent[tk];keep();}
+      track.denied=false;return true;
+    }catch(e){if(e&&e.code==='permission-denied')track.denied=true;else setTimeout(function(){trackSoon(0);},60000);return false;}
+  })();
+  try{return await track.run;}finally{track.run=null;if(track.again){track.again=false;trackSoon(500);}}
+}
+async function trackFlush(){clearTimeout(track.t);if(track.run)await track.run.catch(function(){});return runTrack();}
+async function trackNotices(force){
+  if(!trackOn()||(!force&&Date.now()-track.noticesAt<60000))return;track.noticesAt=Date.now();var uid=accountProfile.uid,list=[];
+  for(var c of state.clients.slice()){if(!c||!c.token)continue;
+    try{(await CotizadorAccount.tracking.notices(c.token)).forEach(function(n){list.push({id:n.id,src:'cuenta',token:c.token,clientId:c.id,client:c.name,amount:Number(n.amount)||0,date:String(n.date||''),note:String(n.note||'').slice(0,200),status:n.status==='aceptado'||n.status==='rechazado'?n.status:'pendiente',at:String(n.at||''),resolvedAt:n.resolvedAt||'',accepted:n.accepted||0,
+      receipt:typeof n.receipt==='string'&&/^data:(image\/(png|jpe?g|webp)|application\/pdf);base64,/.test(n.receipt)?{name:'Comprobante',data:n.receipt}:null});});}catch(e){}}
+  if(!accountProfile||accountProfile.uid!==uid)return;
+  track.notices=list;mergeNotices();
+}
+function mergeNotices(){state.notices=(mirror.notices||[]).concat(track.notices||[]);renderNotices();}
+function openDataUrl(d){try{var m=/^data:([^;]+);base64,(.*)$/.exec(d),b=atob(m[2]),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);window.open(URL.createObjectURL(new Blob([u],{type:m[1]})),'_blank','noopener');}catch(e){toast('No se pudo abrir el comprobante.');}}
+setInterval(function(){trackNotices();},300000);
+window.addEventListener('focus',function(){trackNotices();});
+/* ================= Drive y Calendar directo con Google (sin script) ================= */
+var gsync={t:null,run:null,again:false,failAt:0,askAfterSignIn:false};
+function gOn(what){return !!(accountProfile&&window.CotizadorGoogle&&CotizadorGoogle.can(what));}
+function driveReady(){return !!(gas||gOn('drive')||mirrorCfg());}
+function calGoogle(){return gOn('calendar')&&state.t.calOn==='1';}
+async function driveUpload(blob,name,mime){
+  if(!gas&&gOn('drive')){if(!CotizadorGoogle.ready('drive'))throw {code:'sin-acceso'};var f=await CotizadorGoogle.drive.upload(blob,name,mime);return {id:f.id,url:f.url};}
+  var r=await linkApi('upload',{name:name,mime:mime,b64:await toB64(blob)});return {id:r.id,url:r.url};
+}
+/* El calendario «Cotizador 3D» que crea la app se guarda en la cuenta, así todos los dispositivos usan el mismo. */
+if(window.CotizadorGoogle&&CotizadorGoogle.calendar.store)CotizadorGoogle.calendar.store(function(){return accountProfile&&state.t.gcalCal||'';},async function(id){var uid=accountProfile&&accountProfile.uid;await localQueue.catch(function(){});if(!accountProfile||accountProfile.uid!==uid||localConflict)return;state.t=Object.assign({},state.t,{gcalCal:id});saveLocal(true);});
+function gcalSoon(ms){if(!calGoogle()||accountSwitching)return;clearTimeout(gsync.t);gsync.t=setTimeout(function(){runGcal().catch(function(){});},ms==null?2500:ms);}
+async function runGcal(){
+  if(gsync.run){gsync.again=true;return gsync.run;}
+  if(!calGoogle())return false;
+  if(!CotizadorGoogle.ready('calendar')){renderGoogleNotice(true);return false;}
+  gsync.run=(async function(){
+    var uid=accountProfile.uid,key='quiron-cotizador-3d-gcal-'+uid,sent={},patch={},changed=false;
+    function stale(){return accountSwitching||!accountProfile||accountProfile.uid!==uid;}
+    function keep(){try{localStorage.setItem(key,JSON.stringify(sent));}catch(e){}}
+    try{sent=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+    try{
+      var seen={};
+      for(var o of state.orders.slice()){if(!o||!o.id)continue;
+        var want=o.status!=='Cancelado'&&!!o.due&&(!!o.calEventId||isActive(o)),body=want?{date:o.due,title:calSummary(o),desc:calDesc(o)}:null,sig=hashStr(JSON.stringify([body,o.calEventId||null]));
+        if(!want&&!o.calEventId){delete sent[o.id];continue;}
+        seen[o.id]=1;if(sent[o.id]&&sent[o.id].sig===sig)continue;
+        var ev=o.calEventId||null;
+        if(want)ev=await CotizadorGoogle.calendar.upsert(ev,body);else{await CotizadorGoogle.calendar.remove(ev);ev=null;}
+        if(stale())return false;
+        if((ev||null)!==(o.calEventId||null)){patch[o.id]={calEventId:ev,calendarPending:null};changed=true;sig=hashStr(JSON.stringify([body,ev]));}
+        sent[o.id]={sig:sig,ev:ev};keep();}
+      for(var id of Object.keys(sent)){if(seen[id])continue;var gone=!state.orders.some(function(x){return x.id===id;});if(gone&&sent[id].ev){await CotizadorGoogle.calendar.remove(sent[id].ev);if(stale())return false;}delete sent[id];keep();}
+      if(changed&&!stale()){await localQueue.catch(function(){});if(!stale()&&!localConflict){state.orders=state.orders.map(function(o){return patch[o.id]?Object.assign({},o,patch[o.id]):o;});saveLocal(true);}}
+      gsync.failAt=0;renderGoogleNotice();return true;
+    }catch(e){if(e&&e.code==='sin-acceso')renderGoogleNotice(true);else{gsync.failAt=Date.now();setTimeout(function(){gcalSoon(0);},120000);}return false;}
+  })();
+  try{return await gsync.run;}finally{gsync.run=null;if(gsync.again){gsync.again=false;gcalSoon(500);}}
+}
+/* Aviso de permisos: qué falta y para qué sirve. */
+function googleMissing(){
+  if(!accountProfile||!window.CotizadorGoogle||!CotizadorGoogle.configured())return [];
+  var s=CotizadorGoogle.status(),m=[];
+  if(!s.drive)m.push('Drive: guardar tus archivos de impresión (STL, 3MF) y los comprobantes de pago');
+  if(!s.calendar)m.push('Calendar: agendar solas las fechas de entrega de tus pedidos');
+  return m;
+}
+function renderGoogleNotice(expired){
+  var box=$('gNotice');if(!box)return;var miss=googleMissing(),s=window.CotizadorGoogle?CotizadorGoogle.status():{};
+  var reconnect=!miss.length&&accountProfile&&s.configured&&(s.drive||s.calendar)&&!s.connected&&(expired||gsync.pendingWork);
+  var hidden=(!miss.length&&!reconnect)||(!reconnect&&sessionStorage.getItem('quiron-cotizador-3d-google-oculto')==='1');
+  box.hidden=!!hidden;if(hidden)return;
+  $('gNoticeText').textContent=reconnect?'Tocá «Reconectar» para seguir guardando en Drive y Calendar (Google pide confirmar cada tanto).':'Sin permiso de Google no funciona: '+miss.join('; ')+'.';
+  $('gNoticeBtn').textContent=reconnect?'Reconectar':'Dar permisos';
+  $('gNoticeHide').hidden=!!reconnect;
+}
+function renderGooglePerms(){
+  var box=$('accountPerms');if(!box)return;var on=accountProfile&&window.CotizadorGoogle&&CotizadorGoogle.configured();box.hidden=!on;if(!on)return;
+  var s=CotizadorGoogle.status();
+  $('permDrive').textContent=(s.drive?'✓ ':'✗ ')+'Drive: guarda tus STL/3MF y los comprobantes en una carpeta «Cotizador 3D». Solo ve los archivos que crea el cotizador.';
+  $('permCal').textContent=(s.calendar?'✓ ':'✗ ')+'Calendar: agenda las fechas de entrega de tus pedidos y las actualiza si cambian.';
+  $('permBtn').textContent=s.drive&&s.calendar?(s.connected?'Permisos activos':'Reconectar'):'Dar permisos';$('permBtn').disabled=s.drive&&s.calendar&&s.connected;
+}
+async function askGooglePerms(){
+  try{var s=await CotizadorGoogle.connect();renderGooglePerms();renderGoogleNotice();
+    if(s.drive&&s.calendar)toast('Listo: tus archivos se guardan en Drive y las entregas se agendan en Calendar.',7000);
+    else toast('Sin permiso de '+[!s.drive?'Drive':'',!s.calendar?'Calendar':''].filter(Boolean).join(' ni de ')+', esa parte no va a funcionar. Podés darlo después desde Mi cuenta.',9000);
+    gcalSoon(0);
+  }catch(e){toast(e&&e.code==='sin-configurar'?'Esta función todavía no está activada.':'No se dieron los permisos. Podés intentarlo de nuevo desde Mi cuenta.',8000);renderGoogleNotice();}
+}
+if(window.CotizadorGoogle){
+  CotizadorGoogle.onChange(function(){renderGooglePerms();renderGoogleNotice();if(CotizadorGoogle.status().connected)gcalSoon(0);});
+  // Google da acceso por una hora. Se renueva en el próximo clic (abre y cierra una ventanita), solo si ya diste permiso.
+  document.addEventListener('click',function(e){
+    if(!accountProfile||!CotizadorGoogle.needsRenew()||Date.now()-(gsync.renewAt||0)<600000)return;
+    var t=e.target&&e.target.closest&&e.target.closest('#addBtn,#mAdd,#oSave,#genOk,#cfPay,#gNoticeBtn,#permBtn,select,.btn.primary');if(!t)return;
+    gsync.renewAt=Date.now();CotizadorGoogle.renew().then(function(){gsync.renewAt=0;gcalSoon(0);}).catch(function(){});
+  },true);
+}
 function configPrefix(connection){var target=connection||gas;return 'quiron-cotizador-3d-sincronizar-'+encodeURIComponent(target&&target.url||'')+':';}
 function pendingConfigs(connection){var list=[],target=connection||gas;if(!target)return list;try{var prefix=configPrefix(target);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf(prefix)===0){var d=JSON.parse(localStorage.getItem(k));if(d)list.push({key:k,data:d});}}}catch(e){}return list.sort(function(a,b){return a.data.at-b.data.at;});}
 function configShape(name,value){if(name==='settings')return {t:value||{}};var keys={materials:'mats',printers:'printers',inventory:'inventory'},key=keys[name];var d={};if(key)d[key]=value||[];else d.t={value:value};return d;}
@@ -1404,9 +1614,8 @@ $('retrySync').onclick=async function(){
 window.addEventListener('online',function(){if(gas&&pendingConfigs().length)$('retrySync').click();});
 function toB64(file){return file.arrayBuffer().then(function(buf){var u=new Uint8Array(buf),s='',CH=0x8000;for(var i=0;i<u.length;i+=CH)s+=String.fromCharCode.apply(null,u.subarray(i,i+CH));return btoa(s);});}
 async function uploadOne(p,prefix){
-  if(!gas||p.file.size>UP_MAX)return null;
-  var b64=await toB64(p.file);
-  var r=await api('upload',{name:prefix+' – '+p.file.name,mime:mimeOf(p.file),b64:b64});
+  if(!driveReady()||p.file.size>UP_MAX)return null;
+  var r=await driveUpload(p.file,prefix+' – '+p.file.name,mimeOf(p.file));
   return {name:p.file.name,kind:p.kind,size:p.file.size,where:'drive',driveId:r.id,url:r.url};
 }
 function calSummary(o){return (o.status==='Entregado'?'[Entregado] ':o.status==='Listo'?'[Listo] ':'')+'Entrega: '+o.client+' ('+(state.t.bizName||'Quirón 3D')+')';}
@@ -1524,7 +1733,7 @@ async function saveQuote(){
   var attachments=(existing&&existing.attachments||[]).slice(),skipped=[];
   quoteSaving=true;btn.disabled=true;$('mAdd').disabled=true;
   if(pending.length){
-    if(!gas)skipped=pending.map(function(x){return x.file.name;});
+    if(!driveReady())skipped=pending.map(function(x){return x.file.name;});
     else for(var i=0;i<pending.length;i++){
       var pf=pending[i];$('addLbl').textContent='Subiendo '+(i+1)+' de '+pending.length+'…';
       try{var up=await uploadOne(pf,date.replace(/\//g,'-')+' '+name);if(up)attachments.push(up);else skipped.push(pf.file.name);}catch(e){skipped.push(pf.file.name);}
@@ -1543,7 +1752,7 @@ async function saveQuote(){
   if(!ok){renderResult();return null;}
   entry.id=id;
   state.editingId=null;newQuote();
-  toast(skipped.length?'Guardado, pero no se subieron: '+skipped.join(', ')+(gas?' (más de 15 MB o sin conexión).':' (conectá tu Google para guardar archivos).'):(existing?'Cambios guardados':'«'+name+'» agregado a la lista'),skipped.length?8000:4000);
+  toast(skipped.length?'Guardado, pero no se subieron: '+skipped.join(', ')+(driveReady()?(gOn('drive')&&!CotizadorGoogle.ready('drive')?' (tocá «Reconectar» arriba y volvé a guardarla).':' (más de 15 MB o sin conexión).'):accountProfile?' (dale permiso de Drive desde Mi cuenta).':' (conectá tu Google para guardar archivos).'):(existing?'Cambios guardados':'«'+name+'» agregado a la lista'),skipped.length?8000:4000);
   if(existing){var c=calc(entry.form);var ch={};ch[id]={price:Math.round(c.price),cost:Math.round(c.cost),hours:c.hours,name:name};offerOrderUpdate(ch);}
   return entry;
 }
@@ -1887,7 +2096,7 @@ function renderOrders(){
   resOrders=vis.filter(function(o){return o.status!=='Cancelado';});
   var names={};resOrders.forEach(function(o){names[(o.client||'').trim().toLowerCase()]=1;});
   var one=resOrders.length&&Object.keys(names).length===1;
-  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!gas||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
+  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!linkReady()||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
   if(one&&cq)renderClientPays(resOrders[0].client);else $('cfPays').hidden=true;
   $('ordersEmpty').hidden=vis.length>0||!$('oform').hidden;
   $('ordersEmpty').querySelector('strong').textContent=state.orders.length?'No hay pedidos con este filtro':'No hay pedidos';
@@ -2073,13 +2282,15 @@ async function drawCatalog(items){
 // --- avisos de pago que mandan los clientes desde su link ---
 function pendingNotices(){return (state.notices||[]).filter(function(n){return n.status==='pendiente';}).sort(function(a,b){return (a.at||'').localeCompare(b.at||'');});}
 function renderNotices(){
-  var box=$('notices'),ns=pendingNotices();box.innerHTML='';box.hidden=!ns.length||!gas;if(box.hidden)return;
+  var box=$('notices'),ns=pendingNotices();box.innerHTML='';box.hidden=!ns.length||!linkReady();if(box.hidden)return;
   ns.forEach(function(n){var b=el('button',{type:'button',class:'btn sm primary',text:'Revisar'});b.onclick=function(){reviewNotice(n);};
     box.appendChild(el('div',{class:'nrow'},[el('span',{class:'ndot'}),el('span',{class:'ntx'},[el('b',{text:n.client+' avisó un pago de '+money(n.amount)}),' · '+fmtDate(n.date)+(n.note?' · '+n.note:'')]),b]));});
 }
 async function setNotice(n,status,amount){
-  await api('resolveNotice',{id:n.id,status:status,amount:amount||0});
-  n.status=status;n.resolvedAt=new Date().toISOString();if(amount)n.accepted=amount;saveCache();renderNotices();
+  var at=new Date().toISOString();
+  if(n.src==='cuenta'){var patch={status:status,resolvedAt:at};if(amount)patch.accepted=amount;await CotizadorAccount.tracking.resolve(n.token,n.id,patch);}
+  else await linkApi('resolveNotice',{id:n.id,status:status,amount:amount||0});
+  n.status=status;n.resolvedAt=at;if(amount)n.accepted=amount;saveCache();renderNotices();trackSoon();
 }
 function noticeClient(n){var c=n.clientId&&state.clients.find(function(x){return x.id===n.clientId;});return c?c.name:n.client;}
 function reviewNotice(n){
@@ -2091,6 +2302,7 @@ function reviewNotice(n){
     if(al.left>0)pv.appendChild(el('p',{class:'err',text:'Supera lo que debe por '+money(al.left)+'.'}));}
   a.oninput=preview;preview();
   var rec=n.receipt&&safeUrl(n.receipt.url)?el('a',{class:'btn sm',href:n.receipt.url,target:'_blank',rel:'noopener',text:'Ver comprobante'}):null;
+  if(!rec&&n.receipt&&n.receipt.data){rec=el('button',{type:'button',class:'btn sm',text:'Ver comprobante'});rec.onclick=function(){openDataUrl(n.receipt.data);};}
   var rej=el('button',{type:'button',class:'linkbtn',text:'Rechazar este pago'});
   rej.onclick=function(){armConfirm(rej,'rj'+n.id,'Tocá de nuevo: el cliente va a ver «No se pudo confirmar»',async function(){$('genDlg').close();try{await setNotice(n,'rechazado');toast('Pago rechazado');}catch(e){toast('No se pudo guardar. Revisá la conexión.');}});};
   var man=el('button',{type:'button',class:'linkbtn',text:'Ya lo registré a mano'});
@@ -2111,7 +2323,8 @@ function reviewNotice(n){
 // --- link de seguimiento para el cliente (solo lectura, lo sirve el script de Google) ---
 function newToken(){var a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',b=new Uint8Array(28),s='';crypto.getRandomValues(b);for(var i=0;i<b.length;i++)s+=a[b[i]%62];return s;}
 function trackUrl(c){
-  var m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/.exec(gas.url),s=m?m[1]:encodeURIComponent(gas.url);
+  if(!gas)return 'https://cotizador.quiron3d.com/pedido#c='+c.token;
+  var g=linkGas(),m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/.exec(g.url),s=m?m[1]:encodeURIComponent(g.url);
   return 'https://cotizador.quiron3d.com/pedido#s='+s+'&c='+c.token;
 }
 async function clientWithToken(name,fresh){
@@ -2121,14 +2334,15 @@ async function clientWithToken(name,fresh){
   return writeClient(c);
 }
 async function shareLink(name){
-  if(!gas){toast('El link de seguimiento necesita el cotizador conectado a tu Google.',5000);return;}
-  if(clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
-  if(scriptVersion<4){toast('Actualizá la conexión de tu planilla para compartir enlaces con la protección de privacidad nueva.',9000);openGoogle();return;}
+  if(!linkReady()){toast('El link de seguimiento necesita tu cuenta de Google (Mis datos › Iniciar sesión con Google).',6000);return;}
+  if(gas&&clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  if(gas&&scriptVersion<4){toast('Actualizá la conexión de tu planilla para compartir enlaces con la protección de privacidad nueva.',9000);openGoogle();return;}
   if(state.clients.filter(function(x){return normName(x.name)===normName(name);}).length>1){toast('Hay clientes con el mismo nombre. Diferencialos en la agenda antes de compartir un enlace.',9000);return;}
   var c;try{c=await clientWithToken(name);}catch(e){toast('No se pudo crear el link. Revisá la conexión.');return;}
   if(c.localOnly){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
   var legacy=state.orders.filter(function(o){return !o.clientId&&normName(o.client)===normName(c.name);});
   if(legacy.length){if(!await ask('Vincular pedidos anteriores',['Hay '+legacy.length+' pedidos antiguos sin cliente vinculado. Confirmá que pertenecen a '+c.name+' antes de incluirlos en su enlace.'],'Vincular pedidos'))return;try{for(var o of legacy)await writeOrder(o.id,orderBody(Object.assign({},o,{clientId:c.id})));}catch(e){toast('No se pudieron vincular todos los pedidos. Revisá la conexión antes de compartir.',9000);return;}}
+  if(!gas){mirrorSoon(0);if(!await trackFlush())toast(track.denied?'Falta activar los links en Firebase (regla «tracking»). Hasta entonces el link no abre.':'No se pudo publicar la página del cliente. Revisá la conexión: el link puede mostrar datos viejos hasta que se publique.',10000);}
   var inp=el('input',{id:'lk-u',type:'text',readonly:'readonly'}),warn=el('p',{class:'err',hidden:'hidden'});
   var copy=el('button',{type:'button',class:'btn sm',text:'Copiar link'}),open=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Ver como el cliente'}),wa=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Mandar por WhatsApp'});
   var regen=el('button',{type:'button',class:'linkbtn',text:'Cambiar el link (el anterior deja de andar)'});
@@ -2137,11 +2351,11 @@ async function shareLink(name){
     wa.href='https://wa.me/'+(num.length>=8?num:'')+'?text='+encodeURIComponent('Hola '+first+'! Acá podés ver tus pedidos, en qué etapa está cada uno y tus pagos: '+u);}
   fill();
   copy.onclick=function(){inp.select();(navigator.clipboard?navigator.clipboard.writeText(inp.value):Promise.reject()).then(function(){toast('Link copiado');},function(){try{document.execCommand('copy');toast('Link copiado');}catch(e){}});};
-  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
+  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();if(!gas)await trackFlush();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
   ask('Link de seguimiento de '+c.name,['Mandale este link y va a ver solo sus pedidos: piezas, precios, etapa, entrega y pagos. No ve costos, tus notas ni otros clientes, y no puede cambiar nada. Se actualiza cuando guardás cambios.',
     el('div',{class:'box'},[inp]),el('div',{class:'cfa',style:'margin-top:10px'},[copy,wa,open]),warn,el('div',{style:'margin-top:10px'},[regen])],'Listo').then(function(){$('genCancel').hidden=false;});
   $('genCancel').hidden=true;
-  fetch(gas.url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
+  if(gas)fetch(gas.url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
 }
 $('cfLink').onclick=function(){var o=resOrders[0];if(o)shareLink(o.client);};
 
@@ -2149,12 +2363,12 @@ $('cfLink').onclick=function(){var o=resOrders[0];if(o)shareLink(o.client);};
 function receiptField(id){
   var f=el('input',{id:id,type:'file',accept:'image/*,application/pdf'});
   var wrap=el('div',{class:'f wide'},[el('label',{for:id,text:'Comprobante (opcional)'}),f,
-    el('p',{class:'hint',style:'font-size:12px;margin-top:4px',text:gas?'Foto o PDF. Se guarda en tu Drive.':'Para guardar comprobantes conectá tu Google.'})]);
-  if(!gas)f.disabled=true;return {node:wrap,input:f};
+    el('p',{class:'hint',style:'font-size:12px;margin-top:4px',text:driveReady()?'Foto o PDF. Se guarda en tu Drive.':accountProfile?'Para guardar comprobantes, dale permiso de Drive desde Mi cuenta.':'Para guardar comprobantes conectá tu Google.'})]);
+  if(!driveReady())f.disabled=true;return {node:wrap,input:f};
 }
 async function uploadReceipt(file,client,date){
-  if(!gas||!file)return null;if(file.size>UP_MAX)throw {code:'grande'};
-  var r=await api('upload',{name:'Comprobante '+client+' '+date+' – '+file.name,mime:file.type||mimeOf(file),b64:await toB64(file)});
+  if(!driveReady()||!file)return null;if(file.size>UP_MAX)throw {code:'grande'};
+  var r=await driveUpload(file,'Comprobante '+client+' '+date+' – '+file.name,file.type||mimeOf(file));
   return {name:file.name,url:r.url};
 }
 /* Pagos de varios pedidos, juntando las partes de un mismo pago repartido. Más nuevo primero. */
@@ -2508,7 +2722,7 @@ function renderClients(){
     var acts=el('div',{class:'ca'});
     if(os.length){var vb=el('button',{type:'button',class:'btn sm',text:'Ver pedidos'});vb.onclick=function(){setView('orders');state.oquery=c.name;$('oq').value=c.name;setFilter('all');$('orders-title').scrollIntoView({behavior:'smooth'});};acts.appendChild(vb);}
     var wa=(c.whatsapp||'').replace(/\D/g,'');if(wa.length>=8)acts.appendChild(el('a',{class:'btn sm',href:'https://wa.me/'+wa,target:'_blank',rel:'noopener',text:'WhatsApp'}));
-    if(gas&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){shareLink(c.name);};acts.appendChild(lb);}
+    if(linkReady()&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){shareLink(c.name);};acts.appendChild(lb);}
     if(canWrite){var eb=iconBtn('','Editar a '+c.name,'edit');eb.onclick=function(){editClient(c);};
       var db_=iconBtn('del','Borrar a '+c.name+' de la agenda','del');db_.onclick=function(){armConfirm(db_,c.id,'Tocá de nuevo para borrar a '+c.name+' (sus pedidos no se borran)',function(){removeClient(c);});};
       acts.appendChild(eb);acts.appendChild(db_);}
@@ -2891,7 +3105,7 @@ function validateBackup(data){
   if(!text(data.exportedAt))return invalid;
   var keys=['materials','printers','quotes','orders','clients','expenses','inventory'];
   for(var k of keys){var rows=data[k];if(rows===undefined)continue;if(!Array.isArray(rows))return invalid;var ids=new Set();for(var row of rows){if(!object(row)||typeof row.id!=='string'||!row.id||ids.has(row.id))return 'La copia tiene registros inválidos o repetidos. No se cambió ningún dato.';ids.add(row.id);}}
-  if(data.taller!==undefined){if(!object(data.taller)||!texts(data.taller,['bizName','bizContact','payInfo'])||!numbers(data.taller,Object.keys(T_DEFAULT).filter(function(k){return !['bizName','bizContact','payInfo'].includes(k);}))||data.taller.profileReady!==undefined&&typeof data.taller.profileReady!=='boolean')return 'La configuración de taller de la copia no es válida.';}
+  if(data.taller!==undefined){if(!object(data.taller)||!texts(data.taller,['bizName','bizContact','payInfo','gcalCal'])||!numbers(data.taller,Object.keys(T_DEFAULT).filter(function(k){return !['bizName','bizContact','payInfo','gcalCal'].includes(k);}))||data.taller.profileReady!==undefined&&typeof data.taller.profileReady!=='boolean')return 'La configuración de taller de la copia no es válida.';}
   for(var m of data.materials||[])if(typeof m.name!=='string'||!m.name.trim()||!texts(m,['priceAt'])||!numbers(m,['kgPrice','density','stockLow']))return invalid;
   for(var prn of data.printers||[])if(typeof prn.name!=='string'||!prn.name.trim()||!numbers(prn,['watts','printerCost','lifeHours']))return invalid;
   for(var q of data.quotes||[]){if(typeof q.name!=='string'||!q.name.trim()||!object(q.form)||!texts(q,['material','materialId','printer','printerId','thumb','date','createdAt','updatedAt'])||!numbers(q.form,['grams','hours','minutes','postMin','extras','kgPrice','watts','kwh','printerCost','lifeHours','laborRate','failPct','marginPct','feePct','minPrice','roundTo','perPlate'])||!texts(q.form,['name','material','printer','materialId','printerId']))return 'Hay una pieza con un formato inválido.';if(q.attachments!==undefined&&(!Array.isArray(q.attachments)||!q.attachments.every(function(a){return object(a)&&texts(a,['name','url','id','kind','mime'])&&number(a.size,false);})))return invalid;}
@@ -3026,7 +3240,7 @@ function loadLocal(){
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();}
+function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();if(accountProfile&&typeof mirrorSoon==='function'){mirrorSoon();trackSoon();gcalSoon();renderGoogleNotice();}}
 
 buildTaller();renderAll();
 
@@ -3095,15 +3309,18 @@ async function connect(c,quiet){
     throw {msg:msg};
   }
 }
-function openGoogle(){if(accountProfile){toast('Cerrá sesión de tu cuenta para usar la conexión con una planilla.');return;}var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':cloud==='offline'?'Sin conexión en este momento.':'Hay cambios pendientes de sincronizar.'):'Tu conexión existente con una planilla es opcional.';$('c-serverUpdate').hidden=!gas||scriptVersion>=4;$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();}
+function openGoogle(){if(accountProfile){var a=loadCfg()||{};$('c-url').value=a.url||'';$('c-key').value=a.key||'';$('c-status').textContent=a.url?'Conectada: con tu cuenta abierta, se copian a esta planilla tus clientes, pedidos y pagos.':'Pegá la URL y la clave de tu script. Tus datos siguen guardándose en tu cuenta y se copian también a la planilla.';$('c-serverUpdate').hidden=true;$('c-off').hidden=!a.url;$('c-dev').hidden=true;$('cloudDlg').showModal();return;}var c=gas||loadCfg()||{};$('c-url').value=c.url||'';$('c-key').value=c.key||'';$('c-status').textContent=gas?(cloud==='ok'?'Conectado.':cloud==='offline'?'Sin conexión en este momento.':'Hay cambios pendientes de sincronizar.'):'Tu conexión existente con una planilla es opcional.';$('c-serverUpdate').hidden=!gas||scriptVersion>=4;$('c-off').hidden=!gas;$('c-dev').hidden=!gas;$('cloudDlg').showModal();}
 $('openCloud').onclick=function(){if(gas)openGoogle();else openStorage();};
 $('storageGoogle').onclick=function(){$('storageDlg').close();openGoogle();};
 $('c-on').onclick=async function(){
   var context=workspaceEpoch;
-  if(accountProfile){$('c-status').textContent='Cerrá la sesión de tu cuenta antes de cambiar a la conexión con una planilla.';return;}
   var url=$('c-url').value.trim(),key=$('c-key').value;
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){$('c-status').textContent='La URL tiene que ser la de la implementación y terminar en /exec.';return;}
   if(!key){$('c-status').textContent='Poné la clave.';return;}
+  if(accountProfile){$('c-on').disabled=true;$('c-status').textContent='Conectando…';
+    try{await mirrorCall('ping',null,{url:url,key:key});saveCfg({url:url,key:key});mirror.ver=0;mirror.warned=false;$('cloudDlg').close();$('filesHint').textContent='Los archivos se guardan en tu Drive al agregar la pieza a la lista (hasta 15 MB cada uno).';renderAll();renderAccount(accountSyncState||{user:accountProfile,pending:0});mirrorSoon(0);mirrorNotices(true);toast('Planilla conectada. Se están copiando tus datos; el link para el cliente ya está disponible.',8000);}
+    catch(e){$('c-status').textContent=e&&e.code==='clave'?'La clave no coincide con la del script.':'No pude conectar con el script. Revisá la URL y que esté implementado con acceso para «Cualquier usuario».';}
+    $('c-on').disabled=false;return;}
   var had=state.list.length||state.orders.length,local={list:state.list,orders:state.orders,clients:state.clients,expenses:state.expenses};
   $('c-on').disabled=true;$('c-status').textContent='Conectando…';
   try{
@@ -3117,7 +3334,7 @@ $('c-on').onclick=async function(){
   }catch(e){$('c-status').textContent=e.msg||'No pude conectar.';}
   $('c-on').disabled=false;
 };
-$('c-off').onclick=function(){try{localStorage.removeItem(CACHE_KEY);localStorage.removeItem(THUMB_KEY);}catch(e){}saveCfg(null);gas=null;cloud='local';$('cloudDlg').close();loadLocal();refreshAlert();$('filesHint').textContent='Conectá tu Google para guardar los archivos en tu Drive.';toast('Desconectado. Ahora se guarda solo en este navegador.');};
+$('c-off').onclick=function(){if(accountProfile){saveCfg(null);$('cloudDlg').close();renderAll();renderAccount(accountSyncState||{user:accountProfile,pending:0});toast('Planilla desconectada. Tus datos siguen en tu cuenta.');return;}try{localStorage.removeItem(CACHE_KEY);localStorage.removeItem(THUMB_KEY);}catch(e){}saveCfg(null);gas=null;cloud='local';$('cloudDlg').close();loadLocal();refreshAlert();$('filesHint').textContent='Conectá tu Google para guardar los archivos en tu Drive.';toast('Desconectado. Ahora se guarda solo en este navegador.');};
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&gas&&!oDraft&&!state.editingId&&Date.now()-lastLoad>60000)connect(gas,true).catch(function(){});});
 // cada 5 minutos, si la app está a la vista y no estás editando, trae lo nuevo (por ejemplo, avisos de pago)
 setInterval(function(){if(document.visibilityState==='visible'&&gas&&!oDraft&&!state.editingId&&!$('genDlg').open&&Date.now()-lastLoad>290000)connect(gas,true).catch(function(){});},60000);
@@ -3162,6 +3379,8 @@ function renderAccount(info){
   $('accountSignIn').hidden=!!info.user;$('accountSignOut').hidden=!info.user;
   $('accountStatus').textContent=info.user?(info.user.email||'Cuenta Google')+' · '+state.orders.length+' pedidos · '+(info.error|| (info.pending?info.pending+' cambios pendientes':'Sin cambios pendientes')):gas?'Todavía no iniciaste sesión en una cuenta. Ahora guardás en tu planilla conectada.':'Todavía no iniciaste sesión en una cuenta. Ahora guardás en este dispositivo.';
   $('accountPreviousOffer').hidden=!info.user;
+  $('accountSheet').hidden=!info.user;renderGooglePerms();var sheet=info.user&&mirrorCfg();$('accountSheetBtn').textContent=sheet?'Ver conexión con mi planilla':'Conectar mi planilla';
+  $('accountSheetText').textContent=sheet?'Conectada. Tus pedidos se copian también a tu planilla, y se guardan archivos en Drive y entregas en Calendar.':'Opcional. El link para el cliente ya funciona con tu cuenta. La planilla solo hace falta para guardar archivos en Drive y entregas en Calendar.';
   $('accountNotice').hidden=!info.user||!info.error&&!info.pending;
   $('accountNoticeText').textContent=info.error||(info.pending+' cambios guardados aquí, pendientes de sincronizar con tu cuenta.');
   $('accountRetry').textContent=accountConflictResolve?'Revisar cambios':'Reintentar';refreshAlert();
@@ -3175,13 +3394,14 @@ async function resetAccountScope(profile){
     await CotizadorStore.mergeQueue(accountProfile.uid,CotizadorStore.diff(accountIncomingBase||localBase||{},localData()));
   }
   connectionEpoch++;draftReady=false;draftSignature='';draftFilesSignature='';document.querySelectorAll('dialog[open]').forEach(function(d){d.close();});
+  if(window.CotizadorGoogle&&CotizadorGoogle.owner()!==(profile?profile.uid:''))CotizadorGoogle.forget(profile?profile.uid:'');
   accountProfile=profile;gas=null;cloud='local';accountIncomingBase=null;localConflict=null;localQueue=Promise.resolve();localSaving=0;localRevision=0;
   LS_KEY=profile?'quiron-cotizador-3d-cuenta-'+profile.uid:DEFAULT_LS_KEY;BK_KEY=profile?'quiron-cotizador-3d-copia-cuenta-'+profile.uid:'quiron-cotizador-3d-copia';
   msgOrder=null;budgetUrl=null;catUrl=null;resShot=null;resOrders=[];$('msgText').value='';['budgetImg','resImg','catImg'].forEach(function(id){$(id).removeAttribute('src');});
   state.t=clone(T_DEFAULT);state.mats=clone(MAT_DEFAULT);state.printers=clone(PRN_DEFAULT);state.q=clone(Q_EMPTY);draftQuoteId=null;quoteSaving=false;state.list=[];state.orders=[];state.clients=[];state.expenses=[];state.inventory=[];state.notices=[];state.editingId=null;state.sel={};oDraft=null;resetFiles();
   $('snack').hidden=true;clearTimeout(snackT);state.query='';state.oquery='';state.ofilter='active';state.statFilter='';state.orderMonth='';state.month=null;$('q').value='';$('oq').value='';$('pvImg').removeAttribute('src');$('msgWa').href='#';
   $('c-url').value='';$('c-key').value='';$('oform').hidden=true;$('localNotice').hidden=true;$('syncNotice').hidden=true;$('draftNotice').hidden=true;
-  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;return localData();
+  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;mirror.ver=0;mirror.warned=false;mirror.notices=[];track.notices=[];track.denied=false;mirrorSoon(3000);mirrorNotices(true);trackSoon(3000);gcalSoon(4000);renderGoogleNotice();if(profile&&gsync.askAfterSignIn&&window.CotizadorGoogle&&CotizadorGoogle.configured()&&!CotizadorGoogle.status().asked){gsync.askAfterSignIn=false;setTimeout(openGoogleIntro,800);}else gsync.askAfterSignIn=false;setTimeout(function(){trackNotices(true);},2500);if(mirrorCfg())$('filesHint').textContent='Los archivos se guardan en tu Drive al agregar la pieza a la lista (hasta 15 MB cada uno).';return localData();
 }
 async function previousAccountData(refresh){
   var cfg=loadCfg(),memory=accountSource&&!refresh?clone(accountSource):null,cached=null,disk=null,thumbs={},warning=false;
@@ -3248,6 +3468,17 @@ var accountHooks={
 };
 $('accountCopy').onclick=function(){$('accountDlg').close();openStorage();};
 $('accountScript').onclick=function(){$('accountDlg').close();openGoogle();};
+$('permBtn').onclick=function(){askGooglePerms();};
+$('gNoticeBtn').onclick=function(){var s=CotizadorGoogle.status();if(s.drive&&s.calendar||s.asked&&(s.drive||s.calendar)&&!googleMissing().length)CotizadorGoogle.renew().then(function(){renderGoogleNotice();gcalSoon(0);},function(){toast('No se pudo reconectar con Google.');});else askGooglePerms();};
+$('gNoticeHide').onclick=function(){try{sessionStorage.setItem('quiron-cotizador-3d-google-oculto','1');}catch(e){}$('gNotice').hidden=true;};
+function openGoogleIntro(){
+  ask('Guardar también en tu Google',['Para que el cotizador trabaje solo, Google te va a pedir dos permisos:',
+    el('p',null,[el('b',{text:'Drive: '}),'guarda tus archivos de impresión (STL, 3MF) y los comprobantes de pago en una carpeta «Cotizador 3D». Solo ve los archivos que crea el cotizador, nunca el resto de tu Drive.']),
+    el('p',null,[el('b',{text:'Calendar: '}),'crea un calendario «Cotizador 3D» con las fechas de entrega de tus pedidos y las actualiza si cambian. No toca tus otros calendarios.']),
+    'Podés aceptar los dos, uno o ninguno. Si no das alguno, solo esa parte no funciona y te lo vamos a avisar.',
+    el('p',null,[el('a',{href:'/privacidad#google',target:'_blank',rel:'noopener',text:'Cómo usamos tus datos de Google'})])],'Dar permisos',{cancel:'Ahora no'}).then(function(ok){if(ok)askGooglePerms();else renderGoogleNotice();});
+}
+$('accountSheetBtn').onclick=function(){$('accountDlg').close();openGoogle();};
 $('openAccount').onclick=async function(){renderAccount(accountSyncState||{user:accountProfile,pending:0});$('accountDlg').showModal();if(!accountProfile&&CotizadorAccount.warmup){$('accountSignIn').disabled=true;$('accountStatus').textContent='Preparando el acceso con Google…';try{await CotizadorAccount.warmup();$('accountStatus').textContent='Listo para iniciar sesión con Google.';}catch(e){$('accountStatus').textContent='No se pudo conectar con Google. Podés usar el guardado en esta PC.';}finally{$('accountSignIn').disabled=false;}}};
 $('storageAccountSignIn').onclick=function(){$('storageDlg').close();$('openAccount').click();};
 $('accountRecoverImages').onclick=async function(){
@@ -3258,7 +3489,7 @@ $('accountRecoverImages').onclick=async function(){
   }catch(e){toast('No se pudieron consultar las imágenes anteriores. No se modificaron tus pedidos; revisá la conexión y reintentá.',10000);}finally{$('accountImport').disabled=false;$('accountRecoverImages').disabled=false;}
 };
 $('accountImport').onclick=async function(){var context=workspaceEpoch,user=accountProfile;$('accountImport').disabled=true;try{var source=await previousAccountData(true);if(context!==workspaceEpoch)return;var before=localData(),merged=await chooseAccountImport(user,before,source,false);if(context!==workspaceEpoch||!merged)return;applyLocal(CotizadorStore.merge(before,merged,localData(),false));if(await saveLocal()){renderAccount(accountSyncState||{user:user,pending:CotizadorAccount.pending});toast('Los datos anteriores se agregaron. Se sincronizan con tu cuenta; esperá a que no haya cambios pendientes.',8000);}}catch(e){toast(e.code==='conflict'?'Un registro cambió en la cuenta mientras elegías. Tu copia se conserva; volvé a revisar los datos anteriores.':'No se pudieron recuperar los datos anteriores. La copia original se conserva; revisá la conexión y volvé a intentar.',10000);}finally{$('accountImport').disabled=false;}};
-$('accountSignIn').onclick=async function(){accountSource=localData();$('accountSignIn').disabled=true;$('accountSignIn').textContent='Conectando…';try{var login=CotizadorAccount.signIn();await Promise.all([login,!gas?saveLocal(true):Promise.resolve()]);}catch(e){toast(e.code==='auth/unauthorized-domain'?'Esta dirección de prueba no está autorizada para iniciar sesión. Usá cotizador.quiron3d.com.':'No se pudo iniciar sesión. Podés seguir usando y guardando tus datos en este dispositivo.',8000);}finally{$('accountSignIn').disabled=false;$('accountSignIn').textContent='Iniciar sesión con Google';}};
+$('accountSignIn').onclick=async function(){gsync.askAfterSignIn=true;accountSource=localData();$('accountSignIn').disabled=true;$('accountSignIn').textContent='Conectando…';try{var login=CotizadorAccount.signIn();await Promise.all([login,!gas?saveLocal(true):Promise.resolve()]);}catch(e){toast(e.code==='auth/unauthorized-domain'?'Esta dirección de prueba no está autorizada para iniciar sesión. Usá cotizador.quiron3d.com.':'No se pudo iniciar sesión. Podés seguir usando y guardando tus datos en este dispositivo.',8000);}finally{$('accountSignIn').disabled=false;$('accountSignIn').textContent='Iniciar sesión con Google';}};
 $('accountSignOut').onclick=async function(){clearTimeout(tT);Object.values(lT).forEach(clearTimeout);await saveLocal();if(CotizadorAccount.pending&&!await ask('Cerrar sesión con cambios pendientes',['Los cambios quedan guardados en este dispositivo para cuando vuelvas a entrar con esta misma cuenta.'],'Cerrar sesión'))return;await CotizadorAccount.signOut();};
 $('accountRetry').onclick=async function(){if(accountConflictResolve){var resolve=accountConflictResolve;accountConflictResolve=null;var keep=await ask('Revisar cambios de tu cuenta',['Estos registros cambiaron también en otro dispositivo. Los demás datos se conservan.'],'Conservar mis cambios',{cancel:'Usar la versión de la cuenta'});resolve(keep);}else try{await CotizadorAccount.retry();}catch(e){toast('No se pudo conectar. Los cambios pendientes siguen guardados aquí.',8000);}};
 async function startWorkspace(){
