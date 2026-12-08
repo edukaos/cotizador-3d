@@ -146,13 +146,13 @@ test('an already signed-in account can recover current script orders and explici
   let loads=0;
   try{
     await desktop.context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/previous/exec',key:'test'}));localStorage.setItem('quiron-cotizador-3d-cache',JSON.stringify(data));},remote);
-    await desktop.page.route('https://script.google.com/**',route=>{const req=JSON.parse(route.request().postData());if(req.action==='thumbs')return route.fulfill({json:{ok:true,thumbs:{}}});loads++;return route.fulfill({json:{ok:true,config:{settings:previous.t,materials:previous.mats,printers:previous.printers},quotes:previous.list,orders:previous.orders,clients:previous.clients,expenses:[]}});});
+    await desktop.page.route('https://script.google.com/**',route=>{const req=JSON.parse(route.request().postData());if(req.action==='thumbs')return route.fulfill({json:{ok:true,thumbs:{}}});if(req.action!=='load')return route.fulfill({json:{ok:true}});loads++;return route.fulfill({json:{ok:true,config:{settings:previous.t,materials:previous.mats,printers:previous.printers},quotes:previous.list,orders:previous.orders,clients:previous.clients,expenses:[]}});});
     await desktop.page.reload();await readyOrders(desktop.page,6);await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountImport').click();
     await desktop.page.locator('#genDlg').waitFor({state:'visible'});
     cloud.records['orders:cloud-only']={group:'orders',id:'cloud-only',value:{id:'cloud-only',client:'Creado mientras elijo',status:'Presupuesto',items:[],payments:[]}};await readyOrders(desktop.page,7);
     await desktop.page.locator('#genBody input[type=checkbox]').check();await desktop.page.locator('#genOk').click();
     await readyOrders(desktop.page,11);await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
-    assert.equal(loads,1);assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Cambio anterior que quiero recuperar');
+    assert.equal(loads,2);assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Cambio anterior que quiero recuperar');
     assert.equal(Object.values(cloud.records).filter(x=>x.group==='orders'&&!x.deleted).length,11);assert.ok(cloud.records['orders:cloud-only']);
     assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cache')).orders.length),6);
     assert.deepEqual(desktop.errors,[]);
@@ -305,3 +305,34 @@ test('security: saving an open stale order requires an explicit choice after ano
     await desktop.page.locator('#oSave').click();await desktop.page.locator('#o-err').waitFor({state:'visible'});assert.match(await desktop.page.locator('#o-err').textContent(),/cambió en otro dispositivo/);assert.equal(cloud.records['orders:order-0'].value.notes,'Cambio celular');assert.deepEqual(desktop.errors,[]);assert.deepEqual(mobile.errors,[]);
   }finally{await desktop.context.close();await mobile.context.close();}
 });
+
+test('with the account open, the connected sheet keeps the client tracking link and payment notices up to date',async()=>{
+  const remote=withOrders(2);remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'}];remote.orders[0].clientId='cli-0';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const sheet={orders:{},clients:{},config:{},deleted:[]};
+  try{
+    await desktop.context.addInitScript(()=>{localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/sheet/exec',key:'test'}));});
+    await desktop.page.route('https://script.google.com/**',route=>{
+      if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,avisos:1,version:4}});
+      const req=JSON.parse(route.request().postData());
+      if(req.action==='load')return route.fulfill({json:{ok:true,quotes:[],orders:[],clients:[],expenses:[],config:{},notices:[{id:'av1',clientId:'cli-0',client:'Cliente 0',amount:1000,date:'2026-12-08',status:'pendiente',at:'2026-12-08T10:00:00Z'}],version:4}});
+      if(req.action==='saveOrder')sheet.orders[req.id]=req.data;else if(req.action==='saveClient')sheet.clients[req.id]=req.data;else if(req.action==='saveConfig')sheet.config[req.name]=req.value;else if(/^delete/.test(req.action))sheet.deleted.push(req.id);
+      return route.fulfill({json:{ok:true}});
+    });
+    await desktop.page.reload();await readyOrders(desktop.page,2);
+    await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden);
+    assert.match(await desktop.page.locator('#notices').textContent(),/Cliente 0 avisó un pago/);
+    await expectEventually(()=>Object.keys(sheet.orders).length===2&&!!sheet.clients['cli-0']&&!!sheet.config.settings);
+    const o0=cloud.records['orders:order-0'];cloud.records['orders:order-0']=Object.assign({},o0,{value:Object.assign({},o0.value,{payments:[{date:'2026-12-08',amount:500,note:'Seña'}]})});
+    await expectEventually(()=>(sheet.orders['order-0'].payments||[]).length===1);
+    cloud.records['orders:order-1']=Object.assign({},cloud.records['orders:order-1'],{value:null,deleted:true});
+    await expectEventually(()=>sheet.deleted.includes('order-1'));
+    await desktop.page.locator('#nav-clients').click();
+    await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
+    await desktop.page.locator('#lk-u').waitFor({state:'visible'});
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#s=sheet&c=abcdefghijklmnopqrstuvwxyz12');
+    assert.equal(await desktop.page.getByRole('link',{name:'Mandar por WhatsApp'}).count(),1);
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
+async function expectEventually(fn,ms=10000){const end=Date.now()+ms;while(Date.now()<end){if(fn())return;await new Promise(r=>setTimeout(r,100));}assert.fail('timed out');}
