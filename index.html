@@ -651,6 +651,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <p class="err" id="cOld" hidden>Para que la agenda quede guardada en tu Google, actualizá el script (Codigo.gs). Mientras tanto queda solo en este navegador.</p>
     <div class="ctools"><label for="cq" class="sr">Buscar cliente</label><input id="cq" class="search" type="search" placeholder="Buscar nombre, contacto o dirección"></div>
     <div class="sugg" id="cImport" hidden><span id="cImportTxt"></span><button type="button" class="btn sm" id="cImportBtn">Agregarlos</button></div>
+    <div class="sugg" id="cLink" hidden><span id="cLinkTxt"></span><button type="button" class="btn sm" id="cLinkBtn">Vincular pedidos</button></div>
     <div class="clist" id="cList"></div>
     <div class="empty" id="cEmpty" hidden><strong>Todavía no hay clientes</strong>Agregá uno con «Nuevo cliente» o se van sumando al guardar pedidos.</div>
   </section>
@@ -2685,6 +2686,30 @@ async function editClient(c){
     try{await writeOrder(o.id,orderBody(Object.assign({},o,{client:d.name,clientId:d.id})));n++;}catch(e){}}
   toast(!c?'«'+d.name+'» agregado a tu agenda':renamed&&n?'Cliente guardado. Nombre cambiado en '+n+(n===1?' pedido':' pedidos')+'.':'Cliente guardado');
 }
+/* Pedidos antiguos sin id de cliente: el link del cliente (script v4) solo muestra los vinculados.
+   Se ofrecen solo los que coinciden por nombre con un único cliente de la agenda; los nombres repetidos quedan afuera. */
+function legacyGroups(){
+  var groups=[];
+  state.clients.forEach(function(c){var k=normName(c.name);if(!k||state.clients.filter(function(x){return normName(x.name)===k;}).length>1)return;
+    var os=state.orders.filter(function(o){return !o.clientId&&normName(o.client)===k;});if(os.length)groups.push({client:c,orders:os});});
+  return groups;
+}
+function renderLegacyLinks(){
+  var groups=canWrite?legacyGroups():[],n=groups.reduce(function(a,g){return a+g.orders.length;},0);
+  $('cLink').hidden=!n;if(!n)return;
+  $('cLinkTxt').textContent=n+(n===1?' pedido antiguo no está vinculado a su cliente':' pedidos antiguos no están vinculados a su cliente')+'. Vinculalos para que aparezcan en el link de seguimiento.';
+  $('cLinkBtn').onclick=async function(){
+    var context=workspaceEpoch,gs=legacyGroups();if(!gs.length)return;
+    var lines=gs.map(function(g){return g.client.name+': '+g.orders.length+(g.orders.length===1?' pedido':' pedidos');});
+    if(!await ask('Vincular pedidos anteriores',['Estos pedidos tienen el mismo nombre que un cliente de tu agenda. Confirmá que son de esas personas antes de vincularlos:',el('ul',{style:'margin:6px 0 0;padding-left:20px;font-size:14px'},lines.map(function(t){return el('li',{text:t});}))],'Vincular pedidos'))return;
+    $('cLinkBtn').disabled=true;var done=0,fail=0;
+    for(var i=0;i<gs.length&&context===workspaceEpoch;i++)for(var j=0;j<gs[i].orders.length&&context===workspaceEpoch;j++){var o=gs[i].orders[j];
+      try{await writeOrder(o.id,orderBody(Object.assign({},o,{clientId:gs[i].client.id})));done++;}catch(e){fail++;}}
+    $('cLinkBtn').disabled=false;
+    toast(fail?done+' vinculados. '+fail+' no se pudieron vincular: revisá la conexión y probá de nuevo.':done+(done===1?' pedido vinculado':' pedidos vinculados'),fail?9000:4000);
+    renderClients();
+  };
+}
 function renderClients(){
   if(activeView!=='clients')return;
   var q=normName($('cq').value),box=$('cList');box.innerHTML='';$('cOld').hidden=!(gas&&clientsOld);
@@ -2712,6 +2737,7 @@ function renderClients(){
   $('cImportBtn').onclick=async function(){$('cImportBtn').disabled=true;var n=0;
     for(var i=0;i<miss.length;i++){if(findClient(miss[i].name))continue;try{await writeClient(Object.assign({name:miss[i].name},contactToClient(miss[i].contact)));n++;}catch(e){}}
     $('cImportBtn').disabled=false;toast(n+(n===1?' cliente agregado':' clientes agregados'));};
+  renderLegacyLinks();
 }
 $('cq').addEventListener('input',renderClients);
 $('newClient').onclick=function(){editClient(null);};
