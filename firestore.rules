@@ -4,5 +4,30 @@ service cloud.firestore {
     match /users/{userId}/records/{recordId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+    // Link de seguimiento del cliente: una página por token largo y al azar.
+    // Cualquiera con el link la puede leer (get), nadie puede listar los links, y solo el dueño la escribe.
+    match /tracking/{token} {
+      allow get: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'v', 'data', 'at']);
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'v', 'data', 'at']);
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      // «Avisar un pago» desde el link: el cliente crea el aviso, solo el dueño lo ve y lo acepta o rechaza.
+      match /notices/{noticeId} {
+        allow create: if exists(/databases/$(database)/documents/tracking/$(token))
+          && request.resource.data.keys().hasOnly(['amount', 'note', 'date', 'at', 'status', 'mime', 'receipt'])
+          && request.resource.data.status == 'pendiente'
+          && request.resource.data.amount is int && request.resource.data.amount > 0 && request.resource.data.amount <= 100000000
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200
+          && request.resource.data.date is string && request.resource.data.date.size() <= 10
+          && request.resource.data.at is string && request.resource.data.at.size() <= 40
+          && request.resource.data.mime in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+          && request.resource.data.receipt is string && request.resource.data.receipt.size() <= 750000;
+        allow read, update, delete: if request.auth != null
+          && get(/databases/$(database)/documents/tracking/$(token)).data.uid == request.auth.uid;
+      }
+    }
   }
 }

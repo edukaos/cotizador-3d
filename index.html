@@ -746,7 +746,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <button type="button" class="btn" id="accountSignOut" hidden>Cerrar sesión</button>
     <div class="data-copy-section"><strong>Copia en tu computadora</strong><p class="hint">Guardá una copia adicional o recuperá un archivo anterior.</p><button type="button" class="btn" id="accountCopy">Guardar o restaurar una copia</button></div>
     <details id="accountAdvanced"><summary>Conexión con planilla · avanzado</summary><p class="hint">Tu script de Google sigue siendo un modo de guardado separado de esta cuenta.</p><button type="button" class="btn" id="accountScript">Ver conexión con mi planilla</button></details>
-    <div class="data-copy-section" id="accountSheet" hidden><strong>Tu planilla de Google</strong><p class="hint" id="accountSheetText"></p><button type="button" class="btn" id="accountSheetBtn">Conectar mi planilla</button></div>
+    <div class="data-copy-section" id="accountSheet" hidden><strong>Planilla de Google (opcional)</strong><p class="hint" id="accountSheetText"></p><button type="button" class="btn" id="accountSheetBtn">Conectar mi planilla</button></div>
     <div id="accountPreviousOffer" class="dsec" hidden>
       <strong>¿Faltan pedidos que tenías antes?</strong>
       <p class="hint">Podés agregar los datos del guardado anterior de esta computadora o de tu planilla. Las copias originales se conservan.</p>
@@ -1408,13 +1408,13 @@ async function runMirror(){
     function keep(){try{localStorage.setItem(key,JSON.stringify(sent));}catch(e){}}
     try{sent=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
     try{
-      var items=mirrorItems(),seen={},calChanged=false;
+      var items=mirrorItems(),seen={},calChanged=false,calPatch={};
       for(var i=0;i<items.length;i++){var it=items[i];seen[it.k]=1;var sig=it.sig||hashStr(JSON.stringify(it.p));if(sent[it.k]===sig)continue;
         var r=await mirrorCall(it.a,it.p,cfg);if(stale())return false;
         if(it.a==='saveOrder'){var cur=state.orders.find(function(o){return o.id===it.p.id;});
-          if(cur&&((r.calEventId||null)!==(cur.calEventId||null)||(r.calendarWarning||null)!==(cur.calendarPending||null))){cur.calEventId=r.calEventId||null;cur.calendarPending=r.calendarWarning||null;sig=hashStr(JSON.stringify(mirrorOrder(cur).p));calChanged=true;}}
+          if(cur&&((r.calEventId||null)!==(cur.calEventId||null)||(r.calendarWarning||null)!==(cur.calendarPending||null))){var fixed=Object.assign(clone(cur),{calEventId:r.calEventId||null,calendarPending:r.calendarWarning||null});calPatch[cur.id]={calEventId:fixed.calEventId,calendarPending:fixed.calendarPending};sig=hashStr(JSON.stringify(mirrorOrder(fixed).p));calChanged=true;}}
         sent[it.k]=sig;keep();}
-      if(calChanged&&!stale())saveLocal(true);
+      if(calChanged&&!stale()){await localQueue.catch(function(){});if(!stale()&&!localConflict){var any=false;state.orders=state.orders.map(function(o){var p=calPatch[o.id];if(!p)return o;any=true;return Object.assign({},o,p);});if(any)saveLocal(true);}}
       var del={c:'deleteClient',o:'deleteOrder',q:'deleteQuote'};
       for(var k of Object.keys(sent)){if(seen[k]||!del[k[0]])continue;await mirrorCall(del[k[0]],{id:k.slice(2)},cfg);if(stale())return false;delete sent[k];keep();}
       mirror.fail=0;return true;
@@ -1430,10 +1430,64 @@ async function runMirror(){
 async function mirrorFlush(){clearTimeout(mirror.t);if(mirror.run)await mirror.run.catch(function(){});return runMirror();}
 async function mirrorNotices(force){
   var cfg=mirrorCfg();if(!cfg||(!force&&Date.now()-mirror.noticesAt<60000))return;mirror.noticesAt=Date.now();
-  try{var r=await mirrorCall('load',null,cfg);if(mirrorCfg()!==null&&Array.isArray(r.notices)){state.notices=r.notices;renderNotices();}}catch(e){}
+  try{var r=await mirrorCall('load',null,cfg);if(mirrorCfg()!==null&&Array.isArray(r.notices)){mirror.notices=r.notices;mergeNotices();}}catch(e){}
 }
 setInterval(function(){mirrorNotices();},300000);
 window.addEventListener('focus',function(){mirrorNotices();});
+/* ================= página de seguimiento en la cuenta =================
+   Con la cuenta de Google abierta, cada cliente que tiene link («token») tiene su página en la cuenta:
+   un documento público con solo lo que el cliente puede ver (sin costos ni notas). Se actualiza al guardar. */
+var track={t:null,run:null,again:false,notices:[],noticesAt:0,denied:false};
+function trackOn(){return !!(accountProfile&&window.CotizadorAccount&&CotizadorAccount.tracking&&CotizadorAccount.user&&CotizadorAccount.user.uid===accountProfile.uid);}
+function linkReady(){return !!(gas||accountProfile);}
+function trackPayload(c){
+  var t=state.t||{},quotes={};state.list.forEach(function(q){quotes[q.id]=q;});
+  var thumbs={},room=600000,num0=function(v){return Number(v)||0;};
+  var orders=state.orders.filter(function(o){return o&&o.status!=='Cancelado'&&o.clientId===c.id;}).map(function(o){
+    var pays=Array.isArray(o.payments)?o.payments:[];
+    if(!pays.length&&num0(o.deposit))pays=[{date:String(o.createdAt||'').slice(0,10),amount:num0(o.deposit),note:'Seña'}];
+    return {id:o.id,status:o.status||'Presupuesto',due:o.due||'',created:String(o.createdAt||'').slice(0,10),delivered:o.deliveredAt||'',shipping:num0(o.shipping),
+      items:(o.items||[]).map(function(i){var q=Math.max(1,Math.round(num0(i.qty))||1),d=num0(i.discPct),u=num0(i.priceUnit)*(1-d/100),img='',src=i.thumb||(quotes[i.quoteId]&&quotes[i.quoteId].thumb)||'';
+        if(src&&/^data:image\//.test(src)){var key=i.thumb?o.id+':'+i.name:String(i.quoteId);if(thumbs[key])img=key;else if(src.length<room){thumbs[key]=src;room-=src.length;img=key;}}
+        return {name:i.name||'Pieza',qty:q,unit:u,disc:d,line:u*q,img:img};}),
+      payments:pays.filter(function(p){return num0(p.amount);}).map(function(p){return {date:p.date||'',amount:num0(p.amount),note:p.note||'',group:p.group||''};})};
+  });
+  var hace30=new Date(Date.now()-30*864e5).toISOString();
+  var notices=(state.notices||[]).filter(function(n){return n.clientId===c.id&&(n.status==='pendiente'||n.status==='rechazado'&&(n.resolvedAt||'')>hace30);}).map(function(n){return {amount:n.amount,date:n.date,note:n.note||'',status:n.status};});
+  return {ok:true,client:c.name,notices:notices,notify:1,biz:t.bizName||'Quirón 3D',contact:t.bizContact||'',payInfo:t.payInfo||'',orders:orders,thumbs:thumbs};
+}
+function trackSoon(ms){if(!trackOn()||accountSwitching)return;clearTimeout(track.t);track.t=setTimeout(function(){runTrack().catch(function(){});},ms==null?1500:ms);}
+async function runTrack(){
+  if(track.run){track.again=true;return track.run;}
+  if(!trackOn())return false;
+  track.run=(async function(){
+    var uid=accountProfile.uid,key='quiron-cotizador-3d-seguimiento-'+uid,sent={};
+    function stale(){return accountSwitching||!accountProfile||accountProfile.uid!==uid;}
+    function keep(){try{localStorage.setItem(key,JSON.stringify(sent));}catch(e){}}
+    try{sent=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+    try{
+      var seen={};
+      for(var c of state.clients.slice()){if(!c||!c.token||!c.id)continue;seen[c.token]=1;var p=trackPayload(c),sig=hashStr(JSON.stringify(p));if(sent[c.token]===sig)continue;
+        p.at=new Date().toISOString();await CotizadorAccount.tracking.publish(c.token,p);if(stale())return false;sent[c.token]=sig;keep();}
+      for(var tk of Object.keys(sent)){if(seen[tk])continue;try{await CotizadorAccount.tracking.remove(tk);}catch(e){if(!e||e.code!=='not-found')throw e;}if(stale())return false;delete sent[tk];keep();}
+      track.denied=false;return true;
+    }catch(e){if(e&&e.code==='permission-denied')track.denied=true;else setTimeout(function(){trackSoon(0);},60000);return false;}
+  })();
+  try{return await track.run;}finally{track.run=null;if(track.again){track.again=false;trackSoon(500);}}
+}
+async function trackFlush(){clearTimeout(track.t);if(track.run)await track.run.catch(function(){});return runTrack();}
+async function trackNotices(force){
+  if(!trackOn()||(!force&&Date.now()-track.noticesAt<60000))return;track.noticesAt=Date.now();var uid=accountProfile.uid,list=[];
+  for(var c of state.clients.slice()){if(!c||!c.token)continue;
+    try{(await CotizadorAccount.tracking.notices(c.token)).forEach(function(n){list.push({id:n.id,src:'cuenta',token:c.token,clientId:c.id,client:c.name,amount:Number(n.amount)||0,date:String(n.date||''),note:String(n.note||'').slice(0,200),status:n.status==='aceptado'||n.status==='rechazado'?n.status:'pendiente',at:String(n.at||''),resolvedAt:n.resolvedAt||'',accepted:n.accepted||0,
+      receipt:typeof n.receipt==='string'&&/^data:(image\/(png|jpe?g|webp)|application\/pdf);base64,/.test(n.receipt)?{name:'Comprobante',data:n.receipt}:null});});}catch(e){}}
+  if(!accountProfile||accountProfile.uid!==uid)return;
+  track.notices=list;mergeNotices();
+}
+function mergeNotices(){state.notices=(mirror.notices||[]).concat(track.notices||[]);renderNotices();}
+function openDataUrl(d){try{var m=/^data:([^;]+);base64,(.*)$/.exec(d),b=atob(m[2]),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);window.open(URL.createObjectURL(new Blob([u],{type:m[1]})),'_blank','noopener');}catch(e){toast('No se pudo abrir el comprobante.');}}
+setInterval(function(){trackNotices();},300000);
+window.addEventListener('focus',function(){trackNotices();});
 function configPrefix(connection){var target=connection||gas;return 'quiron-cotizador-3d-sincronizar-'+encodeURIComponent(target&&target.url||'')+':';}
 function pendingConfigs(connection){var list=[],target=connection||gas;if(!target)return list;try{var prefix=configPrefix(target);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf(prefix)===0){var d=JSON.parse(localStorage.getItem(k));if(d)list.push({key:k,data:d});}}}catch(e){}return list.sort(function(a,b){return a.data.at-b.data.at;});}
 function configShape(name,value){if(name==='settings')return {t:value||{}};var keys={materials:'mats',printers:'printers',inventory:'inventory'},key=keys[name];var d={};if(key)d[key]=value||[];else d.t={value:value};return d;}
@@ -1960,7 +2014,7 @@ function renderOrders(){
   resOrders=vis.filter(function(o){return o.status!=='Cancelado';});
   var names={};resOrders.forEach(function(o){names[(o.client||'').trim().toLowerCase()]=1;});
   var one=resOrders.length&&Object.keys(names).length===1;
-  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!linkGas()||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
+  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!linkReady()||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
   if(one&&cq)renderClientPays(resOrders[0].client);else $('cfPays').hidden=true;
   $('ordersEmpty').hidden=vis.length>0||!$('oform').hidden;
   $('ordersEmpty').querySelector('strong').textContent=state.orders.length?'No hay pedidos con este filtro':'No hay pedidos';
@@ -2146,13 +2200,15 @@ async function drawCatalog(items){
 // --- avisos de pago que mandan los clientes desde su link ---
 function pendingNotices(){return (state.notices||[]).filter(function(n){return n.status==='pendiente';}).sort(function(a,b){return (a.at||'').localeCompare(b.at||'');});}
 function renderNotices(){
-  var box=$('notices'),ns=pendingNotices();box.innerHTML='';box.hidden=!ns.length||!linkGas();if(box.hidden)return;
+  var box=$('notices'),ns=pendingNotices();box.innerHTML='';box.hidden=!ns.length||!linkReady();if(box.hidden)return;
   ns.forEach(function(n){var b=el('button',{type:'button',class:'btn sm primary',text:'Revisar'});b.onclick=function(){reviewNotice(n);};
     box.appendChild(el('div',{class:'nrow'},[el('span',{class:'ndot'}),el('span',{class:'ntx'},[el('b',{text:n.client+' avisó un pago de '+money(n.amount)}),' · '+fmtDate(n.date)+(n.note?' · '+n.note:'')]),b]));});
 }
 async function setNotice(n,status,amount){
-  await linkApi('resolveNotice',{id:n.id,status:status,amount:amount||0});
-  n.status=status;n.resolvedAt=new Date().toISOString();if(amount)n.accepted=amount;saveCache();renderNotices();
+  var at=new Date().toISOString();
+  if(n.src==='cuenta'){var patch={status:status,resolvedAt:at};if(amount)patch.accepted=amount;await CotizadorAccount.tracking.resolve(n.token,n.id,patch);}
+  else await linkApi('resolveNotice',{id:n.id,status:status,amount:amount||0});
+  n.status=status;n.resolvedAt=at;if(amount)n.accepted=amount;saveCache();renderNotices();trackSoon();
 }
 function noticeClient(n){var c=n.clientId&&state.clients.find(function(x){return x.id===n.clientId;});return c?c.name:n.client;}
 function reviewNotice(n){
@@ -2164,6 +2220,7 @@ function reviewNotice(n){
     if(al.left>0)pv.appendChild(el('p',{class:'err',text:'Supera lo que debe por '+money(al.left)+'.'}));}
   a.oninput=preview;preview();
   var rec=n.receipt&&safeUrl(n.receipt.url)?el('a',{class:'btn sm',href:n.receipt.url,target:'_blank',rel:'noopener',text:'Ver comprobante'}):null;
+  if(!rec&&n.receipt&&n.receipt.data){rec=el('button',{type:'button',class:'btn sm',text:'Ver comprobante'});rec.onclick=function(){openDataUrl(n.receipt.data);};}
   var rej=el('button',{type:'button',class:'linkbtn',text:'Rechazar este pago'});
   rej.onclick=function(){armConfirm(rej,'rj'+n.id,'Tocá de nuevo: el cliente va a ver «No se pudo confirmar»',async function(){$('genDlg').close();try{await setNotice(n,'rechazado');toast('Pago rechazado');}catch(e){toast('No se pudo guardar. Revisá la conexión.');}});};
   var man=el('button',{type:'button',class:'linkbtn',text:'Ya lo registré a mano'});
@@ -2184,6 +2241,7 @@ function reviewNotice(n){
 // --- link de seguimiento para el cliente (solo lectura, lo sirve el script de Google) ---
 function newToken(){var a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',b=new Uint8Array(28),s='';crypto.getRandomValues(b);for(var i=0;i<b.length;i++)s+=a[b[i]%62];return s;}
 function trackUrl(c){
+  if(!gas)return 'https://cotizador.quiron3d.com/pedido#c='+c.token;
   var g=linkGas(),m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/.exec(g.url),s=m?m[1]:encodeURIComponent(g.url);
   return 'https://cotizador.quiron3d.com/pedido#s='+s+'&c='+c.token;
 }
@@ -2194,15 +2252,15 @@ async function clientWithToken(name,fresh){
   return writeClient(c);
 }
 async function shareLink(name){
-  if(!linkGas()){toast('El link de seguimiento necesita el cotizador conectado a tu Google.',5000);return;}
+  if(!linkReady()){toast('El link de seguimiento necesita tu cuenta de Google (Mis datos › Iniciar sesión con Google).',6000);return;}
   if(gas&&clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
-  if((gas?scriptVersion:await mirrorVersion())<4){toast('Actualizá la conexión de tu planilla para compartir enlaces con la protección de privacidad nueva.',9000);openGoogle();return;}
+  if(gas&&scriptVersion<4){toast('Actualizá la conexión de tu planilla para compartir enlaces con la protección de privacidad nueva.',9000);openGoogle();return;}
   if(state.clients.filter(function(x){return normName(x.name)===normName(name);}).length>1){toast('Hay clientes con el mismo nombre. Diferencialos en la agenda antes de compartir un enlace.',9000);return;}
   var c;try{c=await clientWithToken(name);}catch(e){toast('No se pudo crear el link. Revisá la conexión.');return;}
   if(c.localOnly){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
   var legacy=state.orders.filter(function(o){return !o.clientId&&normName(o.client)===normName(c.name);});
   if(legacy.length){if(!await ask('Vincular pedidos anteriores',['Hay '+legacy.length+' pedidos antiguos sin cliente vinculado. Confirmá que pertenecen a '+c.name+' antes de incluirlos en su enlace.'],'Vincular pedidos'))return;try{for(var o of legacy)await writeOrder(o.id,orderBody(Object.assign({},o,{clientId:c.id})));}catch(e){toast('No se pudieron vincular todos los pedidos. Revisá la conexión antes de compartir.',9000);return;}}
-  if(!gas&&!await mirrorFlush()){toast('No se pudo copiar a tu planilla. Revisá la conexión: el link puede no andar o mostrar datos viejos hasta que se copie.',9000);}
+  if(!gas){mirrorSoon(0);if(!await trackFlush())toast(track.denied?'Falta activar los links en Firebase (regla «tracking»). Hasta entonces el link no abre.':'No se pudo publicar la página del cliente. Revisá la conexión: el link puede mostrar datos viejos hasta que se publique.',10000);}
   var inp=el('input',{id:'lk-u',type:'text',readonly:'readonly'}),warn=el('p',{class:'err',hidden:'hidden'});
   var copy=el('button',{type:'button',class:'btn sm',text:'Copiar link'}),open=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Ver como el cliente'}),wa=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Mandar por WhatsApp'});
   var regen=el('button',{type:'button',class:'linkbtn',text:'Cambiar el link (el anterior deja de andar)'});
@@ -2211,11 +2269,11 @@ async function shareLink(name){
     wa.href='https://wa.me/'+(num.length>=8?num:'')+'?text='+encodeURIComponent('Hola '+first+'! Acá podés ver tus pedidos, en qué etapa está cada uno y tus pagos: '+u);}
   fill();
   copy.onclick=function(){inp.select();(navigator.clipboard?navigator.clipboard.writeText(inp.value):Promise.reject()).then(function(){toast('Link copiado');},function(){try{document.execCommand('copy');toast('Link copiado');}catch(e){}});};
-  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();if(!gas)await mirrorFlush();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
+  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();if(!gas)await trackFlush();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
   ask('Link de seguimiento de '+c.name,['Mandale este link y va a ver solo sus pedidos: piezas, precios, etapa, entrega y pagos. No ve costos, tus notas ni otros clientes, y no puede cambiar nada. Se actualiza cuando guardás cambios.',
     el('div',{class:'box'},[inp]),el('div',{class:'cfa',style:'margin-top:10px'},[copy,wa,open]),warn,el('div',{style:'margin-top:10px'},[regen])],'Listo').then(function(){$('genCancel').hidden=false;});
   $('genCancel').hidden=true;
-  fetch(linkGas().url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
+  if(gas)fetch(gas.url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
 }
 $('cfLink').onclick=function(){var o=resOrders[0];if(o)shareLink(o.client);};
 
@@ -2558,7 +2616,7 @@ function renderClients(){
     var acts=el('div',{class:'ca'});
     if(os.length){var vb=el('button',{type:'button',class:'btn sm',text:'Ver pedidos'});vb.onclick=function(){setView('orders');state.oquery=c.name;$('oq').value=c.name;setFilter('all');$('orders-title').scrollIntoView({behavior:'smooth'});};acts.appendChild(vb);}
     var wa=(c.whatsapp||'').replace(/\D/g,'');if(wa.length>=8)acts.appendChild(el('a',{class:'btn sm',href:'https://wa.me/'+wa,target:'_blank',rel:'noopener',text:'WhatsApp'}));
-    if(linkGas()&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){shareLink(c.name);};acts.appendChild(lb);}
+    if(linkReady()&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){shareLink(c.name);};acts.appendChild(lb);}
     if(canWrite){var eb=iconBtn('','Editar a '+c.name,'edit');eb.onclick=function(){editClient(c);};
       var db_=iconBtn('del','Borrar a '+c.name+' de la agenda','del');db_.onclick=function(){armConfirm(db_,c.id,'Tocá de nuevo para borrar a '+c.name+' (sus pedidos no se borran)',function(){removeClient(c);});};
       acts.appendChild(eb);acts.appendChild(db_);}
@@ -3075,7 +3133,7 @@ function loadLocal(){
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();if(accountProfile&&typeof mirrorSoon==='function')mirrorSoon();}
+function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();if(accountProfile&&typeof mirrorSoon==='function'){mirrorSoon();trackSoon();}}
 
 buildTaller();renderAll();
 
@@ -3215,7 +3273,7 @@ function renderAccount(info){
   $('accountStatus').textContent=info.user?(info.user.email||'Cuenta Google')+' · '+state.orders.length+' pedidos · '+(info.error|| (info.pending?info.pending+' cambios pendientes':'Sin cambios pendientes')):gas?'Todavía no iniciaste sesión en una cuenta. Ahora guardás en tu planilla conectada.':'Todavía no iniciaste sesión en una cuenta. Ahora guardás en este dispositivo.';
   $('accountPreviousOffer').hidden=!info.user;
   $('accountSheet').hidden=!info.user;var sheet=info.user&&mirrorCfg();$('accountSheetBtn').textContent=sheet?'Ver conexión con mi planilla':'Conectar mi planilla';
-  $('accountSheetText').textContent=sheet?'Conectada. Tus clientes, pedidos y pagos se copian también a tu planilla, así funcionan el link para el cliente, los avisos de pago, Drive y Calendar.':'Conectá tu planilla para usar el link para el cliente, los avisos de pago, los archivos en Drive y las entregas en Calendar con tu cuenta abierta.';
+  $('accountSheetText').textContent=sheet?'Conectada. Tus pedidos se copian también a tu planilla, y se guardan archivos en Drive y entregas en Calendar.':'Opcional. El link para el cliente ya funciona con tu cuenta. La planilla solo hace falta para guardar archivos en Drive y entregas en Calendar.';
   $('accountNotice').hidden=!info.user||!info.error&&!info.pending;
   $('accountNoticeText').textContent=info.error||(info.pending+' cambios guardados aquí, pendientes de sincronizar con tu cuenta.');
   $('accountRetry').textContent=accountConflictResolve?'Revisar cambios':'Reintentar';refreshAlert();
@@ -3235,7 +3293,7 @@ async function resetAccountScope(profile){
   state.t=clone(T_DEFAULT);state.mats=clone(MAT_DEFAULT);state.printers=clone(PRN_DEFAULT);state.q=clone(Q_EMPTY);draftQuoteId=null;quoteSaving=false;state.list=[];state.orders=[];state.clients=[];state.expenses=[];state.inventory=[];state.notices=[];state.editingId=null;state.sel={};oDraft=null;resetFiles();
   $('snack').hidden=true;clearTimeout(snackT);state.query='';state.oquery='';state.ofilter='active';state.statFilter='';state.orderMonth='';state.month=null;$('q').value='';$('oq').value='';$('pvImg').removeAttribute('src');$('msgWa').href='#';
   $('c-url').value='';$('c-key').value='';$('oform').hidden=true;$('localNotice').hidden=true;$('syncNotice').hidden=true;$('draftNotice').hidden=true;
-  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;mirror.ver=0;mirror.warned=false;mirrorSoon(3000);mirrorNotices(true);if(mirrorCfg())$('filesHint').textContent='Los archivos se guardan en tu Drive al agregar la pieza a la lista (hasta 15 MB cada uno).';return localData();
+  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;mirror.ver=0;mirror.warned=false;mirror.notices=[];track.notices=[];track.denied=false;mirrorSoon(3000);mirrorNotices(true);trackSoon(3000);setTimeout(function(){trackNotices(true);},2500);if(mirrorCfg())$('filesHint').textContent='Los archivos se guardan en tu Drive al agregar la pieza a la lista (hasta 15 MB cada uno).';return localData();
 }
 async function previousAccountData(refresh){
   var cfg=loadCfg(),memory=accountSource&&!refresh?clone(accountSource):null,cached=null,disk=null,thumbs={},warning=false;
