@@ -10,3 +10,5 @@ window.COTIZADOR_FIREBASE_CONFIG = {
 };
 // Habilitar después de configurar Google, dominios y reglas privadas en Firebase.
 window.COTIZADOR_ACCOUNT_ENABLED = true;
+// Cliente OAuth web (público) para pedir permisos de Drive y Calendar. Vacío = esas funciones apagadas.
+window.COTIZADOR_GOOGLE_CLIENT_ID = window.COTIZADOR_GOOGLE_CLIENT_ID || '';

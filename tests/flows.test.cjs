@@ -425,3 +425,50 @@ test('with only the Google account, the client link is published in the account 
     assert.deepEqual(desktop.errors,[]);
   }finally{await desktop.context.close();}
 });
+
+test('with the account, Drive and Calendar work directly with Google permissions and say what is missing',async()=>{
+  const remote=withOrders(2);remote.orders[1].status='Entregado';remote.clients=[{id:'cli-0',name:'Cliente 0'}];remote.orders[0].clientId='cli-0';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const g={events:{},uploads:[],folders:0,grant:'https://www.googleapis.com/auth/drive.file'};
+  try{
+    await desktop.context.addInitScript(()=>{window.COTIZADOR_GOOGLE_CLIENT_ID='test-client.apps.googleusercontent.com';});
+    await desktop.context.exposeFunction('testGrant',()=>g.grant);
+    await desktop.page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){return {requestAccessToken(){window.testGrant().then(scope=>setTimeout(()=>o.callback({access_token:'tok-'+Date.now(),expires_in:3600,scope}),10));}};}}}};`}));
+    await desktop.page.route('https://www.googleapis.com/**',async route=>{const r=route.request(),u=new URL(r.url());
+      if(u.pathname.startsWith('/calendar/v3/calendars/primary/events')){const id=u.pathname.split('/events/')[1];
+        if(r.method()==='POST'){const ev=JSON.parse(r.postData()),nid='ev'+Object.keys(g.events).length;g.events[nid]=ev;return route.fulfill({json:{id:nid}});}
+        if(r.method()==='PATCH'){g.events[id]=JSON.parse(r.postData());return route.fulfill({json:{id}});}
+        if(r.method()==='DELETE'){delete g.events[id];return route.fulfill({status:204,body:''});}}
+      if(u.pathname==='/drive/v3/files'&&r.method()==='GET')return route.fulfill({json:{files:[]}});
+      if(u.pathname==='/drive/v3/files'&&r.method()==='POST'){g.folders++;return route.fulfill({json:{id:'folder1'}});}
+      if(u.pathname==='/upload/drive/v3/files'){g.uploads.push(r.postDataBuffer().toString('latin1'));return route.fulfill({json:{id:'file1',webViewLink:'https://drive.google.com/file/d/file1/view'}});}
+      return route.fulfill({status:404,json:{}});});
+    await desktop.page.reload();await readyOrders(desktop.page,2);
+    // sin permisos: avisa qué no funciona
+    await desktop.page.locator('#gNotice').waitFor({state:'visible'});
+    assert.match(await desktop.page.locator('#gNoticeText').textContent(),/Drive.*Calendar/);
+    // da solo Drive: sigue avisando que falta Calendar
+    await desktop.page.locator('#gNoticeBtn').click();
+    await desktop.page.waitForFunction(()=>/Calendar/.test(document.getElementById('gNoticeText').textContent)&&!/Drive/.test(document.getElementById('gNoticeText').textContent));
+    assert.equal(Object.keys(g.events).length,0);
+    // comprobante a Drive
+    await desktop.page.locator('#nav-orders').click();await desktop.page.locator('#oq').fill('Cliente 0');
+    await desktop.page.locator('#cfPay').click();await desktop.page.locator('#cp-a').fill('1000');
+    await desktop.page.locator('#cp-f').setInputFiles({name:'comprobante.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 prueba')});
+    await desktop.page.locator('#genOk').click();
+    await expectEventually(()=>g.uploads.length===1);assert.equal(g.folders,1);assert.match(g.uploads[0],/Comprobante Cliente 0/);
+    await expectEventually(()=>JSON.stringify(cloud.records['orders:order-0'].value.payments).includes('drive.google.com/file/d/file1'));
+    // da también Calendar: agenda solo el pedido activo y guarda el id del evento
+    g.grant='https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
+    await desktop.page.locator('#gNoticeBtn').click();
+    await desktop.page.locator('#gNotice').waitFor({state:'hidden'});
+    await expectEventually(()=>Object.keys(g.events).length===1);
+    const ev=Object.values(g.events)[0];assert.equal(ev.start.date,today);assert.match(ev.summary,/Cliente 0/);
+    await expectEventually(()=>cloud.records['orders:order-0'].value.calEventId==='ev0');
+    // al borrar el pedido se borra el evento
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);await desktop.page.waitForTimeout(300);
+    cloud.records['orders:order-0']=Object.assign({},cloud.records['orders:order-0'],{value:null,deleted:true});
+    await expectEventually(()=>Object.keys(g.events).length===0);
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
