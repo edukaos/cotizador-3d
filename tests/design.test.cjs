@@ -89,7 +89,7 @@ test('installed service worker keeps the file analyzer available offline on its 
  await context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-v3',JSON.stringify(data));localStorage.setItem('quiron-cotizador-3d-copia',JSON.stringify({prompted:true}));},fixture());
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v25')),true);
+  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v26')),true);
   await context.setOffline(true);await page.locator('#fileIn').setInputFiles({name:'Sin conexión.3mf',mimeType:'application/octet-stream',buffer:await modelZip()});await page.waitForFunction(()=>document.querySelector('#fileProgress').dataset.state==='done');assert.equal(await page.locator('#q-grams').inputValue(),'100');assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

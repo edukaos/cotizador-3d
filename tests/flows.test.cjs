@@ -340,3 +340,30 @@ test('with the account open, the connected sheet keeps the client tracking link 
   }finally{await desktop.context.close();}
 });
 async function expectEventually(fn,ms=10000){const end=Date.now()+ms;while(Date.now()<end){if(fn())return;await new Promise(r=>setTimeout(r,100));}assert.fail('timed out');}
+
+test('with the account open, the sheet can be connected without signing out and the client link appears',async()=>{
+  const remote=withOrders(1);remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'}];remote.orders[0].clientId='cli-0';
+  const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
+  const saved=[];
+  try{
+    await desktop.page.route('https://script.google.com/**',route=>{
+      if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,avisos:1,version:4}});
+      const req=JSON.parse(route.request().postData());if(req.key!=='clave-buena')return route.fulfill({json:{ok:false,error:'clave'}});
+      if(req.action==='load')return route.fulfill({json:{ok:true,quotes:[],orders:[],clients:[],expenses:[],config:{},notices:[],version:4}});
+      saved.push(req.action);return route.fulfill({json:{ok:true}});
+    });
+    await desktop.page.reload();await readyOrders(desktop.page,1);
+    await desktop.page.locator('#nav-clients').click();
+    assert.equal(await desktop.page.getByRole('button',{name:'Link',exact:true}).count(),0);
+    await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountSheetBtn').click();
+    await desktop.page.locator('#c-url').fill('https://script.google.com/macros/s/sheet/exec');await desktop.page.locator('#c-key').fill('mala');await desktop.page.locator('#c-on').click();
+    await desktop.page.getByText('La clave no coincide con la del script.').waitFor();
+    await desktop.page.locator('#c-key').fill('clave-buena');await desktop.page.locator('#c-on').click();
+    await desktop.page.locator('#cloudDlg').waitFor({state:'hidden'});
+    await expectEventually(()=>saved.includes('saveOrder')&&saved.includes('saveClient'));
+    await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
+    await desktop.page.locator('#lk-u').waitFor({state:'visible'});
+    assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#s=sheet&c=abcdefghijklmnopqrstuvwxyz12');
+    assert.deepEqual(desktop.errors,[]);
+  }finally{await desktop.context.close();}
+});
