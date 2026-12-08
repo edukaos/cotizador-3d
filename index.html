@@ -443,7 +443,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
         <h2 id="files-title">Archivo de la pieza</h2>
         <label class="drop" id="drop">
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          <span><strong>Arrastrá o elegí archivos</strong><span class="hint">.gcode o .3mf laminado: completa tiempo y gramos solo. STL o 3MF sin laminar: vista 3D y medidas. También fotos de referencia.</span></span>
+          <span><strong>Arrastrá o elegí archivos</strong><span class="hint">.gcode o .3mf laminado: completa tiempo y gramos solo. STL, 3MF o .gcode: vista 3D. También fotos de referencia.</span></span>
           <input id="fileIn" type="file" multiple accept=".stl,.3mf,.gcode,.gco,.obj,.step,.stp,image/*" class="sr">
         </label>
         <div class="slice" id="sliceBox" hidden>
@@ -1153,12 +1153,22 @@ function resetFiles(){
   pending.forEach(function(p){if(p.thumb)try{URL.revokeObjectURL(p.thumb);}catch(e){}});
   pending=[];meshStats=null;slice=null;thumb=null;thumbSrc='';$('stlBox').hidden=true;$('sliceBox').hidden=true;renderPending();renderThumb();
 }
+function setViewNote(note){$('viewer').querySelector('.vh').textContent=(note?note+' · ':'')+'Arrastrá para girar · rueda para zoom';}
 function setMesh(m,name){
   meshStats={name:name,volume:m.volume,dims:m.dims,triangles:m.count};
+  setViewNote(m.simplified?'Vista simplificada':'');$('viewer').title=m.simplified?'Se muestran '+Math.round(m.shown/1000)+' mil de '+dec(m.count/1e6,1)+' millones de triángulos. Medidas y volumen usan el modelo completo.':'';
   $('stlBox').hidden=false;var kv=$('stlKv');kv.innerHTML='';
   [['Archivo',name],['Medidas',m.dims.map(function(d){return dec(d,1);}).join(' × ')+' mm'],['Volumen',dec(m.volume,1)+' cm³']].forEach(function(r){
     kv.appendChild(el('dt',{text:r[0]}));kv.appendChild(el('dd',{text:r[1],title:r[1]}));});
   return showModel(m.positions);
+}
+/* Gcode: la vista 3D se dibuja con las líneas que imprime. No guarda medidas en la pieza (eso sigue viniendo del STL o 3MF). */
+function setPath(p,name){
+  setViewNote('Vista desde el gcode');$('viewer').title='';
+  $('stlBox').hidden=false;var kv=$('stlKv');kv.innerHTML='';
+  [['Archivo',name],['Medidas',p.dims.map(function(d){return dec(d,1);}).join(' × ')+' mm'],['Capas',String(p.layers)]].forEach(function(r){
+    kv.appendChild(el('dt',{text:r[0]}));kv.appendChild(el('dd',{text:r[1],title:r[1]}));});
+  return showModel(p.positions,true);
 }
 function setSlice(r,fname){
   if(!r||(!r.sec&&!r.g&&!r.meters)){toast('«'+fname+'» no tiene datos de laminado. Laminalo y exportalo de nuevo.',7000);return false;}
@@ -1209,7 +1219,7 @@ function queueFileAnalysis(entries){
         stage(2);await new Promise(function(resolve){requestAnimationFrame(function(){setTimeout(resolve,0);});});if(!current())return;
         if(result.sec||result.g||result.meters)setSlice(result,entry.file.name);
         if(result.thumb)await setThumb(result.thumb,'slicer');
-        if(!current())return;if(result.mesh)await setMesh(result.mesh,entry.file.name);
+        if(!current())return;if(result.mesh)await setMesh(result.mesh,entry.file.name);else if(result.path&&!meshStats)await setPath(result.path,entry.file.name);
         if(!current())return;
         if(!result.sec&&!result.g&&!result.meters&&!result.mesh)throw new Error('No encontré datos de impresión. Podés completar peso y tiempo a mano.');
         if(entry.kind==='3mf'&&!result.sec&&!result.g&&!result.meters)toast('Proyecto sin laminar: vista previa lista. Completá el peso y el tiempo a mano o cargá un archivo laminado.',8000);
@@ -1273,14 +1283,15 @@ function shrinkThumb(src){return loadImg(src).then(function(img){if(!img)return 
   var W=240,H=180,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
   thumbBg(x,W,H);var k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;
   x.drawImage(img,(W-w)/2,(H-h)/2,w,h);return c.toDataURL('image/jpeg',0.75);});}
-async function renderMeshImg(positions){
+async function renderMeshImg(positions,lines){
   var T=await loadScript(THREE_URL,'THREE');
   var r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(480,360,false);
   var scene=new T.Scene(),cam=new T.PerspectiveCamera(35,4/3,0.1,100000);
   scene.add(new T.HemisphereLight(0xffffff,0x444444,0.9));var dl=new T.DirectionalLight(0xffffff,0.7);dl.position.set(1,2,3);cam.add(dl);scene.add(cam);
-  var g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(positions,3));g.computeVertexNormals();g.computeBoundingBox();
+  var g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(positions,3));if(!lines)g.computeVertexNormals();g.computeBoundingBox();
   var c=new T.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingSphere();
-  var piv=new T.Group();piv.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0xF2B84B,roughness:0.55,metalness:0.05})));piv.rotation.set(-0.9,0,0.6);scene.add(piv);
+  if(lines)g.setAttribute('color',new T.BufferAttribute(pathColors(g),3));
+  var piv=new T.Group();piv.add(lines?new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true})):new T.Mesh(g,new T.MeshStandardMaterial({color:0xF2B84B,roughness:0.55,metalness:0.05})));piv.rotation.set(-0.9,0,0.6);scene.add(piv);
   cam.position.set(0,0,g.boundingSphere.radius*2.7);cam.lookAt(0,0,0);r.render(scene,cam);
   var url=r.domElement.toDataURL('image/png');g.dispose();r.dispose();return url;
 }
@@ -1288,7 +1299,7 @@ async function fileToThumb(file){
   try{
     var k=kindOf(file),src=null;
     if(k==='image'){var u=URL.createObjectURL(file);try{return await shrinkThumb(u);}finally{URL.revokeObjectURL(u);}}
-    if(k==='gcode')src=gcodeThumb(await readEnds(file));
+    if(k==='gcode'){src=gcodeThumb(await readEnds(file));if(!src){var gp=await analyzeFile(file,'gcode');src=gp.path?await renderMeshImg(gp.path.positions,true):null;}}
     else if(k==='3mf'){var r=await parse3mf(file);src=r.thumb||(r.mesh?await renderMeshImg(r.mesh.positions):null);}
     else if(k==='stl'){var parsed=await analyzeFile(file,'stl');src=parsed.mesh?await renderMeshImg(parsed.mesh.positions):null;}
     return src?await shrinkThumb(src):null;
@@ -1300,7 +1311,13 @@ function readEnds(file){return CotizadorFileParser.readEnds(file);}
 function parse3mf(file,onStage,signal){return analyzeFile(file,'3mf',onStage,signal);}
 // --- viewer ---
 var three=null;
-function showModel(positions){
+/* Las líneas del gcode no tienen sombra: se pintan de ámbar oscuro abajo a ámbar claro arriba para que se note la forma. */
+function pathColors(g){
+  var p=g.attributes.position.array,n=p.length/3,out=new Float32Array(p.length),z0=g.boundingBox.min.z,h=(g.boundingBox.max.z-z0)||1;
+  for(var i=0;i<n;i++){var t=(p[i*3+2]-z0)/h,k=0.55+0.45*t;out[i*3]=0.95*k+0.05;out[i*3+1]=0.72*k;out[i*3+2]=0.29*k;}
+  return out;
+}
+function showModel(positions,lines){
   var context=workspaceEpoch,analysis=fileAnalysisEpoch;
   return loadScript(THREE_URL,'THREE').then(function(THREE){
     if(context!==workspaceEpoch||analysis!==fileAnalysisEpoch)return;
@@ -1325,8 +1342,9 @@ function showModel(positions){
     }
     if(three.mesh){three.pivot.remove(three.mesh);three.mesh.geometry.dispose();}
     var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(positions,3));
-    g.computeVertexNormals();g.computeBoundingBox();var c=new THREE.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingSphere();
-    var mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xF2B84B,roughness:0.55,metalness:0.05}));
+    if(!lines)g.computeVertexNormals();g.computeBoundingBox();var c=new THREE.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingSphere();
+    var mesh=lines?new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true})):new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xF2B84B,roughness:0.55,metalness:0.05}));
+    if(lines)g.setAttribute('color',new THREE.BufferAttribute(pathColors(g),3));
     three.pivot.add(mesh);three.mesh=mesh;three.dist=g.boundingSphere.radius*3.2;three.rx=-0.9;three.ry=0.6;three.draw();
     if(thumbSrc!=='slicer')snapshot();
   }).catch(function(){toast('No se pudo cargar la vista 3D; el cálculo funciona igual.');});
