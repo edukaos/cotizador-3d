@@ -20,10 +20,10 @@ Esta guía acompaña al código y evita depender del historial de una conversaci
 | `js/firebase-config.js` | Configuración pública de la aplicación Firebase y bandera de disponibilidad. |
 | `Codigo.gs` | Plantilla del servidor privado de la planilla, Drive, Calendar y seguimiento público. |
 | `pedido.html`, `js/pedido.js` | Vista pública de un cliente, autenticada por su enlace específico. |
-| `js/model3mf.js` | Unidades, componentes, transformaciones y límites de geometría 3MF. |
+| `js/model3mf.js` | Unidades, componentes, transformaciones y límites de geometría 3MF. Las mallas se leen con expresiones simples (no con el árbol XML) para no agotar la memoria del Worker. |
 | `css/quiron.css`, `css/workspace.css` | Identidad de Quirón, navegación y estilos del espacio de trabajo. |
 | `css/design.css` | Diseño aprobado, jerarquía del resumen, colores y distribución móvil. |
-| `js/file-worker.js`, `js/file-parser.js` | Lectura de archivos fuera de la pantalla, con etapas y cancelación. |
+| `js/file-worker.js`, `js/file-parser.js` | Lectura de archivos fuera de la pantalla, con etapas y cancelación. Un .gcode se dibuja con sus líneas de extrusión (sin la purga previa a la primera capa). Modelos de más de 500 mil triángulos se simplifican solo para la vista; medidas y volumen usan el modelo completo. Límite: 5 millones de triángulos. |
 | `sw.js` | Instalación y caché de recursos para funcionamiento sin conexión. |
 | `_headers` | Cabeceras de seguridad de Cloudflare Pages. |
 | `tests/` | Pruebas de persistencia, interfaz, importaciones, sincronización y seguridad. |
