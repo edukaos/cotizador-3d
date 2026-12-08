@@ -1360,6 +1360,72 @@ async function api(action,payload,connection){
     if(!j.ok)throw {code:j.error||'error'};return j;
   }finally{clearTimeout(timeout);}
 }
+/* ================= copia a la planilla con la cuenta abierta =================
+   Con la cuenta de Google abierta, los datos se guardan en la cuenta. Si este navegador también tiene
+   tu script de Google conectado, se copian clientes, pedidos (con pagos), piezas y datos del taller a la
+   planilla, para que el link de seguimiento del cliente y «Avisar un pago» sigan al día. */
+var mirror={t:null,run:null,again:false,ver:0,fail:0,warned:false,noticesAt:0};
+function mirrorCfg(){if(!accountProfile||gas)return null;var c=loadCfg();return c&&c.url&&c.key?c:null;}
+function linkGas(){return gas||mirrorCfg();}
+function hashStr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+'.'+s.length.toString(36);}
+function mirrorKey(c){return 'quiron-cotizador-3d-espejo-'+accountProfile.uid+'-'+hashStr(c.url);}
+async function mirrorCall(action,payload,cfg){
+  cfg=cfg||mirrorCfg();if(!cfg)throw {code:'connection_changed'};
+  var controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},30000);
+  try{var r=await fetch(cfg.url,{method:'POST',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:cfg.key,action:action},payload||{}))});
+    var j;try{j=await r.json();}catch(e){throw {code:'respuesta'};}
+    if(!j.ok)throw {code:j.error||'error'};return j;
+  }finally{clearTimeout(timeout);}
+}
+function linkApi(action,payload){return gas?api(action,payload):mirrorCall(action,payload);}
+async function mirrorVersion(cfg){
+  cfg=cfg||mirrorCfg();if(!cfg)return 0;if(mirror.ver)return mirror.ver;
+  try{var r=await (await fetch(cfg.url,{cache:'no-store',credentials:'omit'})).json();mirror.ver=r&&r.seguimiento?Number(r.version)||0:0;}catch(e){}
+  return mirror.ver;
+}
+function mirrorItems(){
+  var out=[];
+  state.clients.forEach(function(c){if(!c.id)return;var d=clone(c);delete d.id;delete d.localOnly;out.push({k:'c:'+c.id,a:'saveClient',p:{id:c.id,data:d}});});
+  state.orders.forEach(function(o){if(!o.id)return;var d=clone(o);delete d.id;var t=oTotals(d);
+    out.push({k:'o:'+o.id,a:'saveOrder',p:{id:o.id,data:d,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:(d.items||[]).map(function(i){return iQty(i)+'× '+i.name;}).join('\n')}}});});
+  out.push({k:'s:settings',a:'saveConfig',p:{name:'settings',value:clone(state.t)}});
+  state.list.forEach(function(q){if(!q.id)return;var d=clone(q);delete d.id;var th=d.thumb||'';delete d.thumb;var s={};
+    try{var c=calc(d.form||{});s={perPlate:c.pp,grams:Math.round(c.grams*10)/10,hours:Math.round(c.hours*100)/100,cost:Math.round(c.cost),price:Math.round(c.price)};}catch(e){}
+    out.push({k:'q:'+q.id,a:'saveQuote',p:{id:q.id,data:d,thumb:th,summary:s},sig:hashStr(JSON.stringify(d)+JSON.stringify(s))+'|'+hashStr(th.slice(0,200)+th.slice(-200))+th.length});});
+  return out;
+}
+function mirrorSoon(ms){if(!mirrorCfg()||accountSwitching)return;clearTimeout(mirror.t);mirror.t=setTimeout(function(){runMirror().catch(function(){});},ms==null?2000:ms);}
+async function runMirror(){
+  if(mirror.run){mirror.again=true;return mirror.run;}
+  var cfg=mirrorCfg();if(!cfg)return false;
+  mirror.run=(async function(){
+    var uid=accountProfile.uid,key=mirrorKey(cfg),sent={};
+    function stale(){var c=mirrorCfg();return accountSwitching||!accountProfile||accountProfile.uid!==uid||!c||c.url!==cfg.url;}
+    function keep(){try{localStorage.setItem(key,JSON.stringify(sent));}catch(e){}}
+    try{sent=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+    try{
+      var items=mirrorItems(),seen={};
+      for(var i=0;i<items.length;i++){var it=items[i];seen[it.k]=1;var sig=it.sig||hashStr(JSON.stringify(it.p));if(sent[it.k]===sig)continue;
+        await mirrorCall(it.a,it.p,cfg);if(stale())return false;sent[it.k]=sig;keep();}
+      var del={c:'deleteClient',o:'deleteOrder',q:'deleteQuote'};
+      for(var k of Object.keys(sent)){if(seen[k]||!del[k[0]])continue;await mirrorCall(del[k[0]],{id:k.slice(2)},cfg);if(stale())return false;delete sent[k];keep();}
+      mirror.fail=0;return true;
+    }catch(e){
+      mirror.fail++;
+      if(e&&e.code==='clave'&&!mirror.warned){mirror.warned=true;toast('No se pudo copiar a tu planilla: la clave del script no coincide. El link del cliente puede mostrar datos viejos.',10000);}
+      if(e&&e.code!=='clave')setTimeout(function(){mirrorSoon(0);},Math.min(600000,30000*mirror.fail));
+      return false;
+    }
+  })();
+  try{return await mirror.run;}finally{mirror.run=null;if(mirror.again){mirror.again=false;mirrorSoon(500);}}
+}
+async function mirrorFlush(){clearTimeout(mirror.t);if(mirror.run)await mirror.run.catch(function(){});return runMirror();}
+async function mirrorNotices(force){
+  var cfg=mirrorCfg();if(!cfg||(!force&&Date.now()-mirror.noticesAt<60000))return;mirror.noticesAt=Date.now();
+  try{var r=await mirrorCall('load',null,cfg);if(mirrorCfg()!==null&&Array.isArray(r.notices)){state.notices=r.notices;renderNotices();}}catch(e){}
+}
+setInterval(function(){mirrorNotices();},300000);
+window.addEventListener('focus',function(){mirrorNotices();});
 function configPrefix(connection){var target=connection||gas;return 'quiron-cotizador-3d-sincronizar-'+encodeURIComponent(target&&target.url||'')+':';}
 function pendingConfigs(connection){var list=[],target=connection||gas;if(!target)return list;try{var prefix=configPrefix(target);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf(prefix)===0){var d=JSON.parse(localStorage.getItem(k));if(d)list.push({key:k,data:d});}}}catch(e){}return list.sort(function(a,b){return a.data.at-b.data.at;});}
 function configShape(name,value){if(name==='settings')return {t:value||{}};var keys={materials:'mats',printers:'printers',inventory:'inventory'},key=keys[name];var d={};if(key)d[key]=value||[];else d.t={value:value};return d;}
@@ -1886,7 +1952,7 @@ function renderOrders(){
   resOrders=vis.filter(function(o){return o.status!=='Cancelado';});
   var names={};resOrders.forEach(function(o){names[(o.client||'').trim().toLowerCase()]=1;});
   var one=resOrders.length&&Object.keys(names).length===1;
-  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!gas||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
+  $('cfShare').hidden=!one;$('cfLink').hidden=!one||!linkGas()||!canWrite;$('cfPay').hidden=!one||!canWrite||!ordersOfClient(resOrders[0].client).some(function(o){return oTotals(o).saldo>0;});
   if(one&&cq)renderClientPays(resOrders[0].client);else $('cfPays').hidden=true;
   $('ordersEmpty').hidden=vis.length>0||!$('oform').hidden;
   $('ordersEmpty').querySelector('strong').textContent=state.orders.length?'No hay pedidos con este filtro':'No hay pedidos';
@@ -2072,12 +2138,12 @@ async function drawCatalog(items){
 // --- avisos de pago que mandan los clientes desde su link ---
 function pendingNotices(){return (state.notices||[]).filter(function(n){return n.status==='pendiente';}).sort(function(a,b){return (a.at||'').localeCompare(b.at||'');});}
 function renderNotices(){
-  var box=$('notices'),ns=pendingNotices();box.innerHTML='';box.hidden=!ns.length||!gas;if(box.hidden)return;
+  var box=$('notices'),ns=pendingNotices();box.innerHTML='';box.hidden=!ns.length||!linkGas();if(box.hidden)return;
   ns.forEach(function(n){var b=el('button',{type:'button',class:'btn sm primary',text:'Revisar'});b.onclick=function(){reviewNotice(n);};
     box.appendChild(el('div',{class:'nrow'},[el('span',{class:'ndot'}),el('span',{class:'ntx'},[el('b',{text:n.client+' avisó un pago de '+money(n.amount)}),' · '+fmtDate(n.date)+(n.note?' · '+n.note:'')]),b]));});
 }
 async function setNotice(n,status,amount){
-  await api('resolveNotice',{id:n.id,status:status,amount:amount||0});
+  await linkApi('resolveNotice',{id:n.id,status:status,amount:amount||0});
   n.status=status;n.resolvedAt=new Date().toISOString();if(amount)n.accepted=amount;saveCache();renderNotices();
 }
 function noticeClient(n){var c=n.clientId&&state.clients.find(function(x){return x.id===n.clientId;});return c?c.name:n.client;}
@@ -2110,7 +2176,7 @@ function reviewNotice(n){
 // --- link de seguimiento para el cliente (solo lectura, lo sirve el script de Google) ---
 function newToken(){var a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',b=new Uint8Array(28),s='';crypto.getRandomValues(b);for(var i=0;i<b.length;i++)s+=a[b[i]%62];return s;}
 function trackUrl(c){
-  var m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/.exec(gas.url),s=m?m[1]:encodeURIComponent(gas.url);
+  var g=linkGas(),m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/.exec(g.url),s=m?m[1]:encodeURIComponent(g.url);
   return 'https://cotizador.quiron3d.com/pedido#s='+s+'&c='+c.token;
 }
 async function clientWithToken(name,fresh){
@@ -2120,14 +2186,15 @@ async function clientWithToken(name,fresh){
   return writeClient(c);
 }
 async function shareLink(name){
-  if(!gas){toast('El link de seguimiento necesita el cotizador conectado a tu Google.',5000);return;}
-  if(clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
-  if(scriptVersion<4){toast('Actualizá la conexión de tu planilla para compartir enlaces con la protección de privacidad nueva.',9000);openGoogle();return;}
+  if(!linkGas()){toast('El link de seguimiento necesita el cotizador conectado a tu Google.',5000);return;}
+  if(gas&&clientsOld){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
+  if((gas?scriptVersion:await mirrorVersion())<4){toast('Actualizá la conexión de tu planilla para compartir enlaces con la protección de privacidad nueva.',9000);openGoogle();return;}
   if(state.clients.filter(function(x){return normName(x.name)===normName(name);}).length>1){toast('Hay clientes con el mismo nombre. Diferencialos en la agenda antes de compartir un enlace.',9000);return;}
   var c;try{c=await clientWithToken(name);}catch(e){toast('No se pudo crear el link. Revisá la conexión.');return;}
   if(c.localOnly){toast('Para el link, actualizá el script de Google (Gestionar implementaciones › Nueva versión).',6000);return;}
   var legacy=state.orders.filter(function(o){return !o.clientId&&normName(o.client)===normName(c.name);});
   if(legacy.length){if(!await ask('Vincular pedidos anteriores',['Hay '+legacy.length+' pedidos antiguos sin cliente vinculado. Confirmá que pertenecen a '+c.name+' antes de incluirlos en su enlace.'],'Vincular pedidos'))return;try{for(var o of legacy)await writeOrder(o.id,orderBody(Object.assign({},o,{clientId:c.id})));}catch(e){toast('No se pudieron vincular todos los pedidos. Revisá la conexión antes de compartir.',9000);return;}}
+  if(!gas&&!await mirrorFlush()){toast('No se pudo copiar a tu planilla. Revisá la conexión: el link puede no andar o mostrar datos viejos hasta que se copie.',9000);}
   var inp=el('input',{id:'lk-u',type:'text',readonly:'readonly'}),warn=el('p',{class:'err',hidden:'hidden'});
   var copy=el('button',{type:'button',class:'btn sm',text:'Copiar link'}),open=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Ver como el cliente'}),wa=el('a',{class:'btn sm',target:'_blank',rel:'noopener',text:'Mandar por WhatsApp'});
   var regen=el('button',{type:'button',class:'linkbtn',text:'Cambiar el link (el anterior deja de andar)'});
@@ -2136,11 +2203,11 @@ async function shareLink(name){
     wa.href='https://wa.me/'+(num.length>=8?num:'')+'?text='+encodeURIComponent('Hola '+first+'! Acá podés ver tus pedidos, en qué etapa está cada uno y tus pagos: '+u);}
   fill();
   copy.onclick=function(){inp.select();(navigator.clipboard?navigator.clipboard.writeText(inp.value):Promise.reject()).then(function(){toast('Link copiado');},function(){try{document.execCommand('copy');toast('Link copiado');}catch(e){}});};
-  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
+  regen.onclick=function(){armConfirm(regen,'lk'+c.id,'Tocá de nuevo: el link que ya mandaste deja de funcionar',async function(){try{c=await clientWithToken(c.name,true);fill();if(!gas)await mirrorFlush();toast('Link nuevo listo. El anterior ya no funciona.');}catch(e){toast('No se pudo cambiar el link.');}});};
   ask('Link de seguimiento de '+c.name,['Mandale este link y va a ver solo sus pedidos: piezas, precios, etapa, entrega y pagos. No ve costos, tus notas ni otros clientes, y no puede cambiar nada. Se actualiza cuando guardás cambios.',
     el('div',{class:'box'},[inp]),el('div',{class:'cfa',style:'margin-top:10px'},[copy,wa,open]),warn,el('div',{style:'margin-top:10px'},[regen])],'Listo').then(function(){$('genCancel').hidden=false;});
   $('genCancel').hidden=true;
-  fetch(gas.url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
+  fetch(linkGas().url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(r){if(!r||!r.seguimiento){warn.textContent='Tu script de Google es de una versión anterior: el link no va a funcionar hasta que lo vuelvas a implementar (Implementar › Gestionar implementaciones › lápiz › Nueva versión).';warn.hidden=false;}}).catch(function(){});
 }
 $('cfLink').onclick=function(){var o=resOrders[0];if(o)shareLink(o.client);};
 
@@ -2483,7 +2550,7 @@ function renderClients(){
     var acts=el('div',{class:'ca'});
     if(os.length){var vb=el('button',{type:'button',class:'btn sm',text:'Ver pedidos'});vb.onclick=function(){setView('orders');state.oquery=c.name;$('oq').value=c.name;setFilter('all');$('orders-title').scrollIntoView({behavior:'smooth'});};acts.appendChild(vb);}
     var wa=(c.whatsapp||'').replace(/\D/g,'');if(wa.length>=8)acts.appendChild(el('a',{class:'btn sm',href:'https://wa.me/'+wa,target:'_blank',rel:'noopener',text:'WhatsApp'}));
-    if(gas&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){shareLink(c.name);};acts.appendChild(lb);}
+    if(linkGas()&&canWrite&&os.length){var lb=el('button',{type:'button',class:'btn sm',text:'Link'});lb.title='Link de seguimiento para '+c.name;lb.onclick=function(){shareLink(c.name);};acts.appendChild(lb);}
     if(canWrite){var eb=iconBtn('','Editar a '+c.name,'edit');eb.onclick=function(){editClient(c);};
       var db_=iconBtn('del','Borrar a '+c.name+' de la agenda','del');db_.onclick=function(){armConfirm(db_,c.id,'Tocá de nuevo para borrar a '+c.name+' (sus pedidos no se borran)',function(){removeClient(c);});};
       acts.appendChild(eb);acts.appendChild(db_);}
@@ -3000,7 +3067,7 @@ function loadLocal(){
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();}
+function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();if(accountProfile&&typeof mirrorSoon==='function')mirrorSoon();}
 
 buildTaller();renderAll();
 
@@ -3155,7 +3222,7 @@ async function resetAccountScope(profile){
   state.t=clone(T_DEFAULT);state.mats=clone(MAT_DEFAULT);state.printers=clone(PRN_DEFAULT);state.q=clone(Q_EMPTY);draftQuoteId=null;quoteSaving=false;state.list=[];state.orders=[];state.clients=[];state.expenses=[];state.inventory=[];state.notices=[];state.editingId=null;state.sel={};oDraft=null;resetFiles();
   $('snack').hidden=true;clearTimeout(snackT);state.query='';state.oquery='';state.ofilter='active';state.statFilter='';state.orderMonth='';state.month=null;$('q').value='';$('oq').value='';$('pvImg').removeAttribute('src');$('msgWa').href='#';
   $('c-url').value='';$('c-key').value='';$('oform').hidden=true;$('localNotice').hidden=true;$('syncNotice').hidden=true;$('draftNotice').hidden=true;
-  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;return localData();
+  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;mirror.ver=0;mirror.warned=false;mirrorSoon(3000);mirrorNotices(true);return localData();
 }
 async function previousAccountData(refresh){
   var cfg=loadCfg(),memory=accountSource&&!refresh?clone(accountSource):null,cached=null,disk=null,thumbs={},warning=false;
