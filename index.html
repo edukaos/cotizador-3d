@@ -1386,14 +1386,17 @@ async function mirrorVersion(cfg){
 function mirrorItems(){
   var out=[];
   state.clients.forEach(function(c){if(!c.id)return;var d=clone(c);delete d.id;delete d.localOnly;out.push({k:'c:'+c.id,a:'saveClient',p:{id:c.id,data:d}});});
-  state.orders.forEach(function(o){if(!o.id)return;var d=clone(o);delete d.id;var t=oTotals(d);
-    out.push({k:'o:'+o.id,a:'saveOrder',p:{id:o.id,data:d,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:(d.items||[]).map(function(i){return iQty(i)+'× '+i.name;}).join('\n')}}});});
+  state.orders.forEach(function(o){if(o.id)out.push(mirrorOrder(o));});
   out.push({k:'s:settings',a:'saveConfig',p:{name:'settings',value:clone(state.t)}});
   state.list.forEach(function(q){if(!q.id)return;var d=clone(q);delete d.id;var th=d.thumb||'';delete d.thumb;var s={};
     try{var c=calc(d.form||{});s={perPlate:c.pp,grams:Math.round(c.grams*10)/10,hours:Math.round(c.hours*100)/100,cost:Math.round(c.cost),price:Math.round(c.price)};}catch(e){}
     out.push({k:'q:'+q.id,a:'saveQuote',p:{id:q.id,data:d,thumb:th,summary:s},sig:hashStr(JSON.stringify(d)+JSON.stringify(s))+'|'+hashStr(th.slice(0,200)+th.slice(-200))+th.length});});
   return out;
 }
+function mirrorOrder(o){var d=clone(o);delete d.id;var t=oTotals(d),p={id:o.id,data:d,summary:{total:t.total,paid:t.paid,saldo:t.saldo,itemsText:(d.items||[]).map(function(i){return iQty(i)+'× '+i.name;}).join('\n')}};
+  // Entregas en Google Calendar, igual que con la planilla sola. No se crean eventos nuevos para pedidos ya entregados o cancelados.
+  if(state.t.calOn==='1'&&(d.calEventId||isActive(d))){p.calOn=true;p.calTitle=calSummary(d);p.calDesc=calDesc(d);}
+  return {k:'o:'+o.id,a:'saveOrder',p:p};}
 function mirrorSoon(ms){if(!mirrorCfg()||accountSwitching)return;clearTimeout(mirror.t);mirror.t=setTimeout(function(){runMirror().catch(function(){});},ms==null?2000:ms);}
 async function runMirror(){
   if(mirror.run){mirror.again=true;return mirror.run;}
@@ -1404,9 +1407,13 @@ async function runMirror(){
     function keep(){try{localStorage.setItem(key,JSON.stringify(sent));}catch(e){}}
     try{sent=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
     try{
-      var items=mirrorItems(),seen={};
+      var items=mirrorItems(),seen={},calChanged=false;
       for(var i=0;i<items.length;i++){var it=items[i];seen[it.k]=1;var sig=it.sig||hashStr(JSON.stringify(it.p));if(sent[it.k]===sig)continue;
-        await mirrorCall(it.a,it.p,cfg);if(stale())return false;sent[it.k]=sig;keep();}
+        var r=await mirrorCall(it.a,it.p,cfg);if(stale())return false;
+        if(it.a==='saveOrder'){var cur=state.orders.find(function(o){return o.id===it.p.id;});
+          if(cur&&((r.calEventId||null)!==(cur.calEventId||null)||(r.calendarWarning||null)!==(cur.calendarPending||null))){cur.calEventId=r.calEventId||null;cur.calendarPending=r.calendarWarning||null;sig=hashStr(JSON.stringify(mirrorOrder(cur).p));calChanged=true;}}
+        sent[it.k]=sig;keep();}
+      if(calChanged&&!stale())saveLocal(true);
       var del={c:'deleteClient',o:'deleteOrder',q:'deleteQuote'};
       for(var k of Object.keys(sent)){if(seen[k]||!del[k[0]])continue;await mirrorCall(del[k[0]],{id:k.slice(2)},cfg);if(stale())return false;delete sent[k];keep();}
       mirror.fail=0;return true;
@@ -1469,9 +1476,9 @@ $('retrySync').onclick=async function(){
 window.addEventListener('online',function(){if(gas&&pendingConfigs().length)$('retrySync').click();});
 function toB64(file){return file.arrayBuffer().then(function(buf){var u=new Uint8Array(buf),s='',CH=0x8000;for(var i=0;i<u.length;i+=CH)s+=String.fromCharCode.apply(null,u.subarray(i,i+CH));return btoa(s);});}
 async function uploadOne(p,prefix){
-  if(!gas||p.file.size>UP_MAX)return null;
+  if(!linkGas()||p.file.size>UP_MAX)return null;
   var b64=await toB64(p.file);
-  var r=await api('upload',{name:prefix+' – '+p.file.name,mime:mimeOf(p.file),b64:b64});
+  var r=await linkApi('upload',{name:prefix+' – '+p.file.name,mime:mimeOf(p.file),b64:b64});
   return {name:p.file.name,kind:p.kind,size:p.file.size,where:'drive',driveId:r.id,url:r.url};
 }
 function calSummary(o){return (o.status==='Entregado'?'[Entregado] ':o.status==='Listo'?'[Listo] ':'')+'Entrega: '+o.client+' ('+(state.t.bizName||'Quirón 3D')+')';}
@@ -1589,7 +1596,7 @@ async function saveQuote(){
   var attachments=(existing&&existing.attachments||[]).slice(),skipped=[];
   quoteSaving=true;btn.disabled=true;$('mAdd').disabled=true;
   if(pending.length){
-    if(!gas)skipped=pending.map(function(x){return x.file.name;});
+    if(!linkGas())skipped=pending.map(function(x){return x.file.name;});
     else for(var i=0;i<pending.length;i++){
       var pf=pending[i];$('addLbl').textContent='Subiendo '+(i+1)+' de '+pending.length+'…';
       try{var up=await uploadOne(pf,date.replace(/\//g,'-')+' '+name);if(up)attachments.push(up);else skipped.push(pf.file.name);}catch(e){skipped.push(pf.file.name);}
@@ -1608,7 +1615,7 @@ async function saveQuote(){
   if(!ok){renderResult();return null;}
   entry.id=id;
   state.editingId=null;newQuote();
-  toast(skipped.length?'Guardado, pero no se subieron: '+skipped.join(', ')+(gas?' (más de 15 MB o sin conexión).':' (conectá tu Google para guardar archivos).'):(existing?'Cambios guardados':'«'+name+'» agregado a la lista'),skipped.length?8000:4000);
+  toast(skipped.length?'Guardado, pero no se subieron: '+skipped.join(', ')+(linkGas()?' (más de 15 MB o sin conexión).':' (conectá tu Google para guardar archivos).'):(existing?'Cambios guardados':'«'+name+'» agregado a la lista'),skipped.length?8000:4000);
   if(existing){var c=calc(entry.form);var ch={};ch[id]={price:Math.round(c.price),cost:Math.round(c.cost),hours:c.hours,name:name};offerOrderUpdate(ch);}
   return entry;
 }
@@ -2215,12 +2222,12 @@ $('cfLink').onclick=function(){var o=resOrders[0];if(o)shareLink(o.client);};
 function receiptField(id){
   var f=el('input',{id:id,type:'file',accept:'image/*,application/pdf'});
   var wrap=el('div',{class:'f wide'},[el('label',{for:id,text:'Comprobante (opcional)'}),f,
-    el('p',{class:'hint',style:'font-size:12px;margin-top:4px',text:gas?'Foto o PDF. Se guarda en tu Drive.':'Para guardar comprobantes conectá tu Google.'})]);
-  if(!gas)f.disabled=true;return {node:wrap,input:f};
+    el('p',{class:'hint',style:'font-size:12px;margin-top:4px',text:linkGas()?'Foto o PDF. Se guarda en tu Drive.':'Para guardar comprobantes conectá tu Google.'})]);
+  if(!linkGas())f.disabled=true;return {node:wrap,input:f};
 }
 async function uploadReceipt(file,client,date){
-  if(!gas||!file)return null;if(file.size>UP_MAX)throw {code:'grande'};
-  var r=await api('upload',{name:'Comprobante '+client+' '+date+' – '+file.name,mime:file.type||mimeOf(file),b64:await toB64(file)});
+  if(!linkGas()||!file)return null;if(file.size>UP_MAX)throw {code:'grande'};
+  var r=await linkApi('upload',{name:'Comprobante '+client+' '+date+' – '+file.name,mime:file.type||mimeOf(file),b64:await toB64(file)});
   return {name:file.name,url:r.url};
 }
 /* Pagos de varios pedidos, juntando las partes de un mismo pago repartido. Más nuevo primero. */
@@ -3222,7 +3229,7 @@ async function resetAccountScope(profile){
   state.t=clone(T_DEFAULT);state.mats=clone(MAT_DEFAULT);state.printers=clone(PRN_DEFAULT);state.q=clone(Q_EMPTY);draftQuoteId=null;quoteSaving=false;state.list=[];state.orders=[];state.clients=[];state.expenses=[];state.inventory=[];state.notices=[];state.editingId=null;state.sel={};oDraft=null;resetFiles();
   $('snack').hidden=true;clearTimeout(snackT);state.query='';state.oquery='';state.ofilter='active';state.statFilter='';state.orderMonth='';state.month=null;$('q').value='';$('oq').value='';$('pvImg').removeAttribute('src');$('msgWa').href='#';
   $('c-url').value='';$('c-key').value='';$('oform').hidden=true;$('localNotice').hidden=true;$('syncNotice').hidden=true;$('draftNotice').hidden=true;
-  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;mirror.ver=0;mirror.warned=false;mirrorSoon(3000);mirrorNotices(true);return localData();
+  await loadLocal();await initDraft();var view='quote';try{view=localStorage.getItem('quiron-cotizador-3d-vista')||'quote';}catch(ignore){}setView(oDraft?'orders':view);await initAbk();renderAll();accountSwitching=false;mirror.ver=0;mirror.warned=false;mirrorSoon(3000);mirrorNotices(true);if(mirrorCfg())$('filesHint').textContent='Los archivos se guardan en tu Drive al agregar la pieza a la lista (hasta 15 MB cada uno).';return localData();
 }
 async function previousAccountData(refresh){
   var cfg=loadCfg(),memory=accountSource&&!refresh?clone(accountSource):null,cached=null,disk=null,thumbs={},warning=false;

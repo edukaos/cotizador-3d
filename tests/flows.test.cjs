@@ -307,7 +307,7 @@ test('security: saving an open stale order requires an explicit choice after ano
 });
 
 test('with the account open, the connected sheet keeps the client tracking link and payment notices up to date',async()=>{
-  const remote=withOrders(2);remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'}];remote.orders[0].clientId='cli-0';
+  const remote=withOrders(2);remote.t=Object.assign({},remote.t,{calOn:'1'});remote.orders[1].status='Entregado';remote.clients=[{id:'cli-0',name:'Cliente 0',token:'abcdefghijklmnopqrstuvwxyz12'}];remote.orders[0].clientId='cli-0';
   const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
   const sheet={orders:{},clients:{},config:{},deleted:[]};
   try{
@@ -316,13 +316,17 @@ test('with the account open, the connected sheet keeps the client tracking link 
       if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,avisos:1,version:4}});
       const req=JSON.parse(route.request().postData());
       if(req.action==='load')return route.fulfill({json:{ok:true,quotes:[],orders:[],clients:[],expenses:[],config:{},notices:[{id:'av1',clientId:'cli-0',client:'Cliente 0',amount:1000,date:'2026-12-08',status:'pendiente',at:'2026-12-08T10:00:00Z'}],version:4}});
-      if(req.action==='saveOrder')sheet.orders[req.id]=req.data;else if(req.action==='saveClient')sheet.clients[req.id]=req.data;else if(req.action==='saveConfig')sheet.config[req.name]=req.value;else if(/^delete/.test(req.action))sheet.deleted.push(req.id);
+      if(req.action==='saveOrder'){sheet.orders[req.id]=req.data;sheet.cal=sheet.cal||{};sheet.cal[req.id]=!!req.calOn;if(req.calOn)return route.fulfill({json:{ok:true,calEventId:'ev-'+req.id,calendarWarning:''}});}
+      if(req.action==='upload'){sheet.uploads=(sheet.uploads||0)+1;return route.fulfill({json:{ok:true,id:'f1',url:'https://drive.google.com/file/d/f1'}});}else if(req.action==='saveClient')sheet.clients[req.id]=req.data;else if(req.action==='saveConfig')sheet.config[req.name]=req.value;else if(/^delete/.test(req.action))sheet.deleted.push(req.id);
       return route.fulfill({json:{ok:true}});
     });
     await desktop.page.reload();await readyOrders(desktop.page,2);
     await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden);
     assert.match(await desktop.page.locator('#notices').textContent(),/Cliente 0 avisó un pago/);
     await expectEventually(()=>Object.keys(sheet.orders).length===2&&!!sheet.clients['cli-0']&&!!sheet.config.settings);
+    assert.equal(sheet.cal['order-0'],true);assert.equal(sheet.cal['order-1'],false);
+    await expectEventually(()=>cloud.records['orders:order-0'].value.calEventId==='ev-order-0');
+    assert.equal(await desktop.page.evaluate(()=>!document.getElementById('filesHint').textContent.includes('Conectá')),true);
     const o0=cloud.records['orders:order-0'];cloud.records['orders:order-0']=Object.assign({},o0,{value:Object.assign({},o0.value,{payments:[{date:'2026-12-08',amount:500,note:'Seña'}]})});
     await expectEventually(()=>(sheet.orders['order-0'].payments||[]).length===1);
     cloud.records['orders:order-1']=Object.assign({},cloud.records['orders:order-1'],{value:null,deleted:true});
