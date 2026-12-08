@@ -908,7 +908,7 @@ var JSZIP_URL='js/lib/jszip-3.10.1.min.js';
 var STATUSES=['Presupuesto','Confirmado','En producción','Listo','Entregado','Cancelado'];
 var T_DEFAULT={kwh:'150',laborRate:'8000',failPct:'10',marginPct:'100',feePct:'0',
   roundTo:'100',minPrice:'0',d1q:'0',d1p:'0',d2q:'0',d2p:'0',hoursPerDay:'10',bufferDays:'2',calOn:'1',
-  infill:'20',shell:'30',gph:'12',bizName:'Quirón 3D',bizContact:'',depositPct:'50',validDays:'7',payInfo:''};
+  infill:'20',shell:'30',gph:'12',bizName:'Quirón 3D',bizContact:'',depositPct:'50',validDays:'7',payInfo:'',gcalCal:''};
 var T_FIELDS={
   'tg-energy':[['kwh','Precio de la luz','$/kWh']],
   'tg-work':[['laborRate','Tu hora de trabajo','$/h'],['failPct','Margen de fallo','%'],['marginPct','Ganancia por defecto','%'],['feePct','Comisión de cobro','%']],
@@ -1500,6 +1500,8 @@ async function driveUpload(blob,name,mime){
   if(!gas&&gOn('drive')){if(!CotizadorGoogle.ready('drive'))throw {code:'sin-acceso'};var f=await CotizadorGoogle.drive.upload(blob,name,mime);return {id:f.id,url:f.url};}
   var r=await linkApi('upload',{name:name,mime:mime,b64:await toB64(blob)});return {id:r.id,url:r.url};
 }
+/* El calendario «Cotizador 3D» que crea la app se guarda en la cuenta, así todos los dispositivos usan el mismo. */
+if(window.CotizadorGoogle&&CotizadorGoogle.calendar.store)CotizadorGoogle.calendar.store(function(){return accountProfile&&state.t.gcalCal||'';},async function(id){var uid=accountProfile&&accountProfile.uid;await localQueue.catch(function(){});if(!accountProfile||accountProfile.uid!==uid||localConflict)return;state.t=Object.assign({},state.t,{gcalCal:id});saveLocal(true);});
 function gcalSoon(ms){if(!calGoogle()||accountSwitching)return;clearTimeout(gsync.t);gsync.t=setTimeout(function(){runGcal().catch(function(){});},ms==null?2500:ms);}
 async function runGcal(){
   if(gsync.run){gsync.again=true;return gsync.run;}
@@ -3077,7 +3079,7 @@ function validateBackup(data){
   if(!text(data.exportedAt))return invalid;
   var keys=['materials','printers','quotes','orders','clients','expenses','inventory'];
   for(var k of keys){var rows=data[k];if(rows===undefined)continue;if(!Array.isArray(rows))return invalid;var ids=new Set();for(var row of rows){if(!object(row)||typeof row.id!=='string'||!row.id||ids.has(row.id))return 'La copia tiene registros inválidos o repetidos. No se cambió ningún dato.';ids.add(row.id);}}
-  if(data.taller!==undefined){if(!object(data.taller)||!texts(data.taller,['bizName','bizContact','payInfo'])||!numbers(data.taller,Object.keys(T_DEFAULT).filter(function(k){return !['bizName','bizContact','payInfo'].includes(k);}))||data.taller.profileReady!==undefined&&typeof data.taller.profileReady!=='boolean')return 'La configuración de taller de la copia no es válida.';}
+  if(data.taller!==undefined){if(!object(data.taller)||!texts(data.taller,['bizName','bizContact','payInfo','gcalCal'])||!numbers(data.taller,Object.keys(T_DEFAULT).filter(function(k){return !['bizName','bizContact','payInfo','gcalCal'].includes(k);}))||data.taller.profileReady!==undefined&&typeof data.taller.profileReady!=='boolean')return 'La configuración de taller de la copia no es válida.';}
   for(var m of data.materials||[])if(typeof m.name!=='string'||!m.name.trim()||!texts(m,['priceAt'])||!numbers(m,['kgPrice','density','stockLow']))return invalid;
   for(var prn of data.printers||[])if(typeof prn.name!=='string'||!prn.name.trim()||!numbers(prn,['watts','printerCost','lifeHours']))return invalid;
   for(var q of data.quotes||[]){if(typeof q.name!=='string'||!q.name.trim()||!object(q.form)||!texts(q,['material','materialId','printer','printerId','thumb','date','createdAt','updatedAt'])||!numbers(q.form,['grams','hours','minutes','postMin','extras','kgPrice','watts','kwh','printerCost','lifeHours','laborRate','failPct','marginPct','feePct','minPrice','roundTo','perPlate'])||!texts(q.form,['name','material','printer','materialId','printerId']))return 'Hay una pieza con un formato inválido.';if(q.attachments!==undefined&&(!Array.isArray(q.attachments)||!q.attachments.every(function(a){return object(a)&&texts(a,['name','url','id','kind','mime'])&&number(a.size,false);})))return invalid;}
@@ -3446,7 +3448,7 @@ $('gNoticeHide').onclick=function(){try{sessionStorage.setItem('quiron-cotizador
 function openGoogleIntro(){
   ask('Guardar también en tu Google',['Para que el cotizador trabaje solo, Google te va a pedir dos permisos:',
     el('p',null,[el('b',{text:'Drive: '}),'guarda tus archivos de impresión (STL, 3MF) y los comprobantes de pago en una carpeta «Cotizador 3D». Solo ve los archivos que crea el cotizador, nunca el resto de tu Drive.']),
-    el('p',null,[el('b',{text:'Calendar: '}),'agenda las fechas de entrega de tus pedidos y las actualiza si cambian.']),
+    el('p',null,[el('b',{text:'Calendar: '}),'crea un calendario «Cotizador 3D» con las fechas de entrega de tus pedidos y las actualiza si cambian. No toca tus otros calendarios.']),
     'Podés aceptar los dos, uno o ninguno. Si no das alguno, solo esa parte no funciona y te lo vamos a avisar.',
     el('p',null,[el('a',{href:'/privacidad#google',target:'_blank',rel:'noopener',text:'Cómo usamos tus datos de Google'})])],'Dar permisos',{cancel:'Ahora no'}).then(function(ok){if(ok)askGooglePerms();else renderGoogleNotice();});
 }

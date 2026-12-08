@@ -1,12 +1,12 @@
 /* Permisos de Google para guardar en Drive y agendar en Calendar, sin script.
    Se piden al iniciar sesión con Google (o después, desde «Mi cuenta»). El permiso de Drive es «drive.file»:
-   el cotizador solo ve los archivos que él mismo crea, nunca el resto del Drive. El de Calendar solo maneja eventos.
+   el cotizador solo ve los archivos que él mismo crea, nunca el resto del Drive. El de Calendar («calendar.app.created») solo maneja el calendario «Cotizador 3D» que crea la app, nunca los demás.
    El acceso dura una hora; se renueva solo en el próximo clic (Google abre y cierra una ventanita). */
 (function(){
   'use strict';
-  var SCOPE={drive:'https://www.googleapis.com/auth/drive.file',calendar:'https://www.googleapis.com/auth/calendar.events'};
+  var SCOPE={drive:'https://www.googleapis.com/auth/drive.file',calendar:'https://www.googleapis.com/auth/calendar.app.created'};
   var KEY='quiron-cotizador-3d-google',FOLDER='Cotizador 3D';
-  var tok=null,exp=0,granted={drive:false,calendar:false},asked=false,hint='',owner='',gisTask=null,pendingReq=null,listeners=[],folderId=null;
+  var tok=null,exp=0,granted={drive:false,calendar:false},asked=false,hint='',owner='',gisTask=null,pendingReq=null,listeners=[],folderId=null,calId=null,calStore={get:function(){return '';},set:function(){}};
   function clientId(){return window.COTIZADOR_GOOGLE_CLIENT_ID||'';}
   function save(){try{sessionStorage.setItem(KEY,JSON.stringify({tok:tok,exp:exp}));localStorage.setItem(KEY+'-permisos',JSON.stringify({granted:granted,asked:asked,hint:hint,owner:owner}));}catch(e){}}
   function load(){try{var s=JSON.parse(sessionStorage.getItem(KEY)||'null');if(s&&s.exp>Date.now()){tok=s.tok;exp=s.exp;}var p=JSON.parse(localStorage.getItem(KEY+'-permisos')||'null');if(p){granted=Object.assign({drive:false,calendar:false},p.granted||{});asked=!!p.asked;hint=p.hint||'';owner=p.owner||'';}}catch(e){}}
@@ -56,6 +56,19 @@
     try{localStorage.setItem(KEY+'-carpeta',folderId);}catch(e){}
     return folderId;
   }
+  /* Calendario secundario «Cotizador 3D»: el permiso solo alcanza a calendarios creados por la app. */
+  async function cal(){
+    if(calId)return calId;
+    var saved='';try{saved=calStore.get()||localStorage.getItem(KEY+'-calendario')||'';}catch(e){}
+    if(saved){try{await call('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(saved));calId=saved;}catch(e){if(e.code!=='no-existe'&&e.code!=='permiso')throw e;}}
+    if(!calId){var tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
+      var c=await call('https://www.googleapis.com/calendar/v3/calendars',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({summary:FOLDER,description:'Entregas de pedidos del Cotizador 3D (cotizador.quiron3d.com).'},tz?{timeZone:tz}:{}))});
+      calId=c.id;}
+    try{localStorage.setItem(KEY+'-calendario',calId);}catch(e){}
+    if(calId!==saved)try{await calStore.set(calId);}catch(e){}
+    return calId;
+  }
+  function evBase(id){return 'https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(id)+'/events';}
   var api={
     SCOPE:SCOPE,
     configured:function(){return !!clientId();},
@@ -69,7 +82,7 @@
     needsRenew:function(){return !!clientId()&&(granted.drive||granted.calendar)&&!pendingReq&&(!tok||exp-Date.now()<5*60000);},
     owner:function(){return owner;},
     /* Al cambiar de cuenta se olvida el acceso de la anterior. */
-    forget:function(uid){tok=null;exp=0;granted={drive:false,calendar:false};asked=false;hint='';folderId=null;owner=uid||'';try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY+'-permisos');localStorage.removeItem(KEY+'-carpeta');}catch(e){}save();emit();},
+    forget:function(uid){tok=null;exp=0;granted={drive:false,calendar:false};asked=false;hint='';folderId=null;calId=null;owner=uid||'';try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY+'-permisos');localStorage.removeItem(KEY+'-carpeta');localStorage.removeItem(KEY+'-calendario');}catch(e){}save();emit();},
     drive:{
       upload:async function(blob,name,mime){
         var parent=await folder(),boundary='cotizador'+Math.random().toString(36).slice(2);
@@ -80,16 +93,17 @@
       }
     },
     calendar:{
+      store:function(get,set){calStore={get:get,set:set};},
       /* Evento de día completo para la entrega. Devuelve el id del evento. */
       upsert:async function(id,ev){
         var d=String(ev.date||'').slice(0,10),p=d.split('-'),next=new Date(+p[0],+p[1]-1,+p[2]+1),end=next.getFullYear()+'-'+String(next.getMonth()+1).padStart(2,'0')+'-'+String(next.getDate()).padStart(2,'0');
         var body=JSON.stringify({summary:ev.title,description:ev.desc,start:{date:d},end:{date:end},reminders:{useDefault:false,overrides:[{method:'popup',minutes:900}]}});
-        var base='https://www.googleapis.com/calendar/v3/calendars/primary/events';
+        var base=evBase(await cal());
         id=String(id||'').replace(/@google\.com$/,'');
         if(id)try{return (await call(base+'/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:body})).id;}catch(e){if(e.code!=='no-existe')throw e;}
         return (await call(base,{method:'POST',headers:{'Content-Type':'application/json'},body:body})).id;
       },
-      remove:async function(id){id=String(id||'').replace(/@google\.com$/,'');if(!id)return;try{await call('https://www.googleapis.com/calendar/v3/calendars/primary/events/'+encodeURIComponent(id),{method:'DELETE'});}catch(e){if(e.code!=='no-existe')throw e;}}
+      remove:async function(id){id=String(id||'').replace(/@google\.com$/,'');if(!id)return;try{await call(evBase(await cal())+'/'+encodeURIComponent(id),{method:'DELETE'});}catch(e){if(e.code!=='no-existe')throw e;}}
     }
   };
   load();
