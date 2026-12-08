@@ -24,7 +24,7 @@ Desde diciembre de 2026, con la cuenta de Google abierta, el cotizador no necesi
 
 ## Verificación de Google (uso público)
 
-El proyecto OAuth es `quiron3d-tienda`, compartido con la tienda. Para que cualquier persona pueda dar los permisos de Drive y Calendar, la app tiene que estar en producción y verificada (`calendar.events` es un permiso sensible).
+Drive y Calendar usan su propio proyecto de Google Cloud, `cotizador-3d-517121` («Cotizador 3D», cliente «Cotizador web»), separado de `quiron3d-tienda` (Firebase: inicio de sesión y base de datos, compartido con la tienda y Clara finanzas). Para que cualquier persona pueda dar los permisos de Drive y Calendar, la app tiene que estar en producción y verificada (`calendar.events` es un permiso sensible).
 
 - Página principal: `https://cotizador.quiron3d.com/` (el pie enlaza la política).
 - Política de privacidad y condiciones: `https://cotizador.quiron3d.com/privacidad` (`privacidad.html`, con resumen en inglés y la cláusula de uso limitado de Google).
