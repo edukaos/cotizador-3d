@@ -21,3 +21,18 @@ Desde diciembre de 2026, con la cuenta de Google abierta, el cotizador no necesi
 ## Pruebas
 
 `tests/flows.test.cjs` simula Google Identity Services, Drive y Calendar: aviso de permisos faltantes, comprobante subido a Drive, agenda solo de pedidos activos, guardado del id del evento y borrado al eliminar el pedido. La publicación del link y la página del cliente se prueban con Firestore simulado.
+
+## Verificación de Google (uso público)
+
+El proyecto OAuth es `quiron3d-tienda`, compartido con la tienda. Para que cualquier persona pueda dar los permisos de Drive y Calendar, la app tiene que estar en producción y verificada (`calendar.events` es un permiso sensible).
+
+- Página principal: `https://cotizador.quiron3d.com/` (el pie enlaza la política).
+- Política de privacidad y condiciones: `https://cotizador.quiron3d.com/privacidad` (`privacidad.html`, con resumen en inglés y la cláusula de uso limitado de Google).
+- Dominio `quiron3d.com` verificado en Google Search Console por DNS (Cloudflare).
+- Dominios autorizados: solo los que se pueden verificar o son de Firebase.
+- Video de demostración en YouTube (no listado), con la pantalla de permisos en inglés.
+
+### Justificación de permisos
+
+- `drive.file`: guarda en una carpeta «Cotizador 3D» los modelos y comprobantes que el usuario sube. Es el permiso más acotado de Drive: solo ve los archivos que crea la app.
+- `calendar.events`: crea, actualiza y borra el evento de entrega de cada pedido. Un permiso de solo lectura no alcanza porque hay que escribir eventos, y `calendar` completo sería más amplio de lo necesario.
