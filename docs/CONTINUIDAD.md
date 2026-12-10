@@ -91,26 +91,3 @@ También hay que comprobar las sesiones reales de Google, las reglas desplegadas
 El propietario aprobó el boceto el 4 de diciembre de 2026 y se implementó en las pantallas reales. Ver [Diseño implementado](DISENO.md) para navegación, orden de precios, colores, cuenta/copias, carga de archivos, dependencias, compatibilidad y pruebas. [La lista original](PENDIENTES.md) conserva los pedidos del propietario y [la referencia visual](../design/README.md) conserva el boceto.
 
 La lectura de archivos usa `js/file-worker.js` y `js/file-parser.js`; `css/design.css` se carga después de los estilos anteriores. La caché pasa a v21. Después se agregó `css/aurora.css` (estilo Aurora: fondo fijo, vidrio y sombras; ver `docs/DISENO.md`) y la caché pasa a v22. No se modificó el servidor privado de Apps Script ni Firebase. Consultar el registro de Git y el despliegue antes de afirmar que una versión está publicada.
-
-## Piloto: modo Granja (rama de prueba)
-
-- Se activa en **Mi taller → Modo Granja · piloto**. Solo entonces aparece **Granja** en la cabecera. Abre un espacio de pantalla completa con las vistas Máquinas, Fichas por placa y Cola; «Volver al Cotizador» regresa sin modificar datos. Desactivar no borra el piloto.
-- Permite registrar una impresora física con modelo y boquilla, importar ficha por placa, asociarla a un pedido activo y asignarla. Duplicar desde Tu flota rellena el formulario con el modelo, la boquilla y un nombre libre. La copia no hereda estados ni asignaciones. Se sugieren máquinas habilitadas del mismo modelo y boquilla con menor carga. Una máquina no admite dos trabajos en estado Imprimiendo. No controla máquinas ni comprueba material, cama o firmware.
-- G-code: lee comentarios reconocibles al principio/final, no interpreta comandos para obtener parámetros. 3MF: lee metadatos de Bambu/Orca, no descomprime la geometría. No inventa tiempos, consumo ni parámetros faltantes. Se guarda la ficha, no el archivo original. El piloto no cubre todos los formatos/versiones.
-- La cola y máquinas son locales a este navegador y se separan por espacio local o UID de Google. El logo de la empresa se carga en la cabecera de Granja como PNG, JPG o WebP y se conserva en ese mismo espacio local como PNG reducido. No sincronizan ni forman parte de las copias del Cotizador. En «Copias de Granja» se puede descargar y restaurar un JSON independiente con máquinas, fichas y logo; no incluye pedidos, pagos ni archivos originales. Restaurar valida antes de pedir confirmación y reemplaza solo el contenido de Granja del espacio abierto. No disponible en el modo independiente de planilla. No usar todavía como registro único de una granja real.
-- Stock del Cotizador: al aumentar el pedido en producción, muestra solo el adicional respecto de la última estimación confirmada (en movimientos antiguos se usa el total registrado como referencia). No devuelve material automáticamente. El historial conserva el consumo inicial y cada adicional por separado.
-- Pendientes del modo empresarial: almacenamiento de equipo y permisos, conservar originales y sus revisiones, identificación/ubicación por bobina, reserva versus consumo, historial de operador y gestión de fallas. La reconexión al abrir sin red se comprueba con Firebase simulado. La carga comprueba primero que los tres archivos del SDK estén disponibles; así evita que un fallo de importación al arrancar sin red quede fijado hasta recargar. El ingreso y sincronización con una cuenta real se validan aparte.
-
-- Cola: una ficha pendiente puede editarse o cambiar de impresora; si cambia el perfil y ya no coincide, queda sin asignar. Cancelar preserva el historial y libera la carga. Reimprimir crea una ficha nueva, sin asignar. Una ficha activa no se crea dos veces con el mismo nombre, pedido, archivo y perfil. Las fichas asociadas a pedidos cancelados, entregados o ausentes no se pueden iniciar; en una impresión ya iniciada se avisa sin detener la máquina.
-
-## Granja y conexión Bambu beta en el sitio oficial
-
-Modo Granja es optativo. Sus datos se guardan en un espacio separado del Cotizador
-y tienen su propia copia de seguridad. No se modifica el formato de los pedidos,
-la configuración de Google, Apps Script, Firebase ni la página de seguimiento.
-
-El laboratorio simulado sigue separado de «Conectar una Bambu real · Beta».
-El puente se ejecuta en una PC en la red de la impresora, requiere el código LAN
-local y nunca envía órdenes de impresión. La lectura solo sale al navegador de
-esa misma PC. El piloto anterior se conserva como alternativa y no comparte
-datos con el dominio oficial. Validación física de Bambu pendiente.
