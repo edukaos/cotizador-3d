@@ -95,3 +95,9 @@ dialog.farm-workspace {
   .farm-company {gap:5px;flex-direction:column;align-items:start}
   .farm-company img {max-width:118px;max-height:37px}
 }
+.farm-warning {color:#ffd99c;font-weight:650}
+.farm-chip[data-tone="cancelled"] {border-color:#895566;background:#36222c;color:#ffc1d1}
+#farmBackup {flex-basis:100%}
+#farmBackup summary {cursor:pointer;color:#e0c3ff;padding:9px 0}
+#farmBackup .farm-actions {margin-bottom:8px}
+#farmRestoreReview p {max-width:58ch;color:#ffd99c}

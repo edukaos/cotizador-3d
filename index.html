@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com; frame-src https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com; frame-src https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://www.gstatic.com/firebasejs/10.14.1/ https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#081424">
 <script>/* La dirección oficial es cotizador.quiron3d.com: la copia de GitHub Pages lleva ahí, con la conexión y el tema. */
@@ -685,6 +685,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
           <label class="farm-toggle"><input type="checkbox" id="farmEnabled"> Mostrar el acceso a Granja</label>
           <div class="farm-brand-tools">
             <button type="button" class="btn" id="farmLogoUpload">Subir logo</button>
+            <details id="farmBackup"><summary>Copias de Granja</summary><div class="farm-actions"><button type="button" class="btn" id="farmExport">Descargar copia</button><button type="button" class="btn" id="farmImport">Elegir copia</button></div><input type="file" id="farmBackupFile" accept=".json,application/json" hidden><div id="farmRestoreReview" hidden><p id="farmRestoreSummary"></p><button type="button" class="btn" id="farmRestore">Reemplazar datos de Granja</button> <button type="button" class="btn" id="farmRestoreCancel">No reemplazar</button></div></details>
             <button type="button" class="btn" id="farmLogoReset" hidden>Volver al logo de Quirón</button>
             <input type="file" id="farmLogoFile" accept="image/png,image/jpeg,image/webp" aria-label="Archivo del logo de la empresa" hidden>
           </div>
@@ -730,6 +731,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
             </div>
             <div class="farm-card"><h4>Datos de la placa</h4>
               <form id="farmJobForm" class="farm-form">
+            <p id="farmEditing" class="farm-wide" hidden></p>
             <label>Pedido (opcional)<select class="sel" id="farmOrder"></select></label>
             <label>Nombre de la tarea<input class="sel" id="farmJobName" required maxlength="120" placeholder="Ej. Soportes · placa 1"></label>
             <label>Modelo del perfil<input class="sel" id="farmJobModel" required maxlength="100" placeholder="Ej. P1S"></label>
@@ -739,7 +741,8 @@ dialog.sheet{border-radius:24px 0 0 24px}
             <label>Horas estimadas<input class="sel" id="farmHours" type="number" min=".01" max="999" step=".01" placeholder="Por confirmar"></label>
             <label>Filamento (g)<input class="sel" id="farmGrams" type="number" min=".1" max="99999" step=".1" placeholder="Por confirmar"></label>
             <label class="farm-wide">Notas de producción<textarea class="sel" id="farmNotes" maxlength="600" rows="2" placeholder="Color, placa, lote, instrucciones de control…"></textarea></label>
-            <button class="btn primary">Guardar en cola</button>
+            <button class="btn primary" id="farmJobSave">Guardar en cola</button>
+            <button class="btn" type="button" id="farmEditCancel" hidden>Salir de edición</button>
           </form>
             </div>
           </div>
@@ -751,7 +754,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
           </div>
         </section>
       </div>
-      <p class="farm-note">Piloto local · Los datos quedan en este navegador. No se sincronizan ni se envían a las impresoras.</p>
+      <p class="farm-note">Piloto local · Los datos quedan en este navegador. Descargá una copia en «Copias de Granja». No se sincronizan ni se envían a las impresoras.</p>
     </div>
   </div>
 </dialog>

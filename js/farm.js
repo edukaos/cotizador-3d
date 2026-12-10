@@ -20,12 +20,23 @@
     return !!(modelKey(job.model) && positive(job.nozzle) && modelKey(job.model) === modelKey(machine.model)
       && positive(job.nozzle) === positive(machine.nozzle));
   }
+  const active = j => j.status === 'En cola' || j.status === 'Imprimiendo';
+  const orderIssue = (id,orders) => {
+    if(!id)return '';
+    const o=orders.find(o=>o.id===id);
+    return !o ? 'El pedido vinculado no está disponible.' : o.status==='Cancelado' ? 'El pedido vinculado fue cancelado.' : o.status==='Entregado' ? 'El pedido vinculado ya fue entregado.' : '';
+  };
   function loadHours(jobs, id) {
-    return jobs.filter(j => j.machine === id && j.status !== 'Terminada').reduce((n,j) => n + (Number(j.hours) || 0), 0);
+    return jobs.filter(j => j.machine === id && active(j)).reduce((n,j) => n + (Number(j.hours) || 0), 0);
   }
   function candidates(job, data) {
+    const loads=new Map();
+    for (const task of data.jobs) {
+      if(task.id!=null&&task.id===job.id||!active(task)||!task.machine)continue;
+      loads.set(task.machine,(loads.get(task.machine)||0)+(Number(task.hours)||0));
+    }
     return data.machines.filter(m => !m.maintenance && compatible(job,m))
-      .sort((a,b) => loadHours(data.jobs,a.id) - loadHours(data.jobs,b.id) || a.name.localeCompare(b.name,'es'));
+      .sort((a,b) => (loads.get(a.id)||0)-(loads.get(b.id)||0) || a.name.localeCompare(b.name,'es'));
   }
   function fromGcode(t, parse) {
     const meta = key => clean(new RegExp('^;\\s*'+ key +'\\s*[:=]\\s*([^\\r\\n]+)','im').exec(t)?.[1]);
@@ -66,7 +77,41 @@
     const [config, xml] = await Promise.all([meta('Metadata/project_settings.config'),meta('Metadata/slice_info.config')]);
     return from3mf(config ? JSON.parse(config) || {} : {},xml, v => new DOMParser().parseFromString(v,'application/xml'));
   }
-  const api = {nextMachineName,compatible,candidates,loadHours,fromGcode,from3mf,inspect};
+  function backup(data) {return {app:'quiron-cotizador-granja',version:1,exportedAt:new Date().toISOString(),data};}
+  function fromBackup(raw) {
+    const fail=()=>{throw new RangeError('La copia de Granja no es válida o no es compatible. No se cambió ningún dato.');};
+    const parsed=JSON.parse(raw), d=parsed?.data;
+    if(parsed?.app!=='quiron-cotizador-granja'||parsed.version!==1||!d||typeof d.enabled!=='boolean'||!Array.isArray(d.machines)||!Array.isArray(d.jobs)||d.machines.length>160||d.jobs.length>500)fail();
+    const str=(s,len,required=false)=>{if(typeof s!=='string'||s.length>len||(required&&!s.trim()))fail();return s;};
+    const num=(v,min,max,optional=false)=>{if(optional&&v==null)return null;if(!Number.isFinite(v)||v<min||v>max)fail();return v;};
+    const ids=new Set(), unique=(v)=>{str(v,120,true);if(ids.has(v))fail();ids.add(v);return v;};
+    const machines=d.machines.map(m=>{
+      if(!m||typeof m.maintenance!=='boolean')fail();
+      return {id:unique(m.id),name:str(m.name,80,true),model:str(m.model,100,true),nozzle:num(m.nozzle,.1,2),maintenance:m.maintenance};
+    });
+    const busy=new Set();
+    const jobs=d.jobs.map(j=>{
+      if(!j||!['En cola','Imprimiendo','Terminada','Cancelada'].includes(j.status))fail();
+      const task={id:unique(j.id),name:str(j.name,120,true),model:str(j.model,100,true),nozzle:num(j.nozzle,.1,2),order:str(j.order,160),
+        material:str(j.material,160),profile:str(j.profile,160),hours:num(j.hours,.01,999,true),grams:num(j.grams,.1,99999,true),notes:str(j.notes,600),
+        source:str(j.source,240),layer:num(j.layer,.001,5,true),machine:str(j.machine,120),status:j.status};
+      if(j.repeatOf!==undefined)task.repeatOf=str(j.repeatOf,120,true);
+      if(task.machine&&!machines.some(m=>m.id===task.machine))fail();
+      if(task.status==='Imprimiendo'){
+        const machine=machines.find(m=>m.id===task.machine);
+        if(!machine||machine.maintenance||!compatible(task,machine)||busy.has(machine.id))fail();
+        busy.add(machine.id);
+      }
+      return task;
+    });
+    const clean={enabled:d.enabled,machines,jobs};
+    if(d.logo!==undefined){
+      if(typeof d.logo!=='string'||d.logo.length>=300000||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.logo))fail();
+      clean.logo=d.logo;
+    }
+    return clean;
+  }
+  const api = {nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
   if (typeof module !== 'undefined') module.exports=api;
   else root.CotizadorFarm=api;
 })(typeof window !== 'undefined' ? window : globalThis);

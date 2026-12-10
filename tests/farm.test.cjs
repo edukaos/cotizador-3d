@@ -20,3 +20,12 @@ test('Granja does not guess fields missing from a file',()=>{
  const [plate]=from3mf({},'',()=>{throw Error('No XML present');});
  assert.equal(plate.nozzle,null);assert.equal(plate.grams,null);assert.equal(plate.hours,null);
 });
+
+test('Granja suggests an available compatible printer across 80 machines and ignores canceled jobs',()=>{
+ const machines=Array.from({length:80},(_,i)=>({id:String(i),name:'Máquina '+String(i+1).padStart(2,'0'),model:i===79?'Ender 3':'P1S',nozzle:.4,maintenance:i===0}));
+ const jobs=machines.map((m,i)=>({id:'j'+i,machine:m.id,status:i===35?'Cancelada':'En cola',hours:4}));
+ const {loadHours}=require('../js/farm.js');
+ assert.equal(candidates({model:'Bambu Lab P1S',nozzle:.4},{machines,jobs})[0].id,'35');
+ assert.equal(loadHours(jobs,'35'),0);
+ assert.deepEqual(candidates({model:'Ender 3',nozzle:.4},{machines,jobs}).map(x=>x.id),['79']);
+});

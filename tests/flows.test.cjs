@@ -628,3 +628,98 @@ test('Granja keeps the company logo after reload, rejects unsupported files and 
    assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+async function openFarm(page) {
+  if(await page.locator('#openFarm').isVisible())return page.locator('#openFarm').click();
+  await page.locator('#openTaller').click();await page.locator('#farmSettings').click();await page.locator('#farmEnabled').check();
+}
+const farmSnapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-granja-v1:local')));
+async function farmSetup(page,name='P1S 01') {
+  await openFarm(page);
+  await page.locator('#farmName').fill(name);await page.locator('#farmModel').fill('P1S');
+  await page.getByRole('button',{name:'Agregar máquina',exact:true}).click();
+  await page.locator('#farmTabPlates').click();
+  await page.locator('#farmFile').setInputFiles({name:'Sujecion.gcode',mimeType:'text/plain',buffer:Buffer.from('; printer_model = P1S\n; nozzle_diameter = 0.4\n; filament_type = PLA\n; estimated printing time (normal mode) = 2h\n; filament used [g] = 103\n')});
+  await page.waitForFunction(()=>document.getElementById('farmJobName').value.includes('Sujecion'));
+}
+
+test('Granja rejects a canceled order, lets you relink a queued ficha, and warns without changing running jobs',async()=>{
+  const data=withOrders(2),{context,page,errors}=await setup(data);
+  try{
+    await farmSetup(page);await page.locator('#farmOrder').selectOption('order-0');
+    await page.locator('#farmJobSave').click();
+    await page.locator('#farmTabQueue').click();await page.getByRole('combobox',{name:/Máquina para/}).selectOption({label:'P1S 01 · Sugerida'});
+    await page.keyboard.press('Escape');await page.locator('#nav-orders').click();
+    await page.getByRole('combobox',{name:'Estado del pedido de Cliente 0'}).selectOption('Cancelado');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')).orders.find(o=>o.id==='order-0').status==='Cancelado');
+    await openFarm(page);
+    assert.match(await page.locator('.farm-warning').textContent(),/fue cancelado/);
+    const status=page.getByRole('combobox',{name:/Estado de Sujecion/});
+    await status.selectOption('Imprimiendo');assert.equal(await status.inputValue(),'En cola');
+    await page.getByRole('button',{name:'Editar ficha'}).click();
+    await page.locator('#farmOrder').selectOption('order-1');await page.locator('#farmNotes').fill('Entregar en una caja');await page.locator('#farmJobSave').click();
+    await status.selectOption('Imprimiendo');
+    await page.keyboard.press('Escape');await page.getByRole('combobox',{name:'Estado del pedido de Cliente 1'}).selectOption('Cancelado');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')).orders.find(o=>o.id==='order-1').status==='Cancelado');
+    await openFarm(page);
+    assert.match(await page.locator('.farm-warning').textContent(),/no detiene la impresión/);
+    assert.equal((await farmSnapshot(page)).jobs[0].status,'Imprimiendo');
+    await page.getByRole('button',{name:'Cancelar trabajo'}).click();
+    assert.match(await page.locator('#farmJobs').textContent(),/Cancelá primero en la máquina/);
+    await page.getByRole('button',{name:'Confirmar cancelación'}).click();
+    const [job]=(await farmSnapshot(page)).jobs;assert.equal(job.status,'Cancelada');assert.equal(job.notes,'Entregar en una caja');
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test('Granja prevents duplicate submissions, reconciles assignment on edit and keeps history for a deliberate reprint',async()=>{
+  const {context,page,errors}=await setup(fixture(),{width:360,height:780});
+  try{
+    await farmSetup(page);await page.locator('#farmJobSave').click();await page.locator('#farmJobSave').click();
+    assert.match(await page.locator('#farmStatus').textContent(),/ya está activa/);
+    assert.equal((await farmSnapshot(page)).jobs.length,1);
+    await page.locator('#farmTabQueue').click();await page.getByRole('combobox',{name:/Máquina para/}).selectOption({label:'P1S 01 · Sugerida'});
+    await page.getByRole('button',{name:'Editar ficha'}).click();
+    await page.locator('#farmJobNozzle').fill('0.6');await page.locator('#farmJobSave').click();
+    assert.equal((await farmSnapshot(page)).jobs[0].machine,'');
+    assert.match(await page.locator('#farmJobs').textContent(),/0,6 mm/);
+    await page.getByRole('button',{name:'Cancelar trabajo'}).click();await page.getByRole('button',{name:'Conservar trabajo'}).click();
+    assert.equal((await farmSnapshot(page)).jobs[0].status,'En cola');
+    await page.getByRole('button',{name:'Cancelar trabajo'}).click();await page.getByRole('button',{name:'Confirmar cancelación'}).click();
+    await page.getByRole('button',{name:'Reimprimir'}).click();
+    await page.getByRole('button',{name:'Reimprimir'}).click();
+    assert.match(await page.locator('#farmStatus').textContent(),/Ya hay una reimpresión activa/);
+    const {jobs}=await farmSnapshot(page);assert.equal(jobs.length,2);assert.equal(jobs[0].status,'Cancelada');
+    assert.equal(jobs[1].status,'En cola');assert.equal(jobs[1].repeatOf,jobs[0].id);assert.equal(jobs[1].machine,'');
+    assert.ok(await page.locator('#farmScroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.reload();await openFarm(page);
+    assert.deepEqual((await farmSnapshot(page)).jobs,jobs);assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test('Granja can back up and restore without replacing the calculator, and rejects an invalid copy',async()=>{
+  const {context,page,errors}=await setup(withOrders(1));
+  try{
+    const baseData=await read(page);
+    await farmSetup(page);await page.locator('#farmOrder').selectOption('order-0');await page.locator('#farmJobSave').click();
+    await page.locator('#farmBackup summary').click();
+    const saved=page.waitForEvent('download');await page.locator('#farmExport').click();const download=await saved;
+    const raw=await fs.readFile(await download.path(),'utf8'),original=JSON.parse(raw);
+    assert.equal(original.data.jobs.length,1);assert.equal(original.data.machines[0].name,'P1S 01');
+    const altered=JSON.parse(raw);altered.data.machines[0].name='Restaurada';altered.data.jobs[0].order='no-existe';
+    const load=async content=>page.locator('#farmBackupFile').setInputFiles({name:'granja.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(content))});
+    await load(altered);await page.locator('#farmRestore').waitFor();
+    assert.match(await page.locator('#farmRestoreSummary').textContent(),/pedidos que no están/);
+    assert.equal((await farmSnapshot(page)).machines[0].name,'P1S 01');
+    await page.locator('#farmRestoreCancel').click();
+    await load(altered);await page.locator('#farmRestore').click();
+    assert.equal((await farmSnapshot(page)).machines[0].name,'Restaurada');
+    altered.data.jobs[0].machine='inexistente';await load(altered);
+    await page.waitForFunction(()=>document.getElementById('farmStatus').textContent.includes('no es válida'));
+    assert.equal(await page.locator('#farmRestore').isVisible(),false);
+    assert.equal((await farmSnapshot(page)).jobs[0].machine,'');
+    await load(original);await page.locator('#farmRestore').click();
+    assert.deepEqual(await farmSnapshot(page),original.data);assert.deepEqual(await read(page),baseData);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
