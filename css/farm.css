@@ -86,3 +86,12 @@ dialog.farm-workspace {
 .farm-chip[data-tone="done"] {border-color:#574272;background:#2d2240;color:#e0c3ff}
 #farmDlg .farm-file-card .sel {border-style:dashed;border-color:#a27ac2}
 #farmDlg .farm-file-card input[type=file]::file-selector-button {color:#241034;background:#c89bf9;border-color:#c89bf9;font-weight:700}
+.farm-hero-tools {display:grid;justify-items:start;gap:8px;max-width:100%}
+.farm-brand-tools {display:flex;flex-wrap:wrap;gap:7px}
+.farm-company {min-width:0;display:flex;align-items:center;gap:12px}
+.farm-company img {display:block;max-width:min(22vw,170px);max-height:44px;object-fit:contain}
+.farm-company span {font-size:13px;color:var(--muted)}
+@media(max-width:440px) {
+  .farm-company {gap:5px;flex-direction:column;align-items:start}
+  .farm-company img {max-width:118px;max-height:37px}
+}

@@ -673,14 +673,22 @@ dialog.sheet{border-radius:24px 0 0 24px}
   <div class="farm-scroll" id="farmScroll">
     <div class="farm-top">
       <div class="farm-frame farm-bar">
-        <span class="farm-brand"><span class="farm-mark" aria-hidden="true">Q</span><span>Quirón <small>Producción</small></span></span>
+        <span class="farm-brand" id="farmDefaultBrand"><span class="farm-mark" aria-hidden="true">Q</span><span>Quirón <small>Producción</small></span></span>
+        <span class="farm-company" id="farmCustomBrand" hidden><img id="farmCompanyLogo" alt="Logo de la empresa"><span>Producción</span></span>
         <form method="dialog"><button class="btn" id="farmBack" autofocus>Volver al Cotizador</button></form>
       </div>
     </div>
     <div class="farm-frame farm-main">
       <div class="farm-hero">
         <div><span class="farm-badge">PILOTO</span><h2 id="farmTitle">Modo Granja</h2><p>Planificá tus impresiones por máquina y por placa, sin mezclar la producción con las cotizaciones.</p></div>
-        <label class="farm-toggle"><input type="checkbox" id="farmEnabled"> Mostrar el acceso a Granja</label>
+        <div class="farm-hero-tools">
+          <label class="farm-toggle"><input type="checkbox" id="farmEnabled"> Mostrar el acceso a Granja</label>
+          <div class="farm-brand-tools">
+            <button type="button" class="btn" id="farmLogoUpload">Subir logo</button>
+            <button type="button" class="btn" id="farmLogoReset" hidden>Volver al logo de Quirón</button>
+            <input type="file" id="farmLogoFile" accept="image/png,image/jpeg,image/webp" aria-label="Archivo del logo de la empresa" hidden>
+          </div>
+        </div>
       </div>
       <p id="farmStatus" class="farm-status" role="status" aria-live="polite"></p>
       <section id="farmIntro" class="farm-card farm-intro">

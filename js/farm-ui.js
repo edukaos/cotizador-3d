@@ -5,7 +5,7 @@
   const workspace=window.CotizadorFarmWorkspace;
   const key = () => { const scope=workspace.key();return scope?'quiron-cotizador-granja-v1:'+scope:''; };
   const empty = () => ({enabled:false,machines:[],jobs:[]});
-  let openedKey='', plates=[], fileName='', readVersion=0, copying=false;
+  let openedKey='', plates=[], fileName='', readVersion=0, logoVersion=0, copying=false;
   const tabs=[...dialog.querySelectorAll('[data-farm-tab]')];
   function switchTab(name,focus=false) {
     tabs.forEach(tab=>{
@@ -78,8 +78,47 @@
     workspace.orders().filter(o=>o.status!=='Cancelado' && o.status!=='Entregado').forEach(o=>select.append(option(o.id,o.client+' · '+(o.due||'sin fecha'))));
     if ([...select.options].some(o=>o.value===selected))select.value=selected;
   }
+  function renderBrand(d) {
+    const src=typeof d.logo==='string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.logo) && d.logo.length<300000 ? d.logo : '';
+    const img=get('farmCompanyLogo');
+    if(src && img.getAttribute('src')!==src)img.setAttribute('src',src);
+    if(!src)img.removeAttribute('src');
+    get('farmCustomBrand').hidden=!src;get('farmDefaultBrand').hidden=!!src;
+    get('farmLogoUpload').textContent=src?'Cambiar logo':'Subir logo';
+    get('farmLogoUpload').disabled=!openedKey;
+    get('farmLogoReset').hidden=!src;
+  }
+  async function logoData(file) {
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>4*1024*1024)
+      throw new RangeError('Elegí una imagen PNG, JPG o WebP de hasta 4 MB.');
+    const url=URL.createObjectURL(file);
+    try {
+      const img=new Image();
+      await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});
+      const w=img.naturalWidth,h=img.naturalHeight;
+      if(!w||!h||w>8192||h>8192||w*h>24000000)throw new RangeError('La imagen es demasiado grande. Exportá una versión más chica del logo.');
+      const k=Math.min(1,420/w,120/h),canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(w*k));canvas.height=Math.max(1,Math.round(h*k));
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL('image/png');
+      if(data.length>=300000)throw new RangeError('No se pudo reducir la imagen. Probá con un logo más simple.');
+      return data;
+    } finally {URL.revokeObjectURL(url);}
+  }
+  get('farmLogoUpload').onclick=()=>{if(openedKey && openedKey===key())get('farmLogoFile').click();};
+  get('farmLogoFile').onchange=async e=>{
+    const file=e.target.files?.[0], scope=openedKey, revision=++logoVersion;e.target.value='';
+    if(!file||!scope||scope!==key())return;
+    const current=()=>revision===logoVersion&&dialog.open&&scope===openedKey&&scope===key();
+    try {const logo=await logoData(file);if(current())write(d=>{d.logo=logo;},'Logo guardado en la cabecera de Granja.');}
+    catch(e){if(current())feedback(e instanceof RangeError?e.message:'No se pudo abrir la imagen. El logo anterior no cambió.');}
+  };
+  get('farmLogoReset').onclick=()=>{
+    logoVersion++;write(d=>{delete d.logo;},'Se restauró el logo de Quirón.');
+    if(dialog.open)get('farmLogoUpload').focus();
+  };
   function render() {
-    const d=read(openedKey);
+    const d=read(openedKey);renderBrand(d);
     get('farmEnabled').checked=d.enabled;get('farmEnabled').disabled=!openedKey;
     get('farmContent').hidden=!d.enabled;get('farmIntro').hidden=d.enabled;
     refresh();if(!d.enabled)return;renderOrders();
@@ -184,7 +223,7 @@
     } catch(e){if(version===readVersion&&key()===opening&&dialog.open){get('farmJobForm').reset();feedback('No pude leer el laminado. Podés probar otro archivo o cargar la ficha a mano.');}}
     finally {if(version===readVersion)submit.disabled=false;}
   };
-  dialog.addEventListener('close',()=>{readVersion++;get('farmJobForm').querySelector('button').disabled=false;});
+  dialog.addEventListener('close',()=>{readVersion++;logoVersion++;get('farmJobForm').querySelector('button').disabled=false;});
   get('farmPlate').onchange=e=>showPlate(Number(e.target.value));
   get('farmJobForm').onsubmit=e=>{
     e.preventDefault();

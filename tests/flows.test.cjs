@@ -596,3 +596,35 @@ test('Granja duplicates four machines independently, with editable parameters an
    assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test('Granja keeps the company logo after reload, rejects unsupported files and restores the default',async()=>{
+ const {context,page,errors}=await setup(fixture(),{width:320,height:690});
+ page.setDefaultTimeout(5000);
+ try{
+   await page.locator('#openTaller').click();await page.locator('#farmSettings').click();await page.locator('#farmEnabled').check();
+   const base64=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=130;const x=c.getContext('2d');x.fillStyle='#ab6efa';x.fillRect(0,0,598,129);return c.toDataURL().split(',')[1];});
+   const upload=page.locator('#farmLogoFile');
+   await upload.setInputFiles({name:'marca.png',mimeType:'image/png',buffer:Buffer.from(base64,'base64')});
+   const logo=page.getByRole('img',{name:'Logo de la empresa',exact:true});
+   await logo.waitFor({state:'visible'});
+   assert.equal(await page.locator('#farmDefaultBrand').isVisible(),false);
+   await page.waitForFunction(()=>document.querySelector('#farmCompanyLogo').naturalWidth===420);
+   const saved=await logo.getAttribute('src');
+   await upload.setInputFiles({name:'no-es-una-imagen.png',mimeType:'image/png',buffer:Buffer.from('imagen inválida')});
+   await page.getByText('No se pudo abrir la imagen. El logo anterior no cambió.').waitFor();
+   assert.equal(await logo.getAttribute('src'),saved);
+   await upload.setInputFiles({name:'no-admitido.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')});
+   await page.getByText('Elegí una imagen PNG, JPG o WebP de hasta 4 MB.').waitFor();
+   assert.equal(await logo.getAttribute('src'),saved);
+   await page.getByRole('button',{name:'Volver al Cotizador'}).click();
+   assert.equal(await logo.isVisible(),false);
+   await page.reload();await page.locator('#openFarm').click();
+   assert.equal(await logo.getAttribute('src'),saved);
+   assert.equal(await page.locator('#farmScroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   await page.getByRole('button',{name:'Volver al logo de Quirón',exact:true}).click();
+   assert.equal(await page.locator('#farmDefaultBrand').isVisible(),true);
+   assert.equal(await logo.isVisible(),false);
+   assert.equal(await logo.count(),0);
+   assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
