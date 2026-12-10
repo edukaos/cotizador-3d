@@ -1,0 +1,18 @@
+.farm-sheet {width:min(100% - 24px,1060px);max-width:none}
+.farm-body,.farm-grid,.farm-card,.farm-list,.farm-form {display:grid;gap:12px}
+.farm-grid {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start}
+.farm-card {min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.farm-card h3,.farm-card p {margin:0}
+.farm-card label {display:grid;gap:5px;min-width:0;font-size:.9rem}
+.farm-card label:has(input[type=checkbox]) {display:flex;align-items:center}
+.farm-card .sel {width:100%;margin:0;min-width:0}
+.farm-form {grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.farm-wide {grid-column:1/-1}
+.farm-list {margin:0;padding:0;list-style:none}
+.farm-list li {border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px;overflow-wrap:anywhere}
+.farm-actions {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.farm-actions .sel {width:auto;max-width:100%}
+.farm-sheet [hidden],#openFarm[hidden] {display:none!important}
+#farmContent {display:grid;gap:12px}
+@media(max-width:730px){.farm-grid{grid-template-columns:1fr}.farm-sheet{width:calc(100% - 12px)}}
+@media(max-width:420px){.farm-form{grid-template-columns:1fr}.farm-card{padding:12px}}

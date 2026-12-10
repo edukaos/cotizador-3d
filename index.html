@@ -399,6 +399,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
 <link rel="stylesheet" href="css/workspace.css">
 <link rel="stylesheet" href="css/design.css">
 <link rel="stylesheet" href="css/aurora.css">
+<link rel="stylesheet" href="css/farm.css">
 </head>
 <body>
 <div id="bootStatus" class="boot-status" role="status" hidden>Preparando tus datos…</div>
@@ -414,6 +415,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
       <div class="bkwarn" id="bkWarn" hidden><span id="bkWarnTxt"></span><button type="button" class="btn sm primary" id="bkNow">Descargar copia</button><button type="button" class="btn sm" id="bkLater">Más tarde</button></div>
       <button type="button" class="btn" id="openAccount" hidden>Cuenta Google</button>
       <button type="button" class="btn" id="openCloud"><span class="dot" id="cloudDot" style="background:var(--muted)"></span><span id="cloudLbl">Guardar mis datos</span></button>
+      <button type="button" class="btn" id="openFarm" hidden>Granja</button>
       <button type="button" class="btn" id="openTaller">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
         Mi taller
@@ -578,6 +580,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
           <button type="button" data-f="done" aria-pressed="false">Entregados</button>
           <button type="button" data-f="all" aria-pressed="false">Todos</button>
         </div>
+        <button type="button" class="btn" id="ordersStock">Stock de filamento</button>
         <button type="button" class="btn primary" id="newOrder">Nuevo pedido</button>
       </div>
     </div>
@@ -666,9 +669,53 @@ dialog.sheet{border-radius:24px 0 0 24px}
 </div>
 
 <!-- Mi taller -->
+<dialog class="sheet farm-sheet" id="farmDlg" aria-labelledby="farmTitle">
+  <div class="dhd"><div><span class="eyebrow mono">Piloto · Producción</span><h2 id="farmTitle">Modo Granja</h2></div><form method="dialog"><button class="btn" autofocus>Cerrar</button></form></div>
+  <div class="dbd farm-body">
+    <p class="hint">La planificación queda en este navegador. No se sincroniza, no modifica tus pedidos y no envía trabajos a las impresoras.</p>
+    <section class="farm-card"><label><input type="checkbox" id="farmEnabled"> Mostrar el acceso a Granja</label>
+    <p class="hint">Lo podés apagar sin perder tus máquinas ni la cola.</p></section>
+    <p class="hint" id="farmStatus" role="status"></p>
+    <div id="farmContent" hidden>
+      <div class="farm-grid">
+        <section class="farm-card"><h3>1. Máquinas</h3><p class="hint">Registrá cada impresora física por separado.</p>
+          <form id="farmMachineForm" class="farm-form">
+            <label>Nombre interno<input class="sel" id="farmName" required maxlength="80" placeholder="Ej. Bambu 01"></label>
+            <label>Modelo<input class="sel" id="farmModel" required maxlength="100" placeholder="Ej. P1S"></label>
+            <label>Boquilla (mm)<input class="sel" id="farmNozzle" type="number" step=".01" min=".1" max="2" value=".4" required></label>
+            <button class="btn primary">Agregar máquina</button>
+          </form>
+          <ul class="farm-list" id="farmMachines"></ul>
+        </section>
+        <section class="farm-card"><h3>2. Ficha por placa</h3><p class="hint">Importá un 3MF o G-code, o completá la ficha a mano. Revisá los campos antes de ponerla en cola.</p>
+          <label>Archivo de laminado<input class="sel" type="file" id="farmFile" accept=".3mf,.gcode"></label>
+          <label id="farmPlateWrap" hidden>Placa para revisar<select class="sel" id="farmPlate"></select></label>
+          <form id="farmJobForm" class="farm-form">
+            <label>Pedido (opcional)<select class="sel" id="farmOrder"></select></label>
+            <label>Nombre de la tarea<input class="sel" id="farmJobName" required maxlength="120" placeholder="Ej. Soportes · placa 1"></label>
+            <label>Modelo del perfil<input class="sel" id="farmJobModel" required maxlength="100" placeholder="Ej. P1S"></label>
+            <label>Boquilla (mm)<input class="sel" id="farmJobNozzle" type="number" step=".01" min=".1" max="2" required></label>
+            <label>Material y color<input class="sel" id="farmMaterial" maxlength="160" placeholder="Por confirmar"></label>
+            <label>Perfil del laminador<input class="sel" id="farmProfile" maxlength="160" placeholder="Por confirmar"></label>
+            <label>Horas estimadas<input class="sel" id="farmHours" type="number" min=".01" max="999" step=".01" placeholder="Por confirmar"></label>
+            <label>Filamento (g)<input class="sel" id="farmGrams" type="number" min=".1" max="99999" step=".1" placeholder="Por confirmar"></label>
+            <label class="farm-wide">Notas de producción<textarea class="sel" id="farmNotes" maxlength="600" rows="2" placeholder="Color, placa, lote, instrucciones de control…"></textarea></label>
+            <button class="btn primary">Guardar en cola</button>
+          </form>
+        </section>
+      </div>
+      <section class="farm-card"><h3>3. Cola de producción</h3>
+      <p class="hint">Sugerencias por modelo y boquilla, priorizando menor carga estimada. Confirmá material, color y cama antes de imprimir.</p>
+      <ul class="farm-list" id="farmJobs"></ul></section>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="sheet" id="tallerDlg" aria-labelledby="taller-title">
   <div class="dhd"><h2 id="taller-title">Mi taller</h2><button type="button" class="btn primary sm" id="closeTaller">Listo</button></div>
   <div class="dbd">
+    <button type="button" class="btn" id="farmSettings">Modo Granja · piloto</button>
+
     <p class="hint">Se guarda solo y se usa en las cotizaciones nuevas. Las ya guardadas no cambian hasta que uses «Actualizar precios».</p>
     <div class="dsec">
       <div class="xhd"><h3>Materiales</h3><button type="button" class="btn sm" id="openStock">Stock de filamento</button></div>
@@ -1831,7 +1878,7 @@ function renderSelCount(){
   $('mkOrder').disabled=!n||!canWrite;$('mkOrder').textContent=n?'Crear pedido ('+n+')':'Crear pedido';
   $('oAddSel').disabled=!n;$('oAddSel').textContent=n?'Agregar las marcadas en la lista ('+n+')':'Agregar las marcadas en la lista';
 }
-function itemFromQuote(it){var c=calc(it.form);return {quoteId:it.id,name:it.name,material:it.material||'',priceUnit:Math.round(c.price),costUnit:Math.round(c.cost),hoursUnit:Math.round(c.hours*1000)/1000,gramsUnit:Math.round(c.grams*10)/10,qty:1,discPct:0};}
+function itemFromQuote(it){var c=calc(it.form);return {quoteId:it.id,name:it.name,material:it.material||'',materialId:it.materialId||null,priceUnit:Math.round(c.price),costUnit:Math.round(c.cost),hoursUnit:Math.round(c.hours*1000)/1000,gramsUnit:Math.round(c.grams*10)/10,qty:1,discPct:0};}
 function iQty(i){return Math.max(1,Math.round(num(i.qty))||1);}
 function iGramsU(i){var g=num(i.gramsUnit);if(!g){var q=state.list.find(function(x){return x.id===i.quoteId;});if(q)g=Math.round(calc(q.form).grams*10)/10;}return g;}
 function iLine(i){return num(i.priceUnit)*iQty(i)*(1-num(i.discPct)/100);}
@@ -1956,7 +2003,7 @@ $('oAddSel').onclick=function(){
 function orderBody(d){
   var b={client:String(d.client||'').trim(),clientId:d.clientId||null,contact:d.contact||'',due:d.due||'',status:d.status||'Presupuesto',shipping:String(d.shipping||''),notes:d.notes||'',
     payments:payments(d).filter(function(p){return num(p.amount);}).map(function(p){var q={date:p.date||today(),amount:num(p.amount),note:p.note||''};if(p.id)q.id=p.id;if(p.group){q.group=p.group;q.groupTotal=num(p.groupTotal);}if(p.receipt)q.receipt=p.receipt;return q;}),
-    items:(d.items||[]).map(function(i){return {quoteId:i.quoteId||null,name:i.name,material:i.material||'',priceUnit:num(i.priceUnit),costUnit:Math.round(iCostU(i)),hoursUnit:num(i.hoursUnit),gramsUnit:iGramsU(i),qty:iQty(i),discPct:num(i.discPct),thumb:i.thumb||undefined};}),
+    items:(d.items||[]).map(function(i){return {quoteId:i.quoteId||null,name:i.name,material:i.material||'',materialId:i.materialId||null,priceUnit:num(i.priceUnit),costUnit:Math.round(iCostU(i)),hoursUnit:num(i.hoursUnit),gramsUnit:iGramsU(i),qty:iQty(i),discPct:num(i.discPct),thumb:i.thumb||undefined};}),
     feePct:d.feePct!=null?num(d.feePct):num(state.t.feePct),
     calEventId:d.calEventId||null,deliveredAt:d.status==='Entregado'?(d.deliveredAt||today()):null,
     createdAt:d.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -2159,7 +2206,7 @@ function openToOrder(getEntry,name){
       $('toOrderDlg').close();var e=await getEntry();if(!e)return;
       var it=itemFromQuote(e);
       var body=orderBody(Object.assign({},o,{items:o.items.concat([it])}));
-      try{await writeOrder(o.id,body);toast('«'+e.name+'» sumado al pedido de '+o.client);syncCal(o.id,body);}catch(err){toast(err&&err.code==='cambio'?'Se guardó en la lista. El pedido cambió en otro dispositivo: volvé a sumarla.':'Se guardó en la lista, pero no se pudo sumar al pedido.',6000);}
+      try{await writeOrder(o.id,body);toast('«'+e.name+'» sumado al pedido de '+o.client);syncCal(o.id,body);if(body.status==='En producción')await consumeOrderStock(state.orders.find(function(v){return v.id===o.id;}),true);}catch(err){toast(err&&err.code==='cambio'?'Se guardó en la lista. El pedido cambió en otro dispositivo: volvé a sumarla.':'Se guardó en la lista, pero no se pudo sumar al pedido.',6000);}
     };
     list.appendChild(b);
   });
@@ -2930,15 +2977,47 @@ async function stockMovement(m,sign){var amount=el('input',{type:'number',min:'0
   if(await ask((sign>0?'Ingresar filamento: ':'Registrar uso: ')+m.name,['Cantidad en gramos',amount,'Motivo (opcional)',note], 'Registrar',{validate:function(){if(!num(amount.value)||!amount.checkValidity()){$('genErr').textContent='Ingresá una cantidad mayor que cero.';$('genErr').hidden=false;return false;}return true;}})){state.inventory.push({id:uid('stock'),materialId:m.id,materialName:m.name,delta:sign*num(amount.value),at:new Date().toISOString(),note:note.value.trim()});if(await saveInventory())toast('Stock actualizado.');}
 }
 function openInventory(){$('stockDlg').showModal();renderInventory();}
-$('openStock').onclick=openInventory;$('showLowStock').onclick=openInventory;
-async function consumeOrderStock(o){
-  var materials={};o.items.forEach(function(i){var m=state.mats.find(function(x){return x.id===i.materialId||x.name.toLowerCase()===String(i.material||'').toLowerCase();});if(m&&stockTracked(m.id)&&!state.inventory.some(function(x){return x.id==='pedido:'+o.id+':'+m.id;})){materials[m.id]=materials[m.id]||{m:m,grams:0};materials[m.id].grams+=iGramsU(i)*iQty(i)*(1+num(state.t.failPct)/100);}});
-  var rows=Object.values(materials).filter(function(x){return x.grams>0;});if(!rows.length)return;
-  var body=['Confirmá el consumo de filamento de este pedido. La estimación incluye el margen de fallo de tu taller. No se descuenta dos veces.'];
-  rows.forEach(function(x){x.input=el('input',{type:'number',min:'0',step:'any',class:'sel',inputmode:'decimal','aria-label':'Consumo de '+x.m.name+' en gramos'});x.input.value=String(Math.round(x.grams));body.push(el('label',{class:'f'},[x.m.name+' (g)',x.input]));});
-  if(await ask('Filamento para el pedido de '+o.client,body,'Registrar consumo',{cancel:'Todavía no',validate:function(){return rows.every(function(x){return x.input.checkValidity();});}})){
-    rows.forEach(function(x){state.inventory.push({id:'pedido:'+o.id+':'+x.m.id,orderId:o.id,materialId:x.m.id,materialName:x.m.name,delta:-num(x.input.value),note:'Pedido de '+o.client,at:new Date().toISOString()});});await saveInventory();
-  }
+$('ordersStock').onclick=openInventory;$('openStock').onclick=openInventory;$('showLowStock').onclick=openInventory;
+async function consumeOrderStock(o,quiet){
+  if(!o)return;
+  var context=workspaceEpoch, materials=Object.create(null), reduced=false;
+  (o.items||[]).forEach(function(i){
+    var m=state.mats.find(function(x){return x.id===i.materialId;})||state.mats.find(function(x){return x.name.toLowerCase()===String(i.material||'').toLowerCase();});
+    if(m&&stockTracked(m.id)){materials[m.id]=materials[m.id]||{m:m,grams:0};materials[m.id].grams+=iGramsU(i)*iQty(i)*(1+num(state.t.failPct)/100);}
+  });
+  var rows=Object.values(materials).filter(function(x){
+    x.plan=Math.round(x.grams);
+    var moves=state.inventory.filter(function(a){return a.orderId===o.id&&a.materialId===x.m.id;});
+    var last=moves[moves.length-1];
+    x.last=last&&last.id;
+    x.logged=-moves.reduce(function(n,m){return n+Number(m.delta||0);},0);
+    x.previous=last&&typeof last.plannedGrams==='number'?last.plannedGrams:x.logged;
+    x.due=Math.max(0,x.plan-x.previous);
+    if(x.plan<x.previous)reduced=true;
+    return x.due>0;
+  });
+  if(!rows.length){if(!quiet)toast(reduced?'La estimación bajó. No se devuelve filamento automáticamente: registrá una entrada si efectivamente recuperaste material.':'No hay consumo adicional pendiente para los materiales con stock registrado.',6500);return;}
+  var body=['Confirmá solo el consumo que falta. La estimación incluye el margen de fallo de tu taller. No se descuenta lo que ya registraste.'];
+  rows.forEach(function(x){
+    x.input=el('input',{type:'number',min:'0',step:'any',class:'sel',inputmode:'decimal','aria-label':'Consumo de '+x.m.name+' en gramos'});
+    x.input.value=String(x.due);
+    body.push(el('label',{class:'f'},[x.m.name+' · estimado '+x.plan+' g'+(x.last?' · registrado '+x.logged+' g':'')+' · registrar ahora (g)',x.input]));
+  });
+  if(!await ask('Filamento para el pedido de '+o.client,body,'Registrar consumo',{cancel:'Todavía no',validate:function(){return rows.every(function(x){return x.input.value!==''&&x.input.checkValidity();});}}))return;
+  if(context!==workspaceEpoch||accountSwitching)return;
+  var current=state.orders.find(function(x){return x.id===o.id;});
+  if(!current||current.updatedAt!==o.updatedAt){toast('El pedido cambió. Volvé a abrir Filamento para revisar la diferencia.');return;}
+  var changes=[];
+  rows.forEach(function(x){
+    var last=state.inventory.filter(function(a){return a.orderId===o.id&&a.materialId===x.m.id;}).pop();
+    if((last&&last.id)!==x.last)return;
+    var id=x.last?'ajuste:'+o.id+':'+x.m.id+':'+x.previous+':'+x.plan+':'+(state.inventory.filter(function(a){return a.orderId===o.id&&a.materialId===x.m.id;}).length):'pedido:'+o.id+':'+x.m.id;
+    if(state.inventory.some(function(a){return a.id===id;}))return;
+    changes.push({id:id,orderId:o.id,materialId:x.m.id,materialName:x.m.name,plannedGrams:x.plan,delta:-num(x.input.value),note:(x.last?'Adicional de ':'Pedido de ')+o.client,at:new Date().toISOString()});
+  });
+  if(!changes.length){toast('El stock ya cambió. Volvé a abrir Filamento para revisarlo.');return;}
+  state.inventory.push.apply(state.inventory,changes);
+  await saveInventory();
 }
 function renderEditRows(tbId,arr,cols,noun,onChange){
   var tb=$(tbId);tb.innerHTML='';
@@ -3117,7 +3196,7 @@ function validateBackup(data){
   for(var o of data.orders||[])if(!order(o))return 'Hay un pedido con un formato inválido.';
   for(var c of data.clients||[])if(typeof c.name!=='string'||!c.name.trim()||!texts(c,['whatsapp','instagram','email','address','notes','token','createdAt','updatedAt']))return invalid;
   for(var e of data.expenses||[])if(typeof e.concept!=='string'||!texts(e,['date','notes','createdAt','updatedAt'])||e.amount==null||!number(e.amount,false))return invalid;
-  for(var x of data.inventory||[])if(x.delta==null||!number(x.delta,true)||typeof x.materialId!=='string'||!x.materialId||!texts(x,['materialName','at','note','orderId']))return 'La copia tiene un movimiento de stock inválido.';
+  for(var x of data.inventory||[])if(x.delta==null||!number(x.delta,true)||(x.plannedGrams!=null&&(typeof x.plannedGrams!=='number'||!number(x.plannedGrams,false)))||typeof x.materialId!=='string'||!x.materialId||!texts(x,['materialName','at','note','orderId']))return 'La copia tiene un movimiento de stock inválido.';
   if(data.draft!=null){var draft=data.draft;if(!object(draft)||!texts(draft,['editingId','quoteId','thumb'])||draft.order!=null&&!order(draft.order,true)||draft.quote!=null&&(!object(draft.quote)||!texts(draft.quote,['name','materialId','printerId'])||!numbers(draft.quote,['grams','hours','minutes','perPlate','postMin','extras','marginPct'])))return 'El borrador de la copia no es válido.';}
   return '';
 }
@@ -3245,7 +3324,7 @@ function loadLocal(){
 }
 function daysSince(d){var x=parseIso(String(d).slice(0,10));if(!x)return 0;var t=new Date();t.setHours(0,0,0,0);return Math.round((t-x)/86400000);}
 function stampPrices(){var ch=false;state.mats.forEach(function(m){if(num(m.kgPrice)&&!m.priceAt){m.priceAt=today();ch=true;}});return ch;}
-function renderAll(){renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();if(accountProfile&&typeof mirrorSoon==='function'){mirrorSoon();trackSoon();gcalSoon();renderGoogleNotice();}}
+function renderAll(){if(window.refreshFarmEntry)window.refreshFarmEntry();renderPaymentNotice();stampPrices();renderBkWarn();fillQuote();renderResult();renderList();renderOrders();renderClients();renderInventory();if(accountProfile&&typeof mirrorSoon==='function'){mirrorSoon();trackSoon();gcalSoon();renderGoogleNotice();}}
 
 buildTaller();renderAll();
 
@@ -3497,6 +3576,10 @@ $('accountImport').onclick=async function(){var context=workspaceEpoch,user=acco
 $('accountSignIn').onclick=async function(){gsync.askAfterSignIn=true;accountSource=localData();$('accountSignIn').disabled=true;$('accountSignIn').textContent='Conectando…';try{var login=CotizadorAccount.signIn();await Promise.all([login,!gas?saveLocal(true):Promise.resolve()]);}catch(e){toast(e.code==='auth/unauthorized-domain'?'Esta dirección de prueba no está autorizada para iniciar sesión. Usá cotizador.quiron3d.com.':'No se pudo iniciar sesión. Podés seguir usando y guardando tus datos en este dispositivo.',8000);}finally{$('accountSignIn').disabled=false;$('accountSignIn').textContent='Iniciar sesión con Google';}};
 $('accountSignOut').onclick=async function(){clearTimeout(tT);Object.values(lT).forEach(clearTimeout);await saveLocal();if(CotizadorAccount.pending&&!await ask('Cerrar sesión con cambios pendientes',['Los cambios quedan guardados en este dispositivo para cuando vuelvas a entrar con esta misma cuenta.'],'Cerrar sesión'))return;await CotizadorAccount.signOut();};
 $('accountRetry').onclick=async function(){if(accountConflictResolve){var resolve=accountConflictResolve;accountConflictResolve=null;var keep=await ask('Revisar cambios de tu cuenta',['Estos registros cambiaron también en otro dispositivo. Los demás datos se conservan.'],'Conservar mis cambios',{cancel:'Usar la versión de la cuenta'});resolve(keep);}else try{await CotizadorAccount.retry();}catch(e){toast('No se pudo conectar. Los cambios pendientes siguen guardados aquí.',8000);}};
+window.CotizadorFarmWorkspace=Object.freeze({
+  key:function(){return accountSwitching||(!accountProfile&&gas)?'':(accountProfile?'google:'+accountProfile.uid:'local');},
+  orders:function(){return state.orders.map(function(o){return {id:o.id,client:o.client,due:o.due,status:o.status};});}
+});
 async function startWorkspace(){
   var cfg0=loadCfg(),dataReady;
   if(cfg0&&cfg0.url){gas=cfg0;if(!loadCache())renderAll();refreshAlert();dataReady=connect(cfg0,true).catch(function(){});}
@@ -3517,6 +3600,9 @@ async function startWorkspace(){
 })();
 </script>
 
+<script src="js/lib/jszip-3.10.1.min.js" defer></script>
+<script src="js/farm.js" defer></script>
+<script src="js/farm-ui.js" defer></script>
 <script src="js/curso.js"></script>
 <script>if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </body>

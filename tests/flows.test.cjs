@@ -479,3 +479,61 @@ test('with the account, Drive and Calendar work directly with Google permissions
     assert.deepEqual(desktop.errors,[]);
   }finally{await desktop.context.close();}
 });
+
+test('Granja is optional, imports two plates and assigns only compatible machines on mobile',async()=>{
+ const {context,page,errors}=await setup(fixture(),{width:390,height:844});
+ page.setDefaultTimeout(6000);
+ try{
+  await page.locator('#openTaller').click();await page.locator('#farmSettings').click();
+  assert.equal(await page.locator('#farmContent').isVisible(),false);
+  await page.locator('#farmEnabled').check();
+  const machine=async(name,model,nozzle)=>{
+   await page.locator('#farmName').fill(name);await page.locator('#farmModel').fill(model);await page.locator('#farmNozzle').fill(nozzle);
+   await page.getByRole('button',{name:'Agregar máquina'}).click();
+  };
+  await machine('Bambu 01','P1S','0.4');await machine('Bambu 02','P1S','0.6');await machine('Otra 01','Ender 3','0.4');
+  const Zip=require('../js/lib/jszip-3.10.1.min.js'),zip=new Zip();
+  zip.file('Metadata/project_settings.config',JSON.stringify({printer_model:'Bambu Lab P1S',nozzle_diameter:['0.4'],layer_height:0.2,filament_type:['PLA'],print_settings_id:'0.20 Standard'}));
+  zip.file('Metadata/slice_info.config','<config><plate><metadata key="prediction" value="3600"/><metadata key="weight" value="70"/></plate><plate><metadata key="prediction" value="7200"/><metadata key="weight" value="130"/></plate></config>');
+  await page.locator('#farmFile').setInputFiles({name:'Soportes.3mf',mimeType:'application/zip',buffer:await zip.generateAsync({type:'nodebuffer'})});
+  await page.locator('#farmPlateWrap').waitFor();assert.equal(await page.locator('#farmGrams').inputValue(),'70');
+  await page.getByRole('button',{name:'Guardar en cola'}).click();
+  const a=page.getByRole('combobox',{name:'Máquina para Soportes · Placa 1',exact:true});
+  assert.deepEqual(await a.locator('option').allTextContents(),['Sin asignar','Bambu 01 · Sugerida']);
+  await a.selectOption({label:'Bambu 01 · Sugerida'});
+  await page.getByRole('combobox',{name:'Estado de Soportes · Placa 1',exact:true}).selectOption('Imprimiendo');
+  await page.locator('#farmPlate').selectOption('1');assert.equal(await page.locator('#farmGrams').inputValue(),'130');
+  await page.getByRole('button',{name:'Guardar en cola'}).click();
+  await page.getByRole('combobox',{name:'Máquina para Soportes · Placa 2',exact:true}).selectOption({label:'Bambu 01 · Sugerida'});
+  const b=page.getByRole('combobox',{name:'Estado de Soportes · Placa 2',exact:true});
+  await b.selectOption('Imprimiendo');assert.equal(await b.inputValue(),'En cola');
+  assert.match(await page.locator('#farmStatus').textContent(),/ya tiene un trabajo/);
+  await page.getByRole('combobox',{name:'Estado de Soportes · Placa 1',exact:true}).selectOption('Terminada');
+  await b.selectOption('Imprimiendo');assert.equal(await b.inputValue(),'Imprimiendo');
+  assert.equal(await page.locator('#farmDlg').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  await page.locator('#farmEnabled').uncheck();await page.keyboard.press('Escape');await page.reload();
+  assert.equal(await page.locator('#openFarm').isVisible(),false);
+  await page.locator('#openTaller').click();await page.locator('#farmSettings').click();await page.locator('#farmEnabled').check();
+  assert.equal(await page.locator('#farmMachines li').count(),3);
+  assert.equal(await page.locator('#farmJobs li').count(),2);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('adding a piece after production consumption offers only the difference and does not repeat it',async()=>{
+ const data=fixture();data.inventory=[{id:'initial',materialId:'pla',materialName:'PLA',delta:1000,at:new Date().toISOString()}];data.orders=[{id:'o1',client:'Ana',due:today,status:'Confirmado',items:[{quoteId:'q1',name:'Soporte',material:'PLA',gramsUnit:100,qty:1,priceUnit:6400,costUnit:3100}],payments:[]}];
+ const {context,page,errors}=await setup(data);page.setDefaultTimeout(5000);
+ try{
+ await page.locator('#nav-orders').click();await page.getByRole('combobox',{name:'Estado del pedido de Ana'}).selectOption('En producción');await page.locator('#genOk').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')).inventory.length===2);
+ await page.locator('#nav-prices').click();await page.getByRole('button',{name:'Agregar Soporte a un pedido'}).click();
+ await page.locator('#toOrderList').getByRole('button',{name:/Ana/}).click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')).orders[0]?.items.length===2);
+ const amount=page.getByRole('spinbutton',{name:'Consumo de PLA en gramos'});
+ assert.equal(await amount.inputValue(),'110');await page.locator('#genOk').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')).inventory.length===3);
+ assert.equal((await read(page)).inventory.reduce((a,x)=>a+x.delta,0),780);
+ await page.reload();await page.locator('#nav-orders').click();await page.getByRole('article',{name:'Pedido de Ana'}).getByRole('button',{name:'Filamento',exact:true}).click();
+ assert.equal(await page.locator('#genDlg').isVisible(),false);
+ assert.equal((await read(page)).inventory.length,3);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

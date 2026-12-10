@@ -1,0 +1,153 @@
+(function () {
+  'use strict';
+  const farm = window.CotizadorFarm, get = id => document.getElementById(id);
+  const dialog = get('farmDlg');
+  const workspace=window.CotizadorFarmWorkspace;
+  const key = () => { const scope=workspace.key();return scope?'quiron-cotizador-granja-v1:'+scope:''; };
+  const empty = () => ({enabled:false,machines:[],jobs:[]});
+  let openedKey='', plates=[], fileName='', readVersion=0;
+  function read(k=key()) {
+    if(!k)return empty();
+    try {
+      const d=JSON.parse(localStorage.getItem(k));
+      return d && Array.isArray(d.machines) && Array.isArray(d.jobs) ? d : empty();
+    } catch {return empty();}
+  }
+  function feedback(t) {get('farmStatus').textContent=t;}
+  function node(tag,t,cls) {const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n;}
+  function button(t,fn) {const n=node('button',t,'btn sm');n.type='button';n.onclick=fn;return n;}
+  function option(id,text){const n=node('option',text);n.value=id;return n;}
+  function id() {return window.crypto.randomUUID();}
+  function field(n){return get(n).value.trim();}
+  function fmt(x){return Number(x).toLocaleString('es-AR',{maximumFractionDigits:2});}
+  function write(change,msg='') {
+    if (!openedKey || key()!==openedKey) {if(dialog.open)dialog.close();refresh();return;}
+    const d=read(openedKey);
+    try {change(d);localStorage.setItem(openedKey,JSON.stringify(d));}
+    catch (e) { feedback(e instanceof RangeError ? e.message : 'No se pudo guardar. No se aplicó el cambio.');render();return; }
+    render();feedback(msg);
+  }
+  function refresh() {
+    if (dialog.open && key()!==openedKey) dialog.close();
+    get('openFarm').hidden=!read().enabled;
+  }
+  window.refreshFarmEntry=refresh;
+  const emptyLine=(ul,text)=>ul.append(node('li',text,'hint'));
+  function renderOrders(){
+    const select=get('farmOrder'), selected=select.value;
+    select.replaceChildren(option('','Sin vincular'));
+    workspace.orders().filter(o=>o.status!=='Cancelado' && o.status!=='Entregado').forEach(o=>select.append(option(o.id,o.client+' · '+(o.due||'sin fecha'))));
+    if ([...select.options].some(o=>o.value===selected))select.value=selected;
+  }
+  function render() {
+    const d=read(openedKey);
+    get('farmEnabled').checked=d.enabled;get('farmEnabled').disabled=!openedKey;
+    get('farmContent').hidden=!d.enabled;
+    refresh();if(!d.enabled)return;renderOrders();
+    const machines=get('farmMachines'), jobs=get('farmJobs');
+    machines.replaceChildren();jobs.replaceChildren();
+    if (!d.machines.length)emptyLine(machines,'Todavía no hay máquinas.');
+    if (!d.jobs.length)emptyLine(jobs,'Todavía no hay trabajos en cola.');
+    d.machines.forEach(m=>{
+      const row=node('li'), actions=node('div',null,'farm-actions');
+      row.append(node('strong',m.name),node('span',m.model+' · '+fmt(m.nozzle)+' mm · '+(m.maintenance?'En mantenimiento':fmt(farm.loadHours(d.jobs,m.id))+' h asignadas'),'hint'));
+      actions.append(button(m.maintenance?'Volver a disponible':'Poner en mantenimiento',()=>write(next=>{
+        const target=next.machines.find(x=>x.id===m.id);
+        if(!target)return;
+        if(!target.maintenance && next.jobs.some(j=>j.machine===m.id && j.status!=='Terminada'))throw new RangeError('Reasigná o terminá los trabajos antes de poner la máquina en mantenimiento.');
+        target.maintenance=!target.maintenance;
+      },'Disponibilidad actualizada.')));
+      row.append(actions);machines.append(row);
+    });
+    const orders=workspace.orders();
+    const ordered=[...d.jobs].sort((a,b)=>(a.status==='Terminada')-(b.status==='Terminada')|| (orders.find(o=>o.id===a.order)?.due||'9999').localeCompare(orders.find(o=>o.id===b.order)?.due||'9999'));
+    ordered.forEach(j=>{
+      const row=node('li'), actions=node('div',null,'farm-actions'), order=orders.find(o=>o.id===j.order);
+      row.append(node('strong',j.name));
+      row.append(node('span',[j.model,fmt(j.nozzle)+' mm',j.material||'Material por confirmar',j.hours?fmt(j.hours)+' h':'Tiempo por confirmar',j.grams?fmt(j.grams)+' g':'Consumo por confirmar'].join(' · '),'hint'));
+      if(j.order)row.append(node('span',order ? 'Pedido: '+order.client+(order.due?' · Entrega '+order.due:'') : 'Pedido ya no disponible en este espacio','hint'));
+      if(j.profile||j.source||j.layer)row.append(node('span',[j.profile,j.source,j.layer?fmt(j.layer)+' mm de capa':''].filter(Boolean).join(' · '),'hint'));
+      if(j.notes)row.append(node('span',j.notes));
+      const choices=farm.candidates(j,d);
+      const assign=node('select',null,'sel');assign.setAttribute('aria-label','Máquina para '+j.name);
+      assign.append(option('','Sin asignar'));choices.forEach((m,i)=>assign.append(option(m.id,m.name+(i===0?' · Sugerida':''))));
+      if(j.machine && !choices.some(m=>m.id===j.machine))
+        assign.append(option(j.machine,(d.machines.find(m=>m.id===j.machine)?.name||'Máquina')+' · No disponible'));
+      assign.value=j.machine||'';assign.disabled=j.status==='Terminada'||j.status==='Imprimiendo'||!choices.length;
+      assign.onchange=()=>{const selected=assign.value;write(next=>{
+        const task=next.jobs.find(x=>x.id===j.id);if(!task||task.status!=='En cola')return;
+        if(selected&&!farm.candidates(task,next).some(x=>x.id===selected))throw new RangeError('Esa máquina ya no está disponible.');
+        task.machine=selected;
+      },'Asignación guardada.');};
+      const status=node('select',null,'sel');status.setAttribute('aria-label','Estado de '+j.name);
+      ['En cola','Imprimiendo','Terminada'].forEach(s=>status.append(option(s,s)));status.value=j.status;status.disabled=j.status==='Terminada';
+      status.onchange=()=>{const selected=status.value;write(next=>{
+        const task=next.jobs.find(x=>x.id===j.id);if(!task||task.status==='Terminada')return;
+        if(selected==='Imprimiendo'){
+          const machine=next.machines.find(m=>m.id===task.machine);
+          if(!machine||machine.maintenance||!farm.compatible(task,machine))throw new RangeError('Asigná una máquina compatible antes de iniciar.');
+          if(next.jobs.some(x=>x.id!==task.id&&x.machine===task.machine&&x.status==='Imprimiendo'))throw new RangeError('Esa máquina ya tiene un trabajo en marcha.');
+        }
+        if(selected==='Terminada'&&task.status!=='Imprimiendo')throw new RangeError('Marcá el inicio antes de terminar la tarea.');
+        task.status=selected;
+      },'Estado guardado.');};
+      actions.append(assign,status);row.append(actions);jobs.append(row);
+      if(!choices.length&&!j.machine)row.append(node('span','No hay máquinas disponibles con este modelo y boquilla.','hint'));
+    });
+  }
+  function open(){
+    if(get('tallerDlg').open)get('tallerDlg').close();
+    openedKey=key();readVersion++;plates=[];fileName='';
+    get('farmJobForm').reset();get('farmMachineForm').reset();get('farmFile').value='';get('farmPlateWrap').hidden=true;
+    render();dialog.showModal();
+    feedback(openedKey?'':'Para este piloto, abrí el Cotizador sin la planilla conectada o con una cuenta Google.');
+  }
+  get('farmSettings').onclick=open;get('openFarm').onclick=open;
+  get('farmEnabled').onchange=e=>{const enabled=e.target.checked;write(d=>{d.enabled=enabled;});};
+  get('farmMachineForm').onsubmit=e=>{
+    e.preventDefault();
+    const name=field('farmName'),model=field('farmModel'),nozzle=Number(field('farmNozzle'));
+    if(!name||!model||!nozzle)return;
+    write(d=>{
+      if(d.machines.length>=160)throw new RangeError('El piloto admite hasta 160 máquinas.');
+      if(d.machines.some(m=>m.name.toLowerCase()===name.toLowerCase()))throw new RangeError('Ya tenés una máquina con ese nombre.');
+      d.machines.push({id:id(),name,model,nozzle,maintenance:false});e.target.reset();
+    },'Máquina agregada.');
+  };
+  function showPlate(k){
+    const p=plates[k];if(!p)return;
+    const fill=(field,v)=>get(field).value=v??'';
+    fill('farmJobName',fileName.replace(/(?:\.gcode)?\.(?:3mf|gcode)$/i,'').slice(0,97)+' · '+p.label);
+    fill('farmJobModel',p.model);fill('farmJobNozzle',p.nozzle);fill('farmProfile',p.profile);
+    fill('farmMaterial',p.material);fill('farmHours',p.hours?Math.max(.01,Math.round(p.hours*100)/100):'');
+    fill('farmGrams',p.grams?Math.max(.1,Math.round(p.grams*10)/10):'');
+  }
+  get('farmFile').onchange=async e=>{
+    const f=e.target.files?.[0], version=++readVersion, opening=openedKey;
+    plates=[];fileName='';get('farmPlateWrap').hidden=true;if(!f)return;
+    const submit=get('farmJobForm').querySelector('button');submit.disabled=true;feedback('Leyendo datos del laminado…');
+    try {
+      const result=await farm.inspect(f);
+      if(version!==readVersion||key()!==opening||!dialog.open)return;
+      plates=result;fileName=f.name;get('farmPlate').replaceChildren(...plates.map((p,i)=>option(i,p.label)));
+      get('farmPlateWrap').hidden=plates.length<=1;showPlate(0);
+      feedback('Revisá la ficha. Lo que no venga en el archivo queda para completar.');
+    } catch(e){if(version===readVersion&&key()===opening&&dialog.open){get('farmJobForm').reset();feedback('No pude leer el laminado. Podés probar otro archivo o cargar la ficha a mano.');}}
+    finally {if(version===readVersion)submit.disabled=false;}
+  };
+  dialog.addEventListener('close',()=>{readVersion++;get('farmJobForm').querySelector('button').disabled=false;});
+  get('farmPlate').onchange=e=>showPlate(Number(e.target.value));
+  get('farmJobForm').onsubmit=e=>{
+    e.preventDefault();
+    const name=field('farmJobName'),model=field('farmJobModel'),nozzle=Number(field('farmJobNozzle'));
+    if(!name||!model||!nozzle)return;
+    const p=plates[Number(get('farmPlate').value||0)], order=field('farmOrder');
+    write(d=>{
+      if(d.jobs.length>=500)throw new RangeError('El piloto admite hasta 500 tareas.');
+      d.jobs.push({id:id(),name,model,nozzle,order,material:field('farmMaterial'),profile:field('farmProfile'),hours:Number(field('farmHours'))||null,grams:Number(field('farmGrams'))||null,notes:field('farmNotes'),source:p?fileName.slice(0,160)+' · '+p.label:'',layer:p?.layer||null,machine:'',status:'En cola'});
+      if(!p)e.target.reset(); // Permite revisar la siguiente placa del mismo archivo.
+    },'Tarea guardada en cola.');
+  };
+  window.addEventListener('storage',e=>{if(e.key===key()){if(dialog.open)render();else refresh();}});
+  refresh();
+})();
