@@ -5,6 +5,17 @@
   const modelKey = v => normalize(v).replace(/^BAMBU\s+(?:LAB\s+)?/, '').replace(/[^A-Z0-9]/g, '');
   const clean = v => String((Array.isArray(v) ? v[0] : v) ?? '').trim().slice(0, 160);
   const positive = v => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null;
+  function nextMachineName(name, machines) {
+    const existing=new Set(machines.map(m=>normalize(m.name)));
+    const base=String(name || '').trim(), suffix=base.match(/^(.*?)(\d{1,6})$/);
+    const prefix=suffix?suffix[1]:base+' ', width=suffix?suffix[2].length:2;
+    let n=suffix?Number(suffix[2])+1:2, candidate;
+    do {
+      const digits=String(n++).padStart(width,'0');
+      candidate=prefix.slice(0,80-digits.length)+digits;
+    } while(existing.has(normalize(candidate)));
+    return candidate;
+  }
   function compatible(job, machine) {
     return !!(modelKey(job.model) && positive(job.nozzle) && modelKey(job.model) === modelKey(machine.model)
       && positive(job.nozzle) === positive(machine.nozzle));
@@ -55,7 +66,7 @@
     const [config, xml] = await Promise.all([meta('Metadata/project_settings.config'),meta('Metadata/slice_info.config')]);
     return from3mf(config ? JSON.parse(config) || {} : {},xml, v => new DOMParser().parseFromString(v,'application/xml'));
   }
-  const api = {compatible,candidates,loadHours,fromGcode,from3mf,inspect};
+  const api = {nextMachineName,compatible,candidates,loadHours,fromGcode,from3mf,inspect};
   if (typeof module !== 'undefined') module.exports=api;
   else root.CotizadorFarm=api;
 })(typeof window !== 'undefined' ? window : globalThis);

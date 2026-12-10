@@ -568,3 +568,31 @@ test('Granja fills the viewport, separates workflows and returns to the calculat
   }finally{await context.close();}
  }
 });
+
+test('Granja duplicates four machines independently, with editable parameters and no inherited state',async()=>{
+ const {context,page,errors}=await setup(fixture(),{width:390,height:844});
+ page.setDefaultTimeout(6000);
+ try{
+   await page.locator('#openTaller').click();await page.locator('#farmSettings').click();await page.locator('#farmEnabled').check();
+   await page.locator('#farmName').fill('Bambu 01');await page.locator('#farmModel').fill('P1S');
+   await page.getByRole('button',{name:'Agregar máquina',exact:true}).click();
+   await page.getByRole('button',{name:'Poner en mantenimiento',exact:true}).click();
+   const duplicate=page.getByRole('button',{name:'Duplicar Bambu 01',exact:true});
+   for(let n=2;n<=4;n++){
+      await duplicate.click();
+      assert.equal(await page.locator('#farmName').inputValue(),'Bambu 0'+n);
+      assert.equal(await page.locator('#farmModel').inputValue(),'P1S');
+      assert.equal(Number(await page.locator('#farmNozzle').inputValue()),.4);
+      assert.equal(await page.locator('#farmMachineCount').textContent(),String(n-1));
+      if(n===4)await page.locator('#farmNozzle').fill('0.6');
+      await page.getByRole('button',{name:'Guardar copia',exact:true}).click();
+   }
+   await duplicate.click();await page.getByRole('button',{name:'Cancelar copia',exact:true}).click();
+   assert.equal(await page.locator('#farmMachineCount').textContent(),'4');
+   await page.getByRole('button',{name:'Volver al Cotizador'}).click();await page.reload();await page.locator('#openFarm').click();
+   assert.match(await page.locator('#farmMachines li').nth(0).innerText(),/Bambu 01.*En mantenimiento/s);
+   assert.match(await page.locator('#farmMachines li').nth(3).innerText(),/Bambu 04.*Habilitada.*0,6 mm/s);
+   assert.equal(new Set(await page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-granja-v1:local')).machines.map(m=>m.id))).size,4);
+   assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

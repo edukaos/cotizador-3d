@@ -5,7 +5,7 @@
   const workspace=window.CotizadorFarmWorkspace;
   const key = () => { const scope=workspace.key();return scope?'quiron-cotizador-granja-v1:'+scope:''; };
   const empty = () => ({enabled:false,machines:[],jobs:[]});
-  let openedKey='', plates=[], fileName='', readVersion=0;
+  let openedKey='', plates=[], fileName='', readVersion=0, copying=false;
   const tabs=[...dialog.querySelectorAll('[data-farm-tab]')];
   function switchTab(name,focus=false) {
     tabs.forEach(tab=>{
@@ -43,6 +43,21 @@
   function option(id,text){const n=node('option',text);n.value=id;return n;}
   function id() {return window.crypto.randomUUID();}
   function field(n){return get(n).value.trim();}
+  function resetMachineForm() {
+    copying=false;get('farmMachineForm').reset();
+    get('farmMachineForm').querySelector('button[type=submit]').textContent='Agregar máquina';
+    get('farmCancelDuplicate').hidden=true;
+  }
+  function prepareDuplicate(machine) {
+    if(!openedKey||key()!==openedKey)return;
+    copying=true;switchTab('Machines');
+    get('farmName').value=farm.nextMachineName(machine.name,read().machines);
+    get('farmModel').value=machine.model;get('farmNozzle').value=machine.nozzle;
+    get('farmMachineForm').querySelector('button[type=submit]').textContent='Guardar copia';
+    get('farmCancelDuplicate').hidden=false;
+    feedback('Revisá el nombre y los parámetros. La copia se agrega cuando la guardás.');
+    get('farmName').focus();get('farmName').select();
+  }
   function fmt(x){return Number(x).toLocaleString('es-AR',{maximumFractionDigits:2});}
   function write(change,msg='') {
     if (!openedKey || key()!==openedKey) {if(dialog.open)dialog.close();refresh();return;}
@@ -78,6 +93,8 @@
     d.machines.forEach(m=>{
       const row=node('li'), actions=node('div',null,'farm-actions');
       row.append(rowTitle(m.name,m.maintenance?'En mantenimiento':'Habilitada',m.maintenance?'wait':'active'),node('span',m.model+' · '+fmt(m.nozzle)+' mm · '+fmt(farm.loadHours(d.jobs,m.id))+' h asignadas','hint'));
+      const duplicate=button('Duplicar',()=>prepareDuplicate(m));duplicate.setAttribute('aria-label','Duplicar '+m.name);
+      actions.append(duplicate);
       actions.append(button(m.maintenance?'Volver a disponible':'Poner en mantenimiento',()=>write(next=>{
         const target=next.machines.find(x=>x.id===m.id);
         if(!target)return;
@@ -118,29 +135,33 @@
         if(selected==='Terminada'&&task.status!=='Imprimiendo')throw new RangeError('Marcá el inicio antes de terminar la tarea.');
         task.status=selected;
       },'Estado guardado.');};
-      actions.append(assign,status);row.append(actions);jobs.append(row);
-      if(!choices.length&&!j.machine)row.append(node('span','No hay máquinas disponibles con este modelo y boquilla.','hint'));
+      const machineLabel=node('label','Asignar impresora');machineLabel.append(assign);
+      const statusLabel=node('label','Estado del trabajo');statusLabel.append(status);
+      actions.append(machineLabel,statusLabel);row.append(actions);jobs.append(row);
+      if(!choices.length&&!j.machine)row.append(node('span','Para asignarla, necesitás una máquina habilitada: '+j.model+' con boquilla de '+fmt(j.nozzle)+' mm.','hint'));
     });
   }
   function open(){
     if(get('tallerDlg').open)get('tallerDlg').close();
     openedKey=key();readVersion++;plates=[];fileName='';
-    get('farmJobForm').reset();get('farmMachineForm').reset();get('farmFile').value='';get('farmPlateWrap').hidden=true;
+    get('farmJobForm').reset();resetMachineForm();get('farmFile').value='';get('farmPlateWrap').hidden=true;
     const initial=read(openedKey);switchTab(initial.jobs.length?'Queue':'Machines');
     render();dialog.showModal();get('farmScroll').scrollTop=0;
     feedback(openedKey?'':'Para este piloto, abrí el Cotizador sin la planilla conectada o con una cuenta Google.');
   }
   get('farmSettings').onclick=open;get('openFarm').onclick=open;
   get('farmEnabled').onchange=e=>{const enabled=e.target.checked;write(d=>{d.enabled=enabled;});if(enabled)switchTab(read().jobs.length?'Queue':'Machines');};
+  get('farmCancelDuplicate').onclick=()=>{resetMachineForm();feedback('No se agregó ninguna máquina.');get('farmName').focus();};
   get('farmMachineForm').onsubmit=e=>{
     e.preventDefault();
     const name=field('farmName'),model=field('farmModel'),nozzle=Number(field('farmNozzle'));
     if(!name||!model||!nozzle)return;
+    const wasCopy=copying;
     write(d=>{
       if(d.machines.length>=160)throw new RangeError('El piloto admite hasta 160 máquinas.');
       if(d.machines.some(m=>m.name.toLowerCase()===name.toLowerCase()))throw new RangeError('Ya tenés una máquina con ese nombre.');
-      d.machines.push({id:id(),name,model,nozzle,maintenance:false});e.target.reset();
-    },'Máquina agregada.');
+      d.machines.push({id:id(),name,model,nozzle,maintenance:false});resetMachineForm();
+    },wasCopy?'Copia agregada como una máquina independiente.':'Máquina agregada.');
   };
   function showPlate(k){
     const p=plates[k];if(!p)return;
@@ -174,7 +195,7 @@
       if(d.jobs.length>=500)throw new RangeError('El piloto admite hasta 500 tareas.');
       d.jobs.push({id:id(),name,model,nozzle,order,material:field('farmMaterial'),profile:field('farmProfile'),hours:Number(field('farmHours'))||null,grams:Number(field('farmGrams'))||null,notes:field('farmNotes'),source:p?fileName.slice(0,160)+' · '+p.label:'',layer:p?.layer||null,machine:'',status:'En cola'});
       if(!p)e.target.reset(); // Permite revisar la siguiente placa del mismo archivo.
-    },'Tarea guardada en cola.');
+    },'Ficha guardada. Abrí Cola y elegí la máquina en «Asignar impresora».');
   };
   window.addEventListener('storage',e=>{if(e.key===key()){if(dialog.open)render();else refresh();}});
   refresh();

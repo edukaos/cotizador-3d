@@ -705,7 +705,8 @@ dialog.sheet{border-radius:24px 0 0 24px}
             <label class="farm-wide">Nombre interno<input class="sel" id="farmName" required maxlength="80" placeholder="Ej. Bambu 01"></label>
             <label>Modelo<input class="sel" id="farmModel" required maxlength="100" placeholder="Ej. P1S"></label>
             <label>Boquilla (mm)<input class="sel" id="farmNozzle" type="number" step=".01" min=".1" max="2" value=".4" required></label>
-            <button class="btn primary">Agregar máquina</button>
+            <button class="btn primary" type="submit">Agregar máquina</button>
+            <button class="btn" type="button" id="farmCancelDuplicate" hidden>Cancelar copia</button>
           </form>
             </div>
             <div class="farm-card"><h4>Tu flota</h4><ul class="farm-list" id="farmMachines"></ul></div>
@@ -736,7 +737,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
           </div>
         </section>
         <section id="farmPanelQueue" role="tabpanel" aria-labelledby="farmTabQueue" hidden>
-          <div class="farm-section-head"><div><h3>Cola de producción</h3><p>Asigná una impresora y registrá el estado de cada trabajo.</p></div><button type="button" class="btn primary" data-farm-go="Plates">Preparar una ficha</button></div>
+          <div class="farm-section-head"><div><h3>Cola de producción</h3><p>Asigná la placa a una impresora y marcá el avance cuando la impresión arranque o termine.</p></div><button type="button" class="btn primary" data-farm-go="Plates">Preparar una ficha</button></div>
           <div class="farm-card"><p>Las sugerencias comparan modelo y boquilla, y priorizan la menor carga. Confirmá material, color y cama antes de imprimir.</p>
             <ul class="farm-list farm-jobs" id="farmJobs"></ul>
           </div>
