@@ -6,6 +6,26 @@
   const key = () => { const scope=workspace.key();return scope?'quiron-cotizador-granja-v1:'+scope:''; };
   const empty = () => ({enabled:false,machines:[],jobs:[]});
   let openedKey='', plates=[], fileName='', readVersion=0;
+  const tabs=[...dialog.querySelectorAll('[data-farm-tab]')];
+  function switchTab(name,focus=false) {
+    tabs.forEach(tab=>{
+      const active=tab.dataset.farmTab===name;
+      tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+      get(tab.getAttribute('aria-controls')).hidden=!active;
+      if(active&&focus)tab.focus({preventScroll:true});
+    });
+  }
+  tabs.forEach((tab,i)=>{
+    tab.onclick=()=>switchTab(tab.dataset.farmTab);
+    tab.onkeydown=e=>{
+      const next={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+      if(next==null)return;e.preventDefault();switchTab(tabs[next].dataset.farmTab,true);
+    };
+  });
+  dialog.querySelectorAll('[data-farm-go]').forEach(b=>{
+    b.onclick=()=>{switchTab(b.dataset.farmGo,true);get('farmScroll').scrollTop=0;};
+  });
+
   function read(k=key()) {
     if(!k)return empty();
     try {
@@ -15,6 +35,10 @@
   }
   function feedback(t) {get('farmStatus').textContent=t;}
   function node(tag,t,cls) {const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n;}
+  function rowTitle(name,status,tone) {
+    const h=node('div',null,'farm-row-head'),tag=node('span',status,'farm-chip');
+    tag.dataset.tone=tone;h.append(node('strong',name),tag);return h;
+  }
   function button(t,fn) {const n=node('button',t,'btn sm');n.type='button';n.onclick=fn;return n;}
   function option(id,text){const n=node('option',text);n.value=id;return n;}
   function id() {return window.crypto.randomUUID();}
@@ -42,15 +66,18 @@
   function render() {
     const d=read(openedKey);
     get('farmEnabled').checked=d.enabled;get('farmEnabled').disabled=!openedKey;
-    get('farmContent').hidden=!d.enabled;
+    get('farmContent').hidden=!d.enabled;get('farmIntro').hidden=d.enabled;
     refresh();if(!d.enabled)return;renderOrders();
+    get('farmMachineCount').textContent=d.machines.length;
+    get('farmQueueCount').textContent=d.jobs.filter(j=>j.status==='En cola').length;
+    get('farmRunningCount').textContent=d.jobs.filter(j=>j.status==='Imprimiendo').length;
     const machines=get('farmMachines'), jobs=get('farmJobs');
     machines.replaceChildren();jobs.replaceChildren();
     if (!d.machines.length)emptyLine(machines,'Todavía no hay máquinas.');
     if (!d.jobs.length)emptyLine(jobs,'Todavía no hay trabajos en cola.');
     d.machines.forEach(m=>{
       const row=node('li'), actions=node('div',null,'farm-actions');
-      row.append(node('strong',m.name),node('span',m.model+' · '+fmt(m.nozzle)+' mm · '+(m.maintenance?'En mantenimiento':fmt(farm.loadHours(d.jobs,m.id))+' h asignadas'),'hint'));
+      row.append(rowTitle(m.name,m.maintenance?'En mantenimiento':'Habilitada',m.maintenance?'wait':'active'),node('span',m.model+' · '+fmt(m.nozzle)+' mm · '+fmt(farm.loadHours(d.jobs,m.id))+' h asignadas','hint'));
       actions.append(button(m.maintenance?'Volver a disponible':'Poner en mantenimiento',()=>write(next=>{
         const target=next.machines.find(x=>x.id===m.id);
         if(!target)return;
@@ -63,7 +90,7 @@
     const ordered=[...d.jobs].sort((a,b)=>(a.status==='Terminada')-(b.status==='Terminada')|| (orders.find(o=>o.id===a.order)?.due||'9999').localeCompare(orders.find(o=>o.id===b.order)?.due||'9999'));
     ordered.forEach(j=>{
       const row=node('li'), actions=node('div',null,'farm-actions'), order=orders.find(o=>o.id===j.order);
-      row.append(node('strong',j.name));
+      row.append(rowTitle(j.name,j.status,j.status==='Terminada'?'done':j.status==='Imprimiendo'?'active':'wait'));
       row.append(node('span',[j.model,fmt(j.nozzle)+' mm',j.material||'Material por confirmar',j.hours?fmt(j.hours)+' h':'Tiempo por confirmar',j.grams?fmt(j.grams)+' g':'Consumo por confirmar'].join(' · '),'hint'));
       if(j.order)row.append(node('span',order ? 'Pedido: '+order.client+(order.due?' · Entrega '+order.due:'') : 'Pedido ya no disponible en este espacio','hint'));
       if(j.profile||j.source||j.layer)row.append(node('span',[j.profile,j.source,j.layer?fmt(j.layer)+' mm de capa':''].filter(Boolean).join(' · '),'hint'));
@@ -99,11 +126,12 @@
     if(get('tallerDlg').open)get('tallerDlg').close();
     openedKey=key();readVersion++;plates=[];fileName='';
     get('farmJobForm').reset();get('farmMachineForm').reset();get('farmFile').value='';get('farmPlateWrap').hidden=true;
-    render();dialog.showModal();
+    const initial=read(openedKey);switchTab(initial.jobs.length?'Queue':'Machines');
+    render();dialog.showModal();get('farmScroll').scrollTop=0;
     feedback(openedKey?'':'Para este piloto, abrí el Cotizador sin la planilla conectada o con una cuenta Google.');
   }
   get('farmSettings').onclick=open;get('openFarm').onclick=open;
-  get('farmEnabled').onchange=e=>{const enabled=e.target.checked;write(d=>{d.enabled=enabled;});};
+  get('farmEnabled').onchange=e=>{const enabled=e.target.checked;write(d=>{d.enabled=enabled;});if(enabled)switchTab(read().jobs.length?'Queue':'Machines');};
   get('farmMachineForm').onsubmit=e=>{
     e.preventDefault();
     const name=field('farmName'),model=field('farmModel'),nozzle=Number(field('farmNozzle'));

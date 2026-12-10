@@ -669,28 +669,58 @@ dialog.sheet{border-radius:24px 0 0 24px}
 </div>
 
 <!-- Mi taller -->
-<dialog class="sheet farm-sheet" id="farmDlg" aria-labelledby="farmTitle">
-  <div class="dhd"><div><span class="eyebrow mono">Piloto · Producción</span><h2 id="farmTitle">Modo Granja</h2></div><form method="dialog"><button class="btn" autofocus>Cerrar</button></form></div>
-  <div class="dbd farm-body">
-    <p class="hint">La planificación queda en este navegador. No se sincroniza, no modifica tus pedidos y no envía trabajos a las impresoras.</p>
-    <section class="farm-card"><label><input type="checkbox" id="farmEnabled"> Mostrar el acceso a Granja</label>
-    <p class="hint">Lo podés apagar sin perder tus máquinas ni la cola.</p></section>
-    <p class="hint" id="farmStatus" role="status"></p>
-    <div id="farmContent" hidden>
-      <div class="farm-grid">
-        <section class="farm-card"><h3>1. Máquinas</h3><p class="hint">Registrá cada impresora física por separado.</p>
-          <form id="farmMachineForm" class="farm-form">
-            <label>Nombre interno<input class="sel" id="farmName" required maxlength="80" placeholder="Ej. Bambu 01"></label>
+<dialog class="farm-workspace" id="farmDlg" aria-labelledby="farmTitle">
+  <div class="farm-scroll" id="farmScroll">
+    <div class="farm-top">
+      <div class="farm-frame farm-bar">
+        <span class="farm-brand"><span class="farm-mark" aria-hidden="true">Q</span><span>Quirón <small>Producción</small></span></span>
+        <form method="dialog"><button class="btn" id="farmBack" autofocus>Volver al Cotizador</button></form>
+      </div>
+    </div>
+    <div class="farm-frame farm-main">
+      <div class="farm-hero">
+        <div><span class="farm-badge">PILOTO</span><h2 id="farmTitle">Modo Granja</h2><p>Planificá tus impresiones por máquina y por placa, sin mezclar la producción con las cotizaciones.</p></div>
+        <label class="farm-toggle"><input type="checkbox" id="farmEnabled"> Mostrar el acceso a Granja</label>
+      </div>
+      <p id="farmStatus" class="farm-status" role="status" aria-live="polite"></p>
+      <section id="farmIntro" class="farm-card farm-intro">
+        <h3>Tu taller, en una sola vista</h3><p>Activá Granja para registrar impresoras, armar fichas desde tus archivos y ordenar las tareas. Podés volver al Cotizador cuando quieras.</p>
+      </section>
+      <div id="farmContent" hidden>
+        <dl class="farm-totals" aria-label="Resumen de producción">
+          <div><dt>Impresoras registradas</dt><dd id="farmMachineCount">0</dd></div>
+          <div><dt>En cola</dt><dd id="farmQueueCount">0</dd></div>
+          <div><dt>En impresión</dt><dd id="farmRunningCount">0</dd></div>
+        </dl>
+        <div class="farm-tabs" role="tablist" aria-label="Secciones de Granja">
+          <button type="button" id="farmTabMachines" role="tab" aria-selected="true" aria-controls="farmPanelMachines" data-farm-tab="Machines">Máquinas</button>
+          <button type="button" id="farmTabPlates" role="tab" aria-selected="false" tabindex="-1" aria-controls="farmPanelPlates" data-farm-tab="Plates">Fichas por placa</button>
+          <button type="button" id="farmTabQueue" role="tab" aria-selected="false" tabindex="-1" aria-controls="farmPanelQueue" data-farm-tab="Queue">Cola</button>
+        </div>
+        <section id="farmPanelMachines" role="tabpanel" aria-labelledby="farmTabMachines">
+          <div class="farm-section-head"><div><h3>Máquinas</h3><p>Registrá cada impresora con su modelo y la boquilla instalada.</p></div><button type="button" class="btn" data-farm-go="Plates">Ir a las fichas</button></div>
+          <div class="farm-columns">
+            <div class="farm-card"><h4>Agregar impresora</h4>
+              <form id="farmMachineForm" class="farm-form farm-form--machine">
+            <label class="farm-wide">Nombre interno<input class="sel" id="farmName" required maxlength="80" placeholder="Ej. Bambu 01"></label>
             <label>Modelo<input class="sel" id="farmModel" required maxlength="100" placeholder="Ej. P1S"></label>
             <label>Boquilla (mm)<input class="sel" id="farmNozzle" type="number" step=".01" min=".1" max="2" value=".4" required></label>
             <button class="btn primary">Agregar máquina</button>
           </form>
-          <ul class="farm-list" id="farmMachines"></ul>
+            </div>
+            <div class="farm-card"><h4>Tu flota</h4><ul class="farm-list" id="farmMachines"></ul></div>
+          </div>
         </section>
-        <section class="farm-card"><h3>2. Ficha por placa</h3><p class="hint">Importá un 3MF o G-code, o completá la ficha a mano. Revisá los campos antes de ponerla en cola.</p>
-          <label>Archivo de laminado<input class="sel" type="file" id="farmFile" accept=".3mf,.gcode"></label>
-          <label id="farmPlateWrap" hidden>Placa para revisar<select class="sel" id="farmPlate"></select></label>
-          <form id="farmJobForm" class="farm-form">
+        <section id="farmPanelPlates" role="tabpanel" aria-labelledby="farmTabPlates" hidden>
+          <div class="farm-section-head"><div><h3>Fichas por placa</h3><p>Importá un archivo de laminado o completá la ficha a mano.</p></div><button type="button" class="btn" data-farm-go="Queue">Ver cola</button></div>
+          <div class="farm-columns farm-columns--plates">
+            <div class="farm-card farm-file-card"><h4>Importar laminado</h4>
+              <p>La ficha se completa con lo que encuentre en el archivo. No se guarda el archivo original.</p>
+              <label>Archivo de laminado<input class="sel" type="file" id="farmFile" accept=".3mf,.gcode"></label>
+              <label id="farmPlateWrap" hidden>Placa para revisar<select class="sel" id="farmPlate"></select></label>
+            </div>
+            <div class="farm-card"><h4>Datos de la placa</h4>
+              <form id="farmJobForm" class="farm-form">
             <label>Pedido (opcional)<select class="sel" id="farmOrder"></select></label>
             <label>Nombre de la tarea<input class="sel" id="farmJobName" required maxlength="120" placeholder="Ej. Soportes · placa 1"></label>
             <label>Modelo del perfil<input class="sel" id="farmJobModel" required maxlength="100" placeholder="Ej. P1S"></label>
@@ -702,11 +732,17 @@ dialog.sheet{border-radius:24px 0 0 24px}
             <label class="farm-wide">Notas de producción<textarea class="sel" id="farmNotes" maxlength="600" rows="2" placeholder="Color, placa, lote, instrucciones de control…"></textarea></label>
             <button class="btn primary">Guardar en cola</button>
           </form>
+            </div>
+          </div>
+        </section>
+        <section id="farmPanelQueue" role="tabpanel" aria-labelledby="farmTabQueue" hidden>
+          <div class="farm-section-head"><div><h3>Cola de producción</h3><p>Asigná una impresora y registrá el estado de cada trabajo.</p></div><button type="button" class="btn primary" data-farm-go="Plates">Preparar una ficha</button></div>
+          <div class="farm-card"><p>Las sugerencias comparan modelo y boquilla, y priorizan la menor carga. Confirmá material, color y cama antes de imprimir.</p>
+            <ul class="farm-list farm-jobs" id="farmJobs"></ul>
+          </div>
         </section>
       </div>
-      <section class="farm-card"><h3>3. Cola de producción</h3>
-      <p class="hint">Sugerencias por modelo y boquilla, priorizando menor carga estimada. Confirmá material, color y cama antes de imprimir.</p>
-      <ul class="farm-list" id="farmJobs"></ul></section>
+      <p class="farm-note">Piloto local · Los datos quedan en este navegador. No se sincronizan ni se envían a las impresoras.</p>
     </div>
   </div>
 </dialog>

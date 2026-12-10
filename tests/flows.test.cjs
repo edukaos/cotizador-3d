@@ -492,18 +492,21 @@ test('Granja is optional, imports two plates and assigns only compatible machine
    await page.getByRole('button',{name:'Agregar máquina'}).click();
   };
   await machine('Bambu 01','P1S','0.4');await machine('Bambu 02','P1S','0.6');await machine('Otra 01','Ender 3','0.4');
+  await page.locator('#farmTabPlates').click();
   const Zip=require('../js/lib/jszip-3.10.1.min.js'),zip=new Zip();
   zip.file('Metadata/project_settings.config',JSON.stringify({printer_model:'Bambu Lab P1S',nozzle_diameter:['0.4'],layer_height:0.2,filament_type:['PLA'],print_settings_id:'0.20 Standard'}));
   zip.file('Metadata/slice_info.config','<config><plate><metadata key="prediction" value="3600"/><metadata key="weight" value="70"/></plate><plate><metadata key="prediction" value="7200"/><metadata key="weight" value="130"/></plate></config>');
   await page.locator('#farmFile').setInputFiles({name:'Soportes.3mf',mimeType:'application/zip',buffer:await zip.generateAsync({type:'nodebuffer'})});
   await page.locator('#farmPlateWrap').waitFor();assert.equal(await page.locator('#farmGrams').inputValue(),'70');
   await page.getByRole('button',{name:'Guardar en cola'}).click();
+  await page.locator('#farmTabQueue').click();
   const a=page.getByRole('combobox',{name:'Máquina para Soportes · Placa 1',exact:true});
   assert.deepEqual(await a.locator('option').allTextContents(),['Sin asignar','Bambu 01 · Sugerida']);
   await a.selectOption({label:'Bambu 01 · Sugerida'});
   await page.getByRole('combobox',{name:'Estado de Soportes · Placa 1',exact:true}).selectOption('Imprimiendo');
-  await page.locator('#farmPlate').selectOption('1');assert.equal(await page.locator('#farmGrams').inputValue(),'130');
+  await page.locator('#farmTabPlates').click();await page.locator('#farmPlate').selectOption('1');assert.equal(await page.locator('#farmGrams').inputValue(),'130');
   await page.getByRole('button',{name:'Guardar en cola'}).click();
+  await page.locator('#farmTabQueue').click();
   await page.getByRole('combobox',{name:'Máquina para Soportes · Placa 2',exact:true}).selectOption({label:'Bambu 01 · Sugerida'});
   const b=page.getByRole('combobox',{name:'Estado de Soportes · Placa 2',exact:true});
   await b.selectOption('Imprimiendo');assert.equal(await b.inputValue(),'En cola');
@@ -514,7 +517,7 @@ test('Granja is optional, imports two plates and assigns only compatible machine
   await page.locator('#farmEnabled').uncheck();await page.keyboard.press('Escape');await page.reload();
   assert.equal(await page.locator('#openFarm').isVisible(),false);
   await page.locator('#openTaller').click();await page.locator('#farmSettings').click();await page.locator('#farmEnabled').check();
-  assert.equal(await page.locator('#farmMachines li').count(),3);
+  assert.equal(await page.locator('#farmMachineCount').textContent(),'3');
   assert.equal(await page.locator('#farmJobs li').count(),2);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
@@ -536,4 +539,32 @@ test('adding a piece after production consumption offers only the difference and
  assert.equal(await page.locator('#genDlg').isVisible(),false);
  assert.equal((await read(page)).inventory.length,3);assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+
+test('Granja fills the viewport, separates workflows and returns to the calculator',async()=>{
+ for(const viewport of [{width:1440,height:900},{width:320,height:690}]){
+  const {context,page,errors}=await setup(fixture(),viewport);
+  try{
+   await page.locator('#openTaller').click();await page.locator('#farmSettings').click();
+   const box=await page.locator('#farmDlg').boundingBox();
+   assert.deepEqual(box,{x:0,y:0,width:viewport.width,height:viewport.height});
+   await page.locator('#farmEnabled').check();
+   assert.equal(await page.locator('#farmMachineForm').isVisible(),true);
+   assert.equal(await page.locator('#farmJobForm').isVisible(),false);
+   await page.locator('#farmTabMachines').focus();await page.keyboard.press('ArrowRight');
+   assert.equal(await page.locator('#farmJobForm').isVisible(),true);
+   assert.equal(await page.locator('#farmMachineForm').isVisible(),false);
+   assert.equal(await page.locator('#farmScroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   await page.locator('#farmJobName').fill('Conservo el borrador');
+   await page.getByRole('button',{name:'Ver cola',exact:true}).click();
+   assert.equal(await page.locator('#farmJobs').isVisible(),true);
+   await page.getByRole('button',{name:'Preparar una ficha',exact:true}).click();
+   assert.equal(await page.locator('#farmJobName').inputValue(),'Conservo el borrador');
+   await page.getByRole('button',{name:'Volver al Cotizador',exact:true}).click();
+   assert.equal(await page.locator('#farmDlg').isVisible(),false);
+   assert.equal(await page.locator('#openFarm').isVisible(),true);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
 });

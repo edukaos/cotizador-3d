@@ -94,7 +94,7 @@ La lectura de archivos usa `js/file-worker.js` y `js/file-parser.js`; `css/desig
 
 ## Piloto: modo Granja (rama de prueba)
 
-- Se activa en **Mi taller → Modo Granja · piloto**. Solo entonces aparece **Granja** en la cabecera; desactivar no borra el piloto.
+- Se activa en **Mi taller → Modo Granja · piloto**. Solo entonces aparece **Granja** en la cabecera. Abre un espacio de pantalla completa con las vistas Máquinas, Fichas por placa y Cola; «Volver al Cotizador» regresa sin modificar datos. Desactivar no borra el piloto.
 - Permite registrar una impresora física con modelo y boquilla, importar ficha por placa, asociarla a un pedido activo y asignarla. Se sugieren máquinas habilitadas del mismo modelo y boquilla con menor carga. Una máquina no admite dos trabajos en estado Imprimiendo. No controla máquinas ni comprueba material, cama o firmware.
 - G-code: lee comentarios reconocibles al principio/final, no interpreta comandos para obtener parámetros. 3MF: lee metadatos de Bambu/Orca, no descomprime la geometría. No inventa tiempos, consumo ni parámetros faltantes. Se guarda la ficha, no el archivo original. El piloto no cubre todos los formatos/versiones.
 - La cola y máquinas son locales a este navegador y se separan por espacio local o UID de Google. No sincronizan ni forman parte de las copias del Cotizador. No disponible en el modo independiente de planilla. No usar todavía como registro único de una granja real.

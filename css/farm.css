@@ -1,18 +1,88 @@
-.farm-sheet {width:min(100% - 24px,1060px);max-width:none}
-.farm-body,.farm-grid,.farm-card,.farm-list,.farm-form {display:grid;gap:12px}
-.farm-grid {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start}
-.farm-card {min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
-.farm-card h3,.farm-card p {margin:0}
-.farm-card label {display:grid;gap:5px;min-width:0;font-size:.9rem}
-.farm-card label:has(input[type=checkbox]) {display:flex;align-items:center}
-.farm-card .sel {width:100%;margin:0;min-width:0}
+/* Granja es una superficie de trabajo, no el panel lateral de Mi taller. */
+dialog.farm-workspace {
+  --ink:#f1edf9;--muted:#bab2ce;--card:#181525;--line:#3b334e;--glassEdge:#3b334e;
+  position:fixed;inset:0;width:100%;height:100%;width:100dvw;height:100dvh;
+  max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;
+  padding:0;overflow:hidden;color:var(--ink);color-scheme:dark;background:#100e19;
+  font-size:16px;
+}
+#farmDlg [hidden],#openFarm[hidden] {display:none!important}
+#farmDlg * {box-sizing:border-box}
+.farm-scroll {height:100%;overflow:auto;overscroll-behavior:contain}
+.farm-frame {width:min(100%,1340px);margin-inline:auto;padding-inline:clamp(16px,4vw,58px)}
+.farm-top {position:sticky;top:0;z-index:2;border-bottom:1px solid #332945;background:#130f20}
+.farm-bar {min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px}
+.farm-brand {display:inline-flex;gap:11px;align-items:center;font-weight:750;white-space:nowrap}
+.farm-brand small {display:block;color:var(--muted);font-weight:500;font-size:13px}
+.farm-mark {display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#ab6efa;color:#1c092d;font-size:22px;font-weight:800}
+.farm-main {padding-block:clamp(18px,2.6vw,33px) 36px}
+.farm-hero {display:flex;justify-content:space-between;align-items:end;gap:20px;padding:clamp(17px,2.3vw,29px);border:1px solid #433354;border-radius:20px;background:linear-gradient(120deg,#241935,#181424 80%)}
+.farm-hero h2 {font-size:clamp(30px,4.4vw,52px);letter-spacing:-.042em;line-height:1.08;margin:10px 0}
+.farm-hero p,.farm-card p,.farm-section-head p,.farm-note {font-size:15px;color:var(--muted);margin:0;line-height:1.5}
+.farm-hero p {max-width:58ch}
+.farm-badge {display:inline-block;padding:3px 8px;border-radius:6px;color:#edce8e;background:#392b2b;font-size:12px;font-weight:750;letter-spacing:.09em}
+.farm-toggle {display:flex;gap:9px;align-items:center;flex-shrink:0;font-size:14px;color:var(--ink);padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#171225}
+.farm-toggle input {width:18px;height:18px;accent-color:#b17cf4}
+.farm-status {margin:0;font-size:14px;font-weight:650;color:#e6cdfd}
+.farm-status:not(:empty) {position:sticky;z-index:1;top:72px;margin-block:10px;padding:8px 13px;border:1px solid #614879;border-radius:10px;background:#2b1d3a}
+.farm-intro {margin-top:18px;max-width:640px}
+.farm-totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.farm-totals div {padding:12px 15px;background:#191624;border:1px solid var(--line);border-radius:12px}
+.farm-totals dt {color:var(--muted);font-size:14px;line-height:1.25}
+.farm-totals dd {margin:4px 0 0;font-weight:750;font-size:clamp(22px,3vw,31px);font-variant-numeric:tabular-nums}
+.farm-tabs {display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.farm-tabs button {min-height:44px;padding:8px clamp(10px,2vw,20px);border:0;border-bottom:3px solid transparent;border-radius:9px 9px 0 0;background:transparent;color:#cec4e0;font:inherit;font-weight:650;cursor:pointer;text-align:left}
+.farm-tabs button[aria-selected=true] {color:#f2e5ff;border-color:#c28fff;background:#2a1d3d}
+.farm-section-head {display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.farm-section-head h3,.farm-card h3,.farm-card h4 {margin:0}
+.farm-section-head h3 {font-size:24px;letter-spacing:-.025em}
+.farm-card h4 {font-size:18px}
+.farm-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:start}
+.farm-columns--plates {grid-template-columns:minmax(0,.75fr) minmax(0,1.65fr)}
+.farm-card,.farm-list,.farm-form {display:grid;gap:12px}
+.farm-card {min-width:0;padding:clamp(15px,2.4vw,24px);border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.farm-card label {display:grid;gap:6px;min-width:0;font-size:14px;font-weight:650}
 .farm-form {grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
 .farm-wide {grid-column:1/-1}
+#farmDlg .sel {min-width:0;max-width:100%;width:100%;min-height:44px;padding:9px 12px;margin:0;font-size:16px;border-radius:9px;border:1px solid #4b3d60;background:#100e1a;color:var(--ink)}
+#farmDlg .sel::placeholder {color:#a59ab9}
+#farmDlg input[type=file] {padding:7px;font-size:14px}
+#farmDlg input[type=file]::file-selector-button {margin-right:8px;padding:7px 9px;color:var(--ink);background:#2f2341;border:1px solid #655081;border-radius:6px;cursor:pointer}
+#farmDlg .btn {min-height:42px;padding:8px 13px;font-size:14px;color:#f3ebff;background:#22192f;border:1px solid #5e4b78;box-shadow:none;white-space:normal}
+#farmDlg .btn:hover {background:#34264c}
+#farmDlg .btn.primary {background:#bc87f9;border-color:#bc87f9;color:#210c37}
+#farmDlg .btn.primary:hover {background:#d1a6ff}
+#farmDlg :focus-visible {outline:2px solid #dab2ff;outline-offset:3px}
 .farm-list {margin:0;padding:0;list-style:none}
-.farm-list li {border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px;overflow-wrap:anywhere}
+.farm-list li {border-top:1px solid var(--line);padding:13px 0 0;display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.farm-list .hint {color:var(--muted);font-size:14px}
 .farm-actions {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.farm-actions .sel {width:auto;max-width:100%}
-.farm-sheet [hidden],#openFarm[hidden] {display:none!important}
-#farmContent {display:grid;gap:12px}
-@media(max-width:730px){.farm-grid{grid-template-columns:1fr}.farm-sheet{width:calc(100% - 12px)}}
-@media(max-width:420px){.farm-form{grid-template-columns:1fr}.farm-card{padding:12px}}
+#farmDlg .farm-actions .sel {width:auto}
+.farm-note {margin-top:20px}
+@media(max-width:740px) {
+  .farm-columns,.farm-columns--plates {grid-template-columns:1fr}
+  .farm-hero {align-items:start;flex-direction:column;gap:12px}
+  .farm-section-head {align-items:start}
+  .farm-totals div {padding:10px}
+}
+@media(max-width:480px) {
+  .farm-form {grid-template-columns:1fr}
+  .farm-form--machine {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .farm-form--machine button {grid-column:1/-1}
+  .farm-section-head {flex-wrap:wrap}
+  .farm-tabs button {font-size:14px}
+  .farm-bar .btn {padding-inline:9px}
+}
+/* Color con significado: violetas para la flota, ámbar para trabajo pendiente y menta para actividad. */
+.farm-totals div:nth-child(1) {border-color:#5a4273;background:linear-gradient(150deg,#2e2040,#1b1629)}
+.farm-totals div:nth-child(1) dd {color:#dbb5ff}
+.farm-totals div:nth-child(2) {border-color:#655337;background:linear-gradient(150deg,#342821,#231d22)}
+.farm-totals div:nth-child(2) dd {color:#ffd48a}
+.farm-totals div:nth-child(3) {border-color:#376052;background:linear-gradient(150deg,#1d3831,#1a2326)}
+.farm-totals div:nth-child(3) dd {color:#a0e9cb}
+.farm-row-head {display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.farm-chip {display:inline-block;padding:3px 9px;border-radius:999px;border:1px solid #655337;background:#30251c;color:#ffd48a;font-size:13px;font-weight:700}
+.farm-chip[data-tone="active"] {border-color:#376052;background:#1b3229;color:#a0e9cb}
+.farm-chip[data-tone="done"] {border-color:#574272;background:#2d2240;color:#e0c3ff}
+#farmDlg .farm-file-card .sel {border-style:dashed;border-color:#a27ac2}
+#farmDlg .farm-file-card input[type=file]::file-selector-button {color:#241034;background:#c89bf9;border-color:#c89bf9;font-weight:700}
