@@ -1,0 +1,11 @@
+QUIRÓN GRANJA | PRUEBA REAL CON UNA IMPRESORA BAMBU LAB
+
+1. Extraé todo el ZIP. Si no tenés Python 3.10 o posterior, instalalo desde python.org/downloads/windows/.
+2. Con permiso del responsable del taller, conectá la PC a la misma red que la impresora. No uses una red pública, Wi-Fi de invitados o una red que aísle a los equipos.
+3. Buscá en la pantalla de esa impresora la IP (ajustes de red), el número de serie (información del dispositivo) y el código LAN (red o acceso LAN). Los rótulos varían con el modelo y el firmware. No compartas el código por chat. No desvincules la máquina, no actualices firmware y no actives el modo desarrollador para este piloto.
+4. Abrí INICIAR-WINDOWS.bat. Ingresá IP y serie y confirmá la huella inicial solo después de verificar que la IP corresponde a esa máquina en una red confiable. Luego ingresá el código LAN; no se muestra en pantalla. La huella se fija durante esa sesión: si cambia, el puente no vuelve a mandar el código.
+5. Se abre un panel local en esta misma PC. Si querés mostrarlo en el sitio de Quirón, usá «Abrir esta prueba en la página online» desde ese panel. Tu navegador puede pedir acceso a la red local. Si no funciona, el panel local es el camino principal. Ninguno pide una cuenta. No compartas el enlace que contiene la llave de sesión ni abras puertos.
+6. Hacé una impresión corta desde Bambu Studio como siempre y compará el estado, el porcentaje, el tiempo restante y el final. Si la impresora no informa un campo, no se inventa. Si informa una falla, el panel muestra el código y te pide confirmarla en su pantalla. No provoques fallas en una máquina de trabajo.
+7. Al terminar, cerrá el puente con Ctrl+C. No escribe ni borra pedidos, no cambia stock y no puede mandar a imprimir. Solo consulta estado. La primera prueba debe ser con una máquina.
+
+Si no conecta: compará el modelo y firmware, IP, red y código con el responsable. No desactives seguridad ni cambies modos de una impresora en uso. Una sesión no autorizada, una impresora que no responde y un reporte vencido son estados distintos. Datos privados: ningún código LAN, nombre de trabajo, archivo o cámara se sube al servidor público. La vista online emparejada lee desde el navegador de la misma PC.

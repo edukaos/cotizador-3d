@@ -102,3 +102,15 @@ La lectura de archivos usa `js/file-worker.js` y `js/file-parser.js`; `css/desig
 - Pendientes del modo empresarial: almacenamiento de equipo y permisos, conservar originales y sus revisiones, identificación/ubicación por bobina, reserva versus consumo, historial de operador y gestión de fallas. La reconexión al abrir sin red se comprueba con Firebase simulado. La carga comprueba primero que los tres archivos del SDK estén disponibles; así evita que un fallo de importación al arrancar sin red quede fijado hasta recargar. El ingreso y sincronización con una cuenta real se validan aparte.
 
 - Cola: una ficha pendiente puede editarse o cambiar de impresora; si cambia el perfil y ya no coincide, queda sin asignar. Cancelar preserva el historial y libera la carga. Reimprimir crea una ficha nueva, sin asignar. Una ficha activa no se crea dos veces con el mismo nombre, pedido, archivo y perfil. Las fichas asociadas a pedidos cancelados, entregados o ausentes no se pueden iniciar; en una impresión ya iniciada se avisa sin detener la máquina.
+
+## Granja y conexión Bambu beta en el sitio oficial
+
+Modo Granja es optativo. Sus datos se guardan en un espacio separado del Cotizador
+y tienen su propia copia de seguridad. No se modifica el formato de los pedidos,
+la configuración de Google, Apps Script, Firebase ni la página de seguimiento.
+
+El laboratorio simulado sigue separado de «Conectar una Bambu real · Beta».
+El puente se ejecuta en una PC en la red de la impresora, requiere el código LAN
+local y nunca envía órdenes de impresión. La lectura solo sale al navegador de
+esa misma PC. El piloto anterior se conserva como alternativa y no comparte
+datos con el dominio oficial. Validación física de Bambu pendiente.
