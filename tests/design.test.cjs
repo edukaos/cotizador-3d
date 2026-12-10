@@ -70,7 +70,7 @@ test('invalid file displays a lasting error and allows retry without duplicating
 test('five mobile tabs and all workspaces fit at 320px with real records in both themes',async()=>{
  const data=fixture();data.orders=[{id:'current',client:'Ana',clientId:'a',due:today,status:'Confirmado',items:[{name:'Soporte',qty:2,priceUnit:10000,costUnit:3000}],feePct:5,payments:[]}];
  const{context,page,errors}=await setup(data,{width:320,height:900});try{
-  for(const theme of ['light','dark']){await page.locator('#openTaller').click();await page.locator('#themeSel').selectOption(theme);await page.locator('#closeTaller').click();for(const view of ['quote','prices','orders','clients','summary']){await page.locator('#nav-'+view).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' '+view);}}
+  for(const theme of ['light','dark']){await page.locator('#openTaller').click();await page.locator('[data-taller-tab=settings]').click();await page.locator('#themeSel').selectOption(theme);await page.locator('#closeTaller').click();for(const view of ['quote','prices','orders','clients','summary']){await page.locator('#nav-'+view).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' '+view);}}
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
@@ -89,7 +89,20 @@ test('installed service worker keeps the file analyzer available offline on its 
  await context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-v3',JSON.stringify(data));localStorage.setItem('quiron-cotizador-3d-copia',JSON.stringify({prompted:true}));},fixture());
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v32')),true);
+  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v33-mi-taller')),true);
   await context.setOffline(true);await page.locator('#fileIn').setInputFiles({name:'Sin conexión.3mf',mimeType:'application/octet-stream',buffer:await modelZip()});await page.waitForFunction(()=>document.querySelector('#fileProgress').dataset.state==='done');assert.equal(await page.locator('#q-grams').inputValue(),'100');assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test('workshop forms align contact and name at desktop width and keep payment on its own row',async()=>{
+  const {context,page}=await setup(fixture(),{width:1380,height:900});
+  try{
+    await page.locator('#openTaller').click();
+    await page.locator('[data-taller-tab=documents]').click();
+    const boxes=await page.locator('#t-bizName,#t-bizContact,#t-payInfo').evaluateAll(nodes=>nodes.map(x=>x.getBoundingClientRect().top));
+    assert.ok(Math.abs(boxes[0]-boxes[1])<2,JSON.stringify(boxes));
+    assert.ok(boxes[2]>boxes[1]);
+    await page.locator('[data-taller-tab=delivery]').click();
+    assert.equal(await page.locator('#taller-delivery').isVisible(),true);
+  }finally{await context.close();}
 });

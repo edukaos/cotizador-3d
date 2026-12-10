@@ -83,7 +83,8 @@ async function activate(page) {
   assert.equal((await disk(page)).app, 'quiron-cotizador-3d');
 }
 async function editBusiness(page, name) {
-  if (!await page.locator('#tallerDlg').evaluate(el => el.open)) await page.locator('#openTaller').click();
+  if (!await page.locator('#tallerDlg').isVisible()) await page.locator('#openTaller').click();
+  await page.locator('[data-taller-tab=documents]').click();
   await page.locator('#t-bizName').fill(name);
   await page.clock.runFor(1000);
   await page.waitForFunction(name=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')||'{}').t?.bizName===name,name);
@@ -184,6 +185,7 @@ test('write failure retains browser data and the last file; retry saves pending 
     assert.deepEqual(await disk(page), original);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')).t.bizName), 'Trabajo protegido');
     await page.evaluate(() => { window.failWrite = false; });
+    await page.locator('[data-taller-tab=settings]').click();
     await page.locator('#abkResume').click();
     await page.waitForFunction(() => document.querySelector('#toast').textContent === 'Guardado automático activado.');
     assert.equal((await disk(page)).taller.bizName, 'Trabajo protegido');

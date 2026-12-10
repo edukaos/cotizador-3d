@@ -28,6 +28,10 @@ Esta guía acompaña al código y evita depender del historial de una conversaci
 | `_headers` | Cabeceras de seguridad de Cloudflare Pages. |
 | `tests/` | Pruebas de persistencia, interfaz, importaciones, sincronización y seguridad. |
 
+## Mi taller
+
+Se abre en la vista principal, con seis secciones. Filamentos combina stock y precios por material y marca la reposición por separado. Los formularios conservan sus IDs, los cálculos y los mismos espacios de guardado. El cambio no requiere modificar Apps Script ni Firebase.
+
 ## Tres modos de guardado
 
 1. **Navegador y archivo de PC.** IndexedDB conserva la copia completa y `localStorage` su espejo. Un archivo JSON puede actualizarse cada minuto con cambios en Chrome/Edge de escritorio. Los permisos de archivo pueden requerir intervención al reabrir.

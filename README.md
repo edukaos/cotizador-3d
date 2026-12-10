@@ -26,7 +26,7 @@ La aplicación se organiza en **Cotizar**, **Precios**, **Pedidos**, **Clientes*
 - **Repetir pedidos:** crea un presupuesto nuevo con las mismas piezas y contacto, sin copiar pagos, fechas históricas ni eventos de Calendar.
 - **Indicadores accionables:** tocar Por cobrar, Próximos 7 días, Atrasados, Impresión en cola o Presupuestos filtra los pedidos correspondientes.
 - **Configuración inicial:** permite confirmar material, impresora y costos del taller. Una pieza sin precio de material no se puede guardar por accidente.
-- **Stock de filamento:** registrar stock inicial, entradas y usos, configurar umbrales y confirmar el consumo al comenzar un pedido. El mismo consumo no se descuenta dos veces. Se accede desde **Mi taller → Materiales → Stock de filamento**.
+- **Stock de filamento:** registrar stock inicial, entradas y usos, configurar umbrales y confirmar el consumo al comenzar un pedido. El mismo consumo no se descuenta dos veces. Se accede desde **Mi taller → Filamentos**.
 
 Sin configurar nada, todo se guarda **solo en el navegador** de quien la usa.
 
@@ -36,7 +36,7 @@ Sin configurar nada, todo se guarda **solo en el navegador** de quien la usa.
 2. En el primer ingreso, tocá **Elegir dónde guardar**. Después podés hacerlo desde **Mis datos** (o **Mi cuenta**) → **Guardar o restaurar una copia**.
 3. Elegí una carpeta y guardá el archivo `cotizador-3d-copia.json`.
 
-La primera copia se escribe en el momento. Mientras el cotizador está abierto, el mismo archivo se actualiza **cada minuto si hubo cambios**, sin generar descargas repetidas. Los datos siguen guardándose al instante en el navegador. Se muestra el nombre del archivo y la fecha del último guardado, y se puede usar **Guardar ahora**. Podés desactivar el guardado desde **Mi taller → Copia de seguridad**.
+La primera copia se escribe en el momento. Mientras el cotizador está abierto, el mismo archivo se actualiza **cada minuto si hubo cambios**, sin generar descargas repetidas. Los datos siguen guardándose al instante en el navegador. Se muestra el nombre del archivo y la fecha del último guardado, y se puede usar **Guardar ahora**. Podés desactivar el guardado desde **Mi taller → Preferencias y copias**.
 
 Al volver a abrir el cotizador, se recuerda el archivo cuando el navegador lo permite. Si hace falta renovar el permiso, aparece **Permitir guardado**; hasta autorizarlo, el archivo no se actualiza. Si hay un error al escribir, se avisa y se conserva el guardado del navegador. No se sobrescribe el archivo al iniciar: se espera a un cambio o a que el usuario guarde explícitamente.
 

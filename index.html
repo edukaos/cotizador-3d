@@ -399,6 +399,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
 <link rel="stylesheet" href="css/workspace.css">
 <link rel="stylesheet" href="css/design.css">
 <link rel="stylesheet" href="css/aurora.css">
+<link rel="stylesheet" href="css/taller.css">
 </head>
 <body>
 <div id="bootStatus" class="boot-status" role="status" hidden>Preparando tus datos…</div>
@@ -655,44 +656,31 @@ dialog.sheet{border-radius:24px 0 0 24px}
     <div class="clist" id="cList"></div>
     <div class="empty" id="cEmpty" hidden><strong>Todavía no hay clientes</strong>Agregá uno con «Nuevo cliente» o se van sumando al guardar pedidos.</div>
   </section>
-  <footer class="qfoot"><span>Una app de</span><a class="qbrand" href="https://apps.quiron3d.com" title="Quirón · más apps"><svg class="qbrand-svg" xmlns="http://www.w3.org/2000/svg" viewBox="160 102 692 283" role="img" aria-label="Quirón"><path fill="#E600FF" d="M398.4,376.5l-84.3-84.3l-0.0,0.0l-0.0-0.0c-9.4,4.1-20.0,6.2-31.2,5.7 c-36.4-1.6-65.8-31.4-67.0-67.8c-1.3-41.1,32.7-74.6,74.0-72.4c34.6,1.8,63,29.2,66.0,63.7 c0.6,7.7,0.1,15.2-1.5,22.3l-0.7,2.2c-4.5,14.4-13.0,27.3-24.6,37.0l-1.7,1.5l0,0c-0.0,0.0-0.1,0.0-0.1,0.1 l34.1,34.1c25.9-21.4,42.5-53.6,42.9-89.8c0.7-64.8-51.6-118.5-116.4-119.4c-66.0-0.9-119.8,52.3-119.8,118.1 c0,65.2,52.9,118.1,118.1,118.1c4.4,0,8.7-0.2,13.0-0.7l31.4,31.4L398.4,376.5z"></path><path fill="#A928C9" d="M314.1,291.9L314.1,292l-0.0-0.0c-8.5,3.7-18.0,5.8-28.0,5.8c-38.8,0-70.2-31.4-70.2-70.2 c0-17.1,6.1-32.8,16.3-45.0l-62.4,65.7c8.5,48.6,46.9,86.9,95.5,95.6l49.1-51.7L314.1,291.9z"></path><g fill="currentColor" transform="translate(444.0 187.5) scale(1.672) translate(-168 -391)"><path d="M207.0,457.7l-7.5-9.0c-2.0,0.5-4.2,0.7-6.4,0.7c-4.6,0-8.9-1.0-12.7-3.2 c-3.8-2.1-6.9-5.2-9.2-9.0c-2.2-3.8-3.4-8.2-3.4-13.1c0-4.8,1.1-9.1,3.4-13.0c2.2-3.8,5.3-6.8,9.2-9.0 c3.8-2.1,8.1-3.2,12.7-3.2c4.6,0,8.9,1.0,12.8,3.2c3.8,2.1,6.9,5.2,9.1,9.0c2.2,3.8,3.3,8.2,3.3,13.0 c0,4.4-0.9,8.4-2.8,12.0c-1.8,3.6-4.4,6.5-7.6,8.8l11.3,12.7H207.0z M179.8,432.8c1.2,2.5,3.0,4.4,5.3,5.7 c2.3,1.3,4.9,2.0,7.9,2.0s5.6-0.6,7.8-2.0c2.2-1.3,4.0-3.2,5.3-5.7c1.2-2.5,1.9-5.4,1.9-8.7 c0-3.3-0.6-6.2-1.9-8.7c-1.2-2.4-3.0-4.3-5.3-5.7c-2.2-1.3-4.9-1.9-7.8-1.9s-5.6,0.6-7.9,1.9 c-2.3,1.3-4.0,3.2-5.3,5.7c-1.2,2.4-1.9,5.3-1.9,8.7C177.8,427.4,178.5,430.3,179.8,432.8z"></path><path d="M263.1,409.6v39.3h-10.0v-4.9c-1.2,1.7-2.9,3.0-5.0,4.0c-2.0,0.9-4.3,1.4-6.7,1.4 c-3.0,0-5.8-0.6-8.1-1.9c-2.3-1.3-4.2-3.2-5.5-5.7c-1.3-2.5-2.0-5.5-2.0-9.0v-23.1h9.9v21.6 c0,3.1,0.7,5.5,2.3,7.2c1.5,1.6,3.7,2.5,6.4,2.5c2.7,0,4.9-0.8,6.4-2.5c1.5-1.6,2.3-4.0,2.3-7.2v-21.6H263.1 z"></path><path d="M273.6,403.3c-1.1-1.1-1.7-2.5-1.7-4.1c0-1.6,0.5-3.0,1.7-4.1c1.1-1.1,2.6-1.6,4.3-1.6 c1.7,0,3.2,0.5,4.3,1.6c1.1,1.1,1.7,2.5,1.7,4.1c0,1.6-0.5,3.0-1.7,4.1c-1.1,1.1-2.6,1.6-4.3,1.6 C276.2,404.9,274.8,404.4,273.6,403.3z M282.9,409.6v39.3h-9.9v-39.3H282.9z"></path><path d="M307.7,410.8c2.0-1.1,4.4-1.7,7.0-1.7v10.4h-2.6c-3.1,0-5.4,0.7-7.0,2.2 c-1.5,1.4-2.3,4.0-2.3,7.6v19.6h-9.9v-39.3h9.9v6.1C303.9,413.6,305.6,412.0,307.7,410.8z"></path><path d="M328.7,447.1c-3.0-1.6-5.4-4.0-7.1-7.1c-1.7-3.0-2.5-6.6-2.5-10.6 c0-4.0,0.8-7.5,2.6-10.6c1.7-3.0,4.2-5.4,7.2-7.1c3.0-1.6,6.5-2.5,10.3-2.5c3.7,0,7.2,0.8,10.3,2.5 c3.0,1.6,5.5,4.0,7.2,7.1c1.7,3.0,2.6,6.6,2.6,10.6c0,4.0-0.9,7.5-2.7,10.6c-1.8,3.0-4.2,5.4-7.3,7.1 c-3.1,1.6-6.5,2.5-10.4,2.5C335.1,449.6,331.7,448.8,328.7,447.1z M344.0,439.6c1.5-0.8,2.8-2.1,3.8-3.9 c0.9-1.7,1.4-3.8,1.4-6.4c0-3.7-0.9-6.6-2.9-8.6c-1.9-2.0-4.3-3.0-7.2-3.0c-2.8,0-5.2,1.0-7.1,3.0 c-1.9,2.0-2.8,4.8-2.8,8.6c0,3.7,0.9,6.6,2.8,8.6c1.8,2.0,4.2,3.0,7.0,3.0 C340.7,441.0,342.4,440.5,344.0,439.6z M347.4,398.9l-16.3,7.4v-7.1l16.3-8.4V398.9z"></path><path d="M400,413.5c2.8,2.9,4.3,7.1,4.3,12.4v23.1h-9.9v-21.7c0-3.1-0.7-5.5-2.3-7.2 c-1.5-1.6-3.7-2.5-6.4-2.5c-2.7,0-4.9,0.8-6.5,2.5c-1.5,1.6-2.3,4.0-2.3,7.2v21.7h-9.9v-39.3h9.9v4.9 c1.3-1.7,3.0-3.0,5.0-4.0c2.0-0.9,4.3-1.4,6.7-1.4C393.3,409.0,397.1,410.5,400,413.5z"></path></g></svg></a><span>·</span><a href="https://apps.quiron3d.com">Más apps</a><span>·</span><a href="/privacidad">Privacidad y condiciones</a></footer>
-</div>
-
-<div class="snack" id="snack" role="status" hidden><span id="snackTxt"></span><button type="button" class="btn sm primary" id="snackBtn"></button><button type="button" class="ib" id="snackX" aria-label="Cerrar">✕</button></div>
-
-<div class="mbar" id="mbar" aria-hidden="true">
-  <div><div class="s">Precio por unidad</div><div class="p" id="mPrice">—</div></div>
-  <button type="button" class="btn primary" id="mAdd" tabindex="-1">Agregar a la lista</button>
-</div>
-
-<!-- Mi taller -->
-<dialog class="sheet" id="tallerDlg" aria-labelledby="taller-title">
-  <div class="dhd"><h2 id="taller-title">Mi taller</h2><button type="button" class="btn primary sm" id="closeTaller">Listo</button></div>
-  <div class="dbd">
-    <p class="hint">Se guarda solo y se usa en las cotizaciones nuevas. Las ya guardadas no cambian hasta que uses «Actualizar precios».</p>
-    <div class="dsec">
-      <div class="xhd"><h3>Materiales</h3><button type="button" class="btn sm" id="openStock">Stock de filamento</button></div>
+  <section class="taller-workspace" id="tallerDlg" data-view="taller" aria-labelledby="taller-title" hidden>
+    <div class="taller-hero"><div><span class="eyebrow mono">Quirón · Configuración</span><h2 id="taller-title">Mi taller</h2><p>Organizá el stock, las máquinas y los costos de tu taller.</p></div><button type="button" class="btn" id="closeTaller">Volver al cotizador</button></div>
+    <div class="taller-layout"><nav class="taller-nav" aria-label="Secciones de Mi taller"><button type="button" class="taller-nav-item" data-taller-tab="materials" aria-controls="taller-materials" aria-pressed="true"><strong>Filamentos</strong><small>Stock y precios</small></button><button type="button" class="taller-nav-item" data-taller-tab="printers" aria-controls="taller-printers" aria-pressed="false"><strong>Impresoras</strong><small>Máquinas y costos</small></button><button type="button" class="taller-nav-item" data-taller-tab="prices" aria-controls="taller-prices" aria-pressed="false"><strong>Costos y cobros</strong><small>Trabajo, luz y precio final</small></button><button type="button" class="taller-nav-item" data-taller-tab="delivery" aria-controls="taller-delivery" aria-pressed="false"><strong>Entregas</strong><small>Plazos y calendario</small></button><button type="button" class="taller-nav-item" data-taller-tab="documents" aria-controls="taller-documents" aria-pressed="false"><strong>Datos para presupuestos</strong><small>Negocio, seña y validez</small></button><button type="button" class="taller-nav-item" data-taller-tab="settings" aria-controls="taller-settings" aria-pressed="false"><strong>Preferencias y copias</strong><small>Apariencia y respaldo</small></button></nav><div class="taller-content"><section class="taller-panel" data-taller-panel="materials" id="taller-materials" aria-label="Filamentos"><section class="dsec taller-stock"><div class="xhd"><div><h3 id="stock-title">Stock de filamento</h3><p class="hint">Cuánto queda y qué conviene reponer. El consumo puede confirmarse al iniciar un pedido.</p></div></div><div id="stockList" class="taller-stock-grid"></div><details class="taller-history"><summary>Últimos movimientos</summary><ol id="stockHistory" class="stock-history"></ol></details></section><div class="dsec">
+      <h3>Precios y densidad</h3><p class="hint">Los cambios se guardan solos y se usan en las cotizaciones nuevas. Para las guardadas, usá «Actualizar precios».</p>
       <div class="tw"><table class="etab">
         <thead><tr><th scope="col">Nombre</th><th scope="col">Precio del rollo ($/kg)</th><th scope="col">Densidad (g/cm³)</th><th scope="col"><span class="sr">Quitar</span></th></tr></thead>
         <tbody id="matRows"></tbody>
       </table></div>
       <div><button type="button" class="btn sm" id="addMat">+ Agregar material</button></div>
     </div>
-    <div class="dsec">
+</section><section class="taller-panel" data-taller-panel="printers" id="taller-printers" aria-label="Impresoras" hidden><div class="dsec">
       <h3>Impresoras</h3>
       <div class="tw"><table class="etab">
         <thead><tr><th scope="col">Nombre</th><th scope="col">Consumo (W)</th><th scope="col">Costo ($)</th><th scope="col">Vida útil (h)</th><th scope="col"><span class="sr">Quitar</span></th></tr></thead>
         <tbody id="prnRows"></tbody>
       </table></div>
       <div><button type="button" class="btn sm" id="addPrn">+ Agregar impresora</button></div>
-      <div class="grid" id="tg-energy"></div>
     </div>
-    <div class="dsec">
+</section><section class="taller-panel" data-taller-panel="prices" id="taller-prices" aria-label="Costos y cobros" hidden><div class="dsec">
       <h3>Trabajo, ganancia y cobro</h3>
       <div class="grid" id="tg-work"></div>
+      <h3>Energía</h3><div class="grid" id="tg-energy"></div>
       <p class="hint">La comisión de cobro (Mercado Pago, Etsy, etc.) se suma al precio para que tu ganancia no se achique.</p>
     </div>
-    <div class="dsec">
+<div class="dsec">
       <h3>Precio final</h3>
       <div class="grid">
         <div class="f"><label for="t-roundTo">Redondear hacia arriba a</label>
@@ -700,28 +688,28 @@ dialog.sheet{border-radius:24px 0 0 24px}
         <div id="tg-min" style="display:contents"></div>
       </div>
     </div>
-    <div class="dsec">
+</section><section class="taller-panel" data-taller-panel="delivery" id="taller-delivery" aria-label="Entregas" hidden><div class="dsec">
       <h3>Entregas</h3>
       <div class="grid" id="tg-deliv"></div>
       <label class="swl"><input type="checkbox" class="chk" id="t-calOn"> Agendar las entregas en mi Google Calendar (con Google conectado)</label>
       <p class="hint">La fecha sugerida suma primero las horas de los pedidos confirmados y en producción, después las del pedido nuevo, las reparte en tus horas por día, suma el margen y no cuenta domingos. Mientras no la cambies a mano, se actualiza sola al cambiar las piezas. Con Calendar activado, cada pedido crea un evento de día completo con recordatorio el día anterior.</p>
     </div>
-    <div class="dsec">
-      <h3>Mensajes y presupuestos</h3>
+</section><section class="taller-panel" data-taller-panel="documents" id="taller-documents" aria-label="Datos para presupuestos" hidden><div class="dsec">
+      <h3>Datos para presupuestos</h3>
       <div class="grid">
         <div class="f"><label for="t-bizName">Nombre del negocio</label><div class="box"><input id="t-bizName" type="text"></div></div>
-        <div class="f"><label for="t-bizContact">Tu contacto (pie del presupuesto)</label><div class="box"><input id="t-bizContact" type="text" placeholder="@quiron.net · WhatsApp"></div></div>
+        <div class="f"><label for="t-bizContact">Contacto en el presupuesto</label><div class="box"><input id="t-bizContact" type="text" placeholder="@quiron.net · WhatsApp"></div></div>
         <div class="f wide"><label for="t-payInfo">Cómo te pagan</label><div class="box"><input id="t-payInfo" type="text" placeholder="Transferencia o Mercado Pago (alias: …)"></div></div>
       </div>
       <div class="grid" id="tg-msg"></div>
       <p class="hint">La seña y la validez aparecen en el presupuesto y en el mensaje. Dejá la seña en 0 para no pedirla.</p>
     </div>
-    <div class="dsec">
+</section><section class="taller-panel" data-taller-panel="settings" id="taller-settings" aria-label="Preferencias y copias" hidden><div class="dsec">
       <h3>Apariencia</h3>
       <div class="grid"><div class="f"><label for="themeSel">Tema de colores</label>
         <select id="themeSel" class="sel"><option value="auto">Automático (como tu dispositivo)</option><option value="light">Claro</option><option value="dark">Oscuro</option><option value="dim">Oscuro suave</option></select></div></div>
     </div>
-    <div class="dsec">
+<div class="dsec">
       <h3>Copia de seguridad</h3>
       <p class="hint">Si conectaste tu Google, todo ya queda guardado en tu planilla. Si no, tus datos viven solo en este navegador: si borrás el historial o el caché, se pierden. Para eso, guardá una copia en un archivo.</p>
       <div class="abk" id="abk">
@@ -735,8 +723,20 @@ dialog.sheet{border-radius:24px 0 0 24px}
       <p class="hint">Descarga un archivo con todo (lista, pedidos, clientes, gastos y taller) en el momento. Con «Restaurar desde archivo» lo cargás en otro navegador o después de borrar el caché.</p>
       <div class="tools"><button type="button" class="btn" id="bkDl">Descargar copia</button><label class="btn" for="bkIn">Restaurar desde archivo</label><input id="bkIn" type="file" accept=".json,application/json" class="sr"></div>
     </div>
-  </div>
-</dialog>
+</section></div></div>
+  </section>
+  <footer class="qfoot"><span>Una app de</span><a class="qbrand" href="https://apps.quiron3d.com" title="Quirón · más apps"><svg class="qbrand-svg" xmlns="http://www.w3.org/2000/svg" viewBox="160 102 692 283" role="img" aria-label="Quirón"><path fill="#E600FF" d="M398.4,376.5l-84.3-84.3l-0.0,0.0l-0.0-0.0c-9.4,4.1-20.0,6.2-31.2,5.7 c-36.4-1.6-65.8-31.4-67.0-67.8c-1.3-41.1,32.7-74.6,74.0-72.4c34.6,1.8,63,29.2,66.0,63.7 c0.6,7.7,0.1,15.2-1.5,22.3l-0.7,2.2c-4.5,14.4-13.0,27.3-24.6,37.0l-1.7,1.5l0,0c-0.0,0.0-0.1,0.0-0.1,0.1 l34.1,34.1c25.9-21.4,42.5-53.6,42.9-89.8c0.7-64.8-51.6-118.5-116.4-119.4c-66.0-0.9-119.8,52.3-119.8,118.1 c0,65.2,52.9,118.1,118.1,118.1c4.4,0,8.7-0.2,13.0-0.7l31.4,31.4L398.4,376.5z"></path><path fill="#A928C9" d="M314.1,291.9L314.1,292l-0.0-0.0c-8.5,3.7-18.0,5.8-28.0,5.8c-38.8,0-70.2-31.4-70.2-70.2 c0-17.1,6.1-32.8,16.3-45.0l-62.4,65.7c8.5,48.6,46.9,86.9,95.5,95.6l49.1-51.7L314.1,291.9z"></path><g fill="currentColor" transform="translate(444.0 187.5) scale(1.672) translate(-168 -391)"><path d="M207.0,457.7l-7.5-9.0c-2.0,0.5-4.2,0.7-6.4,0.7c-4.6,0-8.9-1.0-12.7-3.2 c-3.8-2.1-6.9-5.2-9.2-9.0c-2.2-3.8-3.4-8.2-3.4-13.1c0-4.8,1.1-9.1,3.4-13.0c2.2-3.8,5.3-6.8,9.2-9.0 c3.8-2.1,8.1-3.2,12.7-3.2c4.6,0,8.9,1.0,12.8,3.2c3.8,2.1,6.9,5.2,9.1,9.0c2.2,3.8,3.3,8.2,3.3,13.0 c0,4.4-0.9,8.4-2.8,12.0c-1.8,3.6-4.4,6.5-7.6,8.8l11.3,12.7H207.0z M179.8,432.8c1.2,2.5,3.0,4.4,5.3,5.7 c2.3,1.3,4.9,2.0,7.9,2.0s5.6-0.6,7.8-2.0c2.2-1.3,4.0-3.2,5.3-5.7c1.2-2.5,1.9-5.4,1.9-8.7 c0-3.3-0.6-6.2-1.9-8.7c-1.2-2.4-3.0-4.3-5.3-5.7c-2.2-1.3-4.9-1.9-7.8-1.9s-5.6,0.6-7.9,1.9 c-2.3,1.3-4.0,3.2-5.3,5.7c-1.2,2.4-1.9,5.3-1.9,8.7C177.8,427.4,178.5,430.3,179.8,432.8z"></path><path d="M263.1,409.6v39.3h-10.0v-4.9c-1.2,1.7-2.9,3.0-5.0,4.0c-2.0,0.9-4.3,1.4-6.7,1.4 c-3.0,0-5.8-0.6-8.1-1.9c-2.3-1.3-4.2-3.2-5.5-5.7c-1.3-2.5-2.0-5.5-2.0-9.0v-23.1h9.9v21.6 c0,3.1,0.7,5.5,2.3,7.2c1.5,1.6,3.7,2.5,6.4,2.5c2.7,0,4.9-0.8,6.4-2.5c1.5-1.6,2.3-4.0,2.3-7.2v-21.6H263.1 z"></path><path d="M273.6,403.3c-1.1-1.1-1.7-2.5-1.7-4.1c0-1.6,0.5-3.0,1.7-4.1c1.1-1.1,2.6-1.6,4.3-1.6 c1.7,0,3.2,0.5,4.3,1.6c1.1,1.1,1.7,2.5,1.7,4.1c0,1.6-0.5,3.0-1.7,4.1c-1.1,1.1-2.6,1.6-4.3,1.6 C276.2,404.9,274.8,404.4,273.6,403.3z M282.9,409.6v39.3h-9.9v-39.3H282.9z"></path><path d="M307.7,410.8c2.0-1.1,4.4-1.7,7.0-1.7v10.4h-2.6c-3.1,0-5.4,0.7-7.0,2.2 c-1.5,1.4-2.3,4.0-2.3,7.6v19.6h-9.9v-39.3h9.9v6.1C303.9,413.6,305.6,412.0,307.7,410.8z"></path><path d="M328.7,447.1c-3.0-1.6-5.4-4.0-7.1-7.1c-1.7-3.0-2.5-6.6-2.5-10.6 c0-4.0,0.8-7.5,2.6-10.6c1.7-3.0,4.2-5.4,7.2-7.1c3.0-1.6,6.5-2.5,10.3-2.5c3.7,0,7.2,0.8,10.3,2.5 c3.0,1.6,5.5,4.0,7.2,7.1c1.7,3.0,2.6,6.6,2.6,10.6c0,4.0-0.9,7.5-2.7,10.6c-1.8,3.0-4.2,5.4-7.3,7.1 c-3.1,1.6-6.5,2.5-10.4,2.5C335.1,449.6,331.7,448.8,328.7,447.1z M344.0,439.6c1.5-0.8,2.8-2.1,3.8-3.9 c0.9-1.7,1.4-3.8,1.4-6.4c0-3.7-0.9-6.6-2.9-8.6c-1.9-2.0-4.3-3.0-7.2-3.0c-2.8,0-5.2,1.0-7.1,3.0 c-1.9,2.0-2.8,4.8-2.8,8.6c0,3.7,0.9,6.6,2.8,8.6c1.8,2.0,4.2,3.0,7.0,3.0 C340.7,441.0,342.4,440.5,344.0,439.6z M347.4,398.9l-16.3,7.4v-7.1l16.3-8.4V398.9z"></path><path d="M400,413.5c2.8,2.9,4.3,7.1,4.3,12.4v23.1h-9.9v-21.7c0-3.1-0.7-5.5-2.3-7.2 c-1.5-1.6-3.7-2.5-6.4-2.5c-2.7,0-4.9,0.8-6.5,2.5c-1.5,1.6-2.3,4.0-2.3,7.2v21.7h-9.9v-39.3h9.9v4.9 c1.3-1.7,3.0-3.0,5.0-4.0c2.0-0.9,4.3-1.4,6.7-1.4C393.3,409.0,397.1,410.5,400,413.5z"></path></g></svg></a><span>·</span><a href="https://apps.quiron3d.com">Más apps</a><span>·</span><a href="/privacidad">Privacidad y condiciones</a></footer>
+</div>
+
+<div class="snack" id="snack" role="status" hidden><span id="snackTxt"></span><button type="button" class="btn sm primary" id="snackBtn"></button><button type="button" class="ib" id="snackX" aria-label="Cerrar">✕</button></div>
+
+<div class="mbar" id="mbar" aria-hidden="true">
+  <div><div class="s">Precio por unidad</div><div class="p" id="mPrice">—</div></div>
+  <button type="button" class="btn primary" id="mAdd" tabindex="-1">Agregar a la lista</button>
+</div>
+
+<!-- Mi taller -->
+
 
 <dialog class="modal" id="accountDlg" aria-labelledby="account-title">
   <div class="dhd"><h2 id="account-title">Tu cuenta y tus copias</h2><button type="button" class="btn sm" data-close>Listo</button></div>
@@ -759,16 +759,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
   </div>
 </dialog>
 
-<!-- Stock -->
-<dialog class="sheet" id="stockDlg" aria-labelledby="stock-title">
-  <div class="dhd"><h2 id="stock-title">Stock de filamento</h2><button type="button" class="btn sm primary" data-close>Listo</button></div>
-  <div class="dbd">
-    <p class="hint">Registrá cuánto filamento tenés y sumá las compras. Al comenzar un pedido podés confirmar su consumo. Una compra de stock no se cuenta automáticamente como gasto: el material usado ya forma parte del costo de las piezas.</p>
-    <div id="stockList" class="dsec"></div>
-    <details><summary>Últimos movimientos</summary><ol id="stockHistory" class="stock-history"></ol></details>
-    <p class="hint">Los movimientos registrados no se borran al cancelar o eliminar un pedido: el material ya usado no vuelve al rollo. Si corresponde, registrá una devolución o un ajuste.</p>
-  </div>
-</dialog>
+
 
 <!-- Configuración inicial -->
 <dialog class="modal" id="setupDlg" aria-labelledby="setup-title">
@@ -949,12 +940,13 @@ function renderNav(){
   $('setupNotice').hidden=!!state.t.profileReady||activeView!=='quote';
 }
 function setView(view,focus){
-  if(!['quote','prices','orders','clients','summary'].includes(view))view='quote';
+  if(!['quote','prices','orders','clients','summary','taller'].includes(view))view='quote';
   var changed=activeView!==view;activeView=view;
   document.querySelectorAll('[data-view]').forEach(function(panel){panel.hidden=panel.dataset.view!==view;});
   document.querySelectorAll('[data-view-target]').forEach(function(button){var selected=button.dataset.viewTarget===view;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;});
   try{localStorage.setItem('quiron-cotizador-3d-vista',view);}catch(ignore){}
-  renderNav();updateMobileActions();if(view==='summary')renderMonth();if(view==='clients')renderClients();
+  $('openTaller').setAttribute('aria-pressed',String(view==='taller'));
+  renderNav();updateMobileActions();if(view==='taller'){fillTaller();renderInventory();}if(view==='summary')renderMonth();if(view==='clients')renderClients();
   if(changed)window.scrollTo({top:0,behavior:'instant'});if(focus)$('nav-'+view).focus();
 }
 document.querySelectorAll('[data-view-target]').forEach(function(button){button.onclick=function(){setView(button.dataset.viewTarget);};button.onkeydown=function(e){var keys=['ArrowRight','ArrowLeft','Home','End'];if(!keys.includes(e.key))return;e.preventDefault();var buttons=Array.from(document.querySelectorAll('[data-view-target]')),i=buttons.indexOf(button);i=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;setView(buttons[i].dataset.viewTarget,true);};});
@@ -1610,7 +1602,7 @@ $('retrySync').onclick=async function(){
   if(configConflict){var c=configConflict,d=c.entry.data;var mine=await ask('Revisar configuración pendiente',['La configuración se cambió también desde otro dispositivo. Podés conservar tus cambios pendientes o usar la versión de Google.'],'Conservar mis cambios',{cancel:'Usar Google'});
     if(mine){d.base=c.remote;localStorage.setItem(c.entry.key,JSON.stringify(d));}else localStorage.removeItem(c.entry.key);configConflict=null;
   }
-  if(gas)try{await connect(gas,true);if($('tallerDlg').open)fillTaller();toast(pendingConfigs().length?'Todavía hay cambios pendientes.':'Tu taller está sincronizado.');}catch(e){toast('Todavía no se pudo sincronizar. Tus cambios pendientes siguen guardados aquí.',8000);}renderSync();
+  if(gas)try{await connect(gas,true);if(activeView==='taller')fillTaller();toast(pendingConfigs().length?'Todavía hay cambios pendientes.':'Tu taller está sincronizado.');}catch(e){toast('Todavía no se pudo sincronizar. Tus cambios pendientes siguen guardados aquí.',8000);}renderSync();
 };
 window.addEventListener('online',function(){if(gas&&pendingConfigs().length)$('retrySync').click();});
 function toB64(file){return file.arrayBuffer().then(function(buf){var u=new Uint8Array(buf),s='',CH=0x8000;for(var i=0;i<u.length;i+=CH)s+=String.fromCharCode.apply(null,u.subarray(i,i+CH));return btoa(s);});}
@@ -2912,25 +2904,40 @@ $('saveSetup').onclick=async function(){
 };
 
 // ================= inventario de filamento =================
+function materialTone(name){
+  var key=String(name||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  var named=[['PETG','#c5a5ff'],['PLA','#ffd166'],['TPU','#69dfa7'],['ASA','#ffad72'],['ABS','#69d6f2'],['NYLON','#eab6da']];
+  return (named.find(function(x){return key.startsWith(x[0]);})||['','#a6b8dc'])[1];
+}
+function materialTag(m,text){
+  var dot=el('i',{class:'material-dot','aria-hidden':'true'});dot.style.setProperty('--material-tone',materialTone(m.name));
+  return el('span',{class:'material-tag'},[dot,text==null?m.name:text]);
+}
 function stockBalance(id){return state.inventory.filter(function(x){return x.materialId===id;}).reduce(function(n,x){return n+(Number(x.delta)||0);},0);}
 function stockTracked(id){return state.inventory.some(function(x){return x.materialId===id;});}
 function renderInventory(){
   var low=state.mats.filter(function(m){return stockTracked(m.id)&&stockBalance(m.id)<=num(m.stockLow==null?100:m.stockLow);});
   $('inventoryAlert').hidden=!low.length;$('inventoryAlertText').textContent=low.map(function(m){return m.name+': '+dec(stockBalance(m.id),0)+' g';}).join(' · ')+(low.length?' · conviene reponer filamento.':'');
-  if(!$('stockDlg').open)return;
+  if(activeView!=='taller')return;
   var list=$('stockList');list.innerHTML='';
   state.mats.forEach(function(m){var tracked=stockTracked(m.id),balance=stockBalance(m.id),threshold=el('input',{type:'number',min:'0',step:'any',class:'sel',inputmode:'decimal','aria-label':'Avisar con menos gramos de '+m.name});threshold.value=m.stockLow==null?'100':m.stockLow;threshold.onchange=function(){if(!threshold.checkValidity())return;m.stockLow=threshold.value;saveListSoon('mats');renderInventory();};
     var incoming=el('button',{type:'button',class:'btn sm primary',text:tracked?'Ingresar filamento':'Registrar stock inicial'}),outgoing=el('button',{type:'button',class:'btn sm',text:'Registrar uso'});incoming.onclick=function(){stockMovement(m,1);};outgoing.onclick=function(){stockMovement(m,-1);};outgoing.disabled=!tracked;
-    list.appendChild(el('section',{class:'stock-card'},[el('div',{class:'xhd'},[el('strong',{text:m.name}),el('b',{class:'mono',text:tracked?dec(balance,0)+' g':'Sin registrar'})]),el('div',{class:'tools'},[incoming,outgoing]),el('label',{class:'hint'},['Avisar cuando queden menos de ',threshold,' gramos.'])]));
+    var status=tracked?(low.includes(m)?'Stock bajo':'Stock disponible'):'Sin registrar';
+    var amount=el('strong',{class:'stock-amount mono',text:tracked?dec(balance,0)+' g':'—'});
+    var card=el('section',{class:'stock-card'+(low.includes(m)?' stock-low':''),'aria-label':m.name},[
+      el('div',{class:'taller-stock-head'},[materialTag(m),el('span',{class:'stock-status',text:status})]),
+      amount,el('div',{class:'tools'},[incoming,outgoing]),
+      el('label',{class:'hint stock-threshold'},['Avisar con menos de ',threshold,' g'])]);
+    card.style.setProperty('--material-tone',materialTone(m.name));list.appendChild(card);
   });
-  var history=$('stockHistory');history.innerHTML='';state.inventory.slice().sort(function(a,b){return(b.at||'').localeCompare(a.at||'');}).slice(0,30).forEach(function(x){history.appendChild(el('li',null,[el('span',{text:(x.materialName||'Material')+' · '+(x.note||'Movimiento')}),el('b',{class:'mono',text:(x.delta>0?'+':'')+dec(x.delta,0)+' g'}),el('small',{text:new Date(x.at).toLocaleString('es-AR')})]));});
+  var history=$('stockHistory');history.innerHTML='';state.inventory.slice().sort(function(a,b){return(b.at||'').localeCompare(a.at||'');}).slice(0,30).forEach(function(x){history.appendChild(el('li',null,[materialTag({name:x.materialName},(x.materialName||'Material')+' · '+(x.note||'Movimiento')),el('b',{class:'mono',text:(x.delta>0?'+':'')+dec(x.delta,0)+' g'}),el('small',{text:new Date(x.at).toLocaleString('es-AR')})]));});
 }
 async function saveInventory(){if(gas){saveCache();await saveConfigDurable('inventory',state.inventory).catch(function(){toast('El movimiento quedó guardado aquí y pendiente de sincronizar con Google.',8000);});}else if(!await saveLocal())return false;renderInventory();return true;}
 async function stockMovement(m,sign){var amount=el('input',{type:'number',min:'0.1',step:'any',inputmode:'decimal',class:'sel','aria-label':'Cantidad en gramos'});amount.value=sign>0?'1000':'';var note=el('input',{type:'text',class:'sel',placeholder:sign>0?'Compra, stock inicial, devolución…':'Prueba, descarte, uso fuera de un pedido…','aria-label':'Motivo del movimiento'});
   if(await ask((sign>0?'Ingresar filamento: ':'Registrar uso: ')+m.name,['Cantidad en gramos',amount,'Motivo (opcional)',note], 'Registrar',{validate:function(){if(!num(amount.value)||!amount.checkValidity()){$('genErr').textContent='Ingresá una cantidad mayor que cero.';$('genErr').hidden=false;return false;}return true;}})){state.inventory.push({id:uid('stock'),materialId:m.id,materialName:m.name,delta:sign*num(amount.value),at:new Date().toISOString(),note:note.value.trim()});if(await saveInventory())toast('Stock actualizado.');}
 }
-function openInventory(){$('stockDlg').showModal();renderInventory();}
-$('openStock').onclick=openInventory;$('showLowStock').onclick=openInventory;
+function openInventory(){openTaller();selectTaller('materials');}
+$('showLowStock').onclick=openInventory;
 async function consumeOrderStock(o){
   var materials={};o.items.forEach(function(i){var m=state.mats.find(function(x){return x.id===i.materialId||x.name.toLowerCase()===String(i.material||'').toLowerCase();});if(m&&stockTracked(m.id)&&!state.inventory.some(function(x){return x.id==='pedido:'+o.id+':'+m.id;})){materials[m.id]=materials[m.id]||{m:m,grams:0};materials[m.id].grams+=iGramsU(i)*iQty(i)*(1+num(state.t.failPct)/100);}});
   var rows=Object.values(materials).filter(function(x){return x.grams>0;});if(!rows.length)return;
@@ -2944,7 +2951,7 @@ function renderEditRows(tbId,arr,cols,noun,onChange){
   var tb=$(tbId);tb.innerHTML='';
   arr.forEach(function(m){
     var tds=cols.map(function(c){var i=el('input',{type:c[1],step:'any',min:'0',inputmode:c[1]==='number'?'decimal':null,'aria-label':c[2]+' de '+(m.name||noun)});i.value=m[c[0]]||'';
-      i.addEventListener('input',function(){m[c[0]]=i.value;if(c[0]==='kgPrice')m.priceAt=today();onChange();});return el('td',null,[el('div',{class:'box'},[i])]);});
+      i.addEventListener('input',function(){m[c[0]]=i.value;if(c[0]==='kgPrice')m.priceAt=today();onChange();});return el('td',null,[el('div',{class:'box'},noun==='material'&&c[0]==='name'?[materialTag(m,''),i]:[i])]);});
     var rm=iconBtn('del','Quitar '+(m.name||noun),'del');
     rm.onclick=function(){if(arr.length<=1)return toast(noun==='material'?'Tiene que quedar al menos un material.':'Tiene que quedar al menos una impresora.');
       armConfirm(rm,m.id,'Tocá de nuevo para quitar '+(m.name||'la '+noun),function(){var ix=arr.indexOf(m);if(ix>=0)arr.splice(ix,1);fillTaller();onChange();});};
@@ -2954,9 +2961,21 @@ function renderEditRows(tbId,arr,cols,noun,onChange){
 }
 $('addMat').onclick=function(){state.mats.push({id:uid('m'),name:'',kgPrice:'',density:'1.24'});fillTaller();renderMatSelect();var ins=$('matRows').querySelectorAll('tr:last-child input');if(ins[0])ins[0].focus();};
 $('addPrn').onclick=function(){var b=state.printers[0]||PRN_DEFAULT[0];state.printers.push({id:uid('p'),name:'',watts:b.watts,printerCost:'',lifeHours:b.lifeHours});fillTaller();renderPrnSelect();var ins=$('prnRows').querySelectorAll('tr:last-child input');if(ins[0])ins[0].focus();};
-function openTaller(){fillTaller();$('tallerDlg').showModal();}
+var tallerBack='quote';
+function selectTaller(id){
+  document.querySelectorAll('[data-taller-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tallerTab===id)));
+  document.querySelectorAll('[data-taller-panel]').forEach(x=>{x.hidden=x.dataset.tallerPanel!==id;});
+  if(id==='materials')renderInventory();
+}
+document.querySelectorAll('[data-taller-tab]').forEach(b=>{b.onclick=()=>selectTaller(b.dataset.tallerTab);});
+function openTaller(){
+  if(activeView!=='taller'){tallerBack=activeView;setView('taller');}
+  selectTaller('materials');
+  document.querySelector('[data-taller-tab="materials"]').focus({preventScroll:true});
+}
+function closeTaller(){if(activeView==='taller')setView(tallerBack);}
 $('openTaller').onclick=openTaller;
-$('closeTaller').onclick=function(){$('tallerDlg').close();};
+$('closeTaller').onclick=function(){closeTaller();$('openTaller').focus();};
 var tT,lT={};
 function saveTallerSoon(){clearTimeout(tT);tT=setTimeout(function(){if(gas)saveCache();if(gas)saveConfigDurable('settings',state.t).catch(function(){toast('El cambio quedó pendiente en este navegador. Se reintentará al recuperar la conexión con Google.',8000);renderSync();});else saveLocal();},900);}
 function saveListSoon(which,background){clearTimeout(lT[which]);lT[which]=setTimeout(function(){
@@ -3076,7 +3095,7 @@ $('bkIn').addEventListener('change',async function(){
   if(context!==workspaceEpoch)return;
   var invalid=validateBackup(data);if(invalid){toast(invalid,9000);return;}
   var nq=(data.quotes||[]).length,no=(data.orders||[]).length;
-  $('tallerDlg').close();$('storageDlg').close();
+  closeTaller();$('storageDlg').close();
   var ok=await ask('Restaurar copia',['La copia es del '+new Date(data.exportedAt).toLocaleDateString('es-AR')+' y tiene '+nq+' piezas y '+no+' pedidos.','Se agregan o reemplazan los registros de la copia; lo que cargaste después y no está en la copia se mantiene. Tu taller pasa a ser el de la copia.'],'Restaurar');
   if(!ok)return;
   state.t=Object.assign({},T_DEFAULT,data.taller||{});
