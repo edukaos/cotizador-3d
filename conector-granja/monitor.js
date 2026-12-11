@@ -1,0 +1,67 @@
+'use strict';
+const get=id=>document.getElementById(id);
+const create=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
+let data={machines:[],events:[],demo:true},view='all',message='',pending=false;
+const sample=new URLSearchParams(location.search).has('ejemplo');
+function category(m){
+  if(!m.online||['Fallida','En pausa','Sin datos'].includes(m.state)) return 'attention';
+  return m.state==='Imprimiendo'?'active':'other';
+}
+function render(){
+  const search=get('search').value.toLocaleLowerCase('es').trim();
+  const shown=data.machines.filter(m=>(view==='all'||category(m)===view)&&(m.name+' '+(m.job||'')).toLocaleLowerCase('es').includes(search));
+  const oldOpen=new Set([...get('cards').querySelectorAll('details[open]')].map(el=>el.dataset.id));
+  const cards=get('cards');cards.replaceChildren();
+  for(const m of shown){
+    const card=create('article','');card.dataset.tone=category(m);
+    card.append(create('h3',m.name),create('div',(category(m)==='attention'?'⚠ ':'')+m.state,'state'));
+    if(m.job)card.append(create('p',m.job));
+    if(m.online && Number.isFinite(m.progress)){
+      card.append(create('div',m.progress+' %','metric'));
+      const bar=document.createElement('progress');bar.max=100;bar.value=m.progress;bar.setAttribute('aria-label','Avance de '+m.name);card.append(bar);
+    }
+    if(Number.isFinite(m.eta))card.append(create('span',m.eta+' min restantes','meta'));
+    const d=document.createElement('details');d.dataset.id=m.id;d.open=oldOpen.has(m.id);
+    d.append(create('summary','Detalle de máquina'));
+    for(const [label,key,unit] of [['Boquilla','nozzle',' °C'],['Cama','bed',' °C'],['Capa','layer',''],['Total de capas','layers','']]){
+      if(Number.isFinite(m[key])) d.append(create('p',label+' · '+m[key]+unit,'meta'));
+    }
+    d.append(create('p',m.seen?'Último dato · '+new Date(m.seen).toLocaleTimeString('es-AR'):'Sin lectura registrada','meta'));
+    if(!data.demo && m.online && ['Imprimiendo','En pausa'].includes(m.state)){
+      const pause=m.state==='Imprimiendo',button=create('button',pause?'Pausar impresión':'Reanudar impresión');button.disabled=pending;
+      button.onclick=async()=>{
+        if(pending||!confirm(button.textContent+' en '+m.name+'?'))return;
+        pending=true;button.disabled=true;
+        try{const r=await fetch('/api/accion/'+(pause?'pause':'resume')+'/'+encodeURIComponent(m.id),{method:'POST',headers:{'X-Quiron-Action':'operario'}});message=await r.text();}
+        catch{message='No se pudo confirmar el envío.';}finally{pending=false;await refresh();}
+      };d.append(button);
+    }
+    card.append(d);cards.append(card);
+  }
+  if(!shown.length)cards.append(create('p','Sin máquinas para este filtro.'));
+  const names=new Map(shown.map(m=>[m.id,m.name])),events=get('events');events.replaceChildren();
+  for(const e of data.events.filter(e=>names.has(e.machine))) events.append(create('li',new Date(e.at).toLocaleString('es-AR')+' · '+names.get(e.machine)+' · '+e.state+(e.job?' · '+e.job:'')));
+  if(!events.childElementCount)events.append(create('li','Sin cambios registrados.'));
+}
+async function refresh(){
+  try{
+    if(!sample){
+      const r=await fetch('/api/estado',{cache:'no-store'});if(!r.ok)throw Error();data=await r.json();
+      if(!Array.isArray(data.machines)||!Array.isArray(data.events))throw Error();
+    }
+    get('connection').textContent=(data.demo?'Vista de prueba · datos de ejemplo':'Conector local · '+data.machines.filter(m=>m.online).length+' de '+data.machines.length+' con datos')+(message?' · '+message:'');
+  }catch{data={machines:[],events:[],demo:true};get('connection').textContent='Conector sin respuesta. Abrí el monitor desde la computadora del taller.';}
+  render();
+}
+if(sample){
+  const now=Date.now();
+  data={demo:true,machines:[
+    {id:'a',name:'Banco 01',online:true,state:'Imprimiendo',job:'Soporte P-104',progress:43,eta:37,nozzle:215,bed:60,seen:now},
+    {id:'b',name:'Banco 02',online:true,state:'En pausa',job:'Carcasa P-105',progress:71,seen:now},
+    {id:'c',name:'Banco 03',online:false,state:'Sin conexión'}],
+    events:[{machine:'b',state:'En pausa',job:'Carcasa P-105',at:now-90000},{machine:'a',state:'Imprimiendo',job:'Soporte P-104',at:now-1500000}]};
+}
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{view=b.dataset.view;for(const el of document.querySelectorAll('[data-view]'))el.setAttribute('aria-pressed',String(el===b));render();};
+get('search').oninput=render;
+get('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{get('connection').textContent='Pantalla completa no disponible en este navegador.';}};
+refresh().finally(()=>{if(!sample){const poll=async()=>{await refresh();setTimeout(poll,5000);};setTimeout(poll,5000);}});
