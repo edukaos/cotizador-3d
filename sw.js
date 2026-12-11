@@ -1,5 +1,5 @@
 // Cotizador 3D — permite instalar la app y usarla sin internet.
-const CACHE = 'cotizador-3d-v37-granja';
+const CACHE = 'cotizador-3d-v38-granja-historial';
 const BASE = ['./', './index.html', './css/farm.css', './js/farm.js', './js/farm-ui.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './css/curso.css', './js/curso.js', './css/quiron.css', './css/workspace.css', './css/design.css', './css/aurora.css', './js/file-parser.js', './js/file-worker.js', './js/lib/xmldom-0.9.12.min.js', './js/lib/jszip-3.10.1.min.js', './js/lib/three-r128.min.js', './js/persistence.js', './js/model3mf.js', './js/firebase-config.js', './js/account.js', './js/google.js', './fonts/poppins-latin-400-normal.woff2', './fonts/poppins-latin-700-normal.woff2', './fonts/ibm-plex-mono-latin-400-normal.woff2', './fonts/ibm-plex-mono-latin-600-normal.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));
