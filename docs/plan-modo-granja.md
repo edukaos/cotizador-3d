@@ -30,3 +30,10 @@ Referencias funcionales: [Printago Features](https://printago.io/features) y [Ba
 ## Referencias de diseño y operación
 
 Consultar el [catálogo de guías y capturas](referencias-modo-granja.md) al diseñar cada etapa y preparar sus pruebas en el taller.
+
+## Avance del 11 de diciembre
+
+- En la rama de trabajo: monitor con filtros, modo pantalla completa y eventos; cliente Bambu MQTT con TLS, lectores Moonraker y OctoPrint; acciones de pausa y reanudación; búsqueda y prioridad por ficha; lotes, consumo pesado o estimado y costo del filamento agrupado por máquina o pedido.
+- Pruebas de software: mensajes parciales, desconexión, reinicio, respaldo de lotes y consumos, consulta a dos servidores de prueba y envío de pausa y reanudación. Las órdenes de prueba se dirigieron exclusivamente a servicios de prueba.
+- Por validar en el taller: compatibilidad real por modelo y firmware, certificados LAN, acceso MQTT, respuesta a órdenes, lectura de trabajos externos y visibilidad del panel en la pantalla elegida.
+- Pendientes de desarrollo: unir los eventos del conector con los pedidos, margen completo, AMS y alertas específicas, biblioteca con versiones, asignación por reglas, placas compartidas, QR, cámaras, laminadores, automatizaciones y gestión multiusuario. La publicación privada del piloto sigue pendiente.
