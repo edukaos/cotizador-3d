@@ -1,0 +1,22 @@
+# Monitor de granja de Quirón
+
+Desde Mi taller → Modo Granja, la pestaña Cola ofrece una vista de ejemplo y el acceso al monitor local. El ejemplo funciona en un navegador. El monitor local trabaja en la computadora que ejecuta el conector. La interfaz permite filtrar máquinas, ver último dato, avance, temperaturas y capas, y revisar los últimos 300 cambios. El conector conserva el historial de eventos en SQLite.
+
+## Primera prueba sin impresora
+
+Con Node.js 24 o superior, abrí una terminal en esta carpeta y ejecutá `npm run demo`. Abrí http://127.0.0.1:49321 en la misma computadora. El ejemplo usa tres máquinas y una base temporal en memoria. Para ejecutar las pruebas usá `npm test`. Ambas operaciones funcionan sin instalar paquetes adicionales.
+
+## Conectar equipos
+
+1. Ejecutá `npm install` en esta carpeta para instalar el cliente MQTT.
+2. Copiá impresoras.ejemplo.json fuera del repositorio. Indicá su ruta con la variable QUIRON_FARM_CONFIG. Usá un ID estable por equipo.
+3. Para cada impresora indicá su dirección, serie, nombre y la variable de entorno que contiene el código LAN. Configurá caFile con la ruta al certificado de confianza correspondiente al equipo y tlsName con el nombre que figura en su certificado. Obtené esos datos del taller. La configuración de acceso LAN varía según el firmware. El conector verifica el certificado.
+4. Ejecutá `npm start`. El servicio escucha únicamente en la computadora local. Al recibir informes de la impresora, el monitor actualiza sus tarjetas. Tras 90 segundos sin datos marca pérdida de conexión. El intervalo sin datos queda identificado en el historial.
+5. El historial real se guarda en la carpeta .quiron-granja del usuario. QUIRON_DATA_DIR permite cambiarla. Los eventos de la vista de prueba se mantienen aparte.
+6. Para pausar o reanudar usá la acción del detalle de máquina. La interfaz distingue el envío de la orden del estado informado. La disponibilidad efectiva de ambas órdenes depende del firmware. Validar con el operario presente en la prueba final.
+
+## Alcance de esta entrega
+
+La pantalla web privada y el monitor local se abren por separado. El conector local consume el protocolo MQTT LAN de Bambu; la visualización en otros equipos, la vinculación automática con pedidos, los perfiles de otras marcas y el despliegue multiusuario requieren integración posterior. El historial manual del Cotizador sigue disponible en Cola. La verificación con una impresora física queda pendiente.
+
+Referencia de protocolo: [mensajes MQTT de Bambu](https://github.com/Doridian/OpenBambuAPI/blob/main/mqtt.md).
