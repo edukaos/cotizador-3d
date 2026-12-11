@@ -78,6 +78,29 @@
     return from3mf(config ? JSON.parse(config) || {} : {},xml, v => new DOMParser().parseFromString(v,'application/xml'));
   }
   function backup(data) {return {app:'quiron-cotizador-granja',version:1,exportedAt:new Date().toISOString(),data};}
+  const jobStates = ['En cola', 'Imprimiendo', 'Terminada', 'Cancelada'];
+
+  function recordChanges(previous, jobs, at) {
+    const before = new Map(previous.map(job => [job.id, job]));
+    for (const job of jobs) {
+      const old = before.get(job.id);
+      if (old && old.status === job.status && old.machine === job.machine && old.order === job.order) continue;
+      const event = {at, status: job.status, machine: job.machine, order: job.order};
+      job.history = [...(old?.history || []), event];
+    }
+  }
+
+  function recordedMinutes(job) {
+    const events = job.history || [];
+    let minutes = 0;
+    for (let i = 1; i < events.length; i++) {
+      if (events[i - 1].status === 'Imprimiendo') {
+        minutes += Math.max(0, Date.parse(events[i].at) - Date.parse(events[i - 1].at)) / 60000;
+      }
+    }
+    return minutes;
+  }
+
   function fromBackup(raw) {
     const fail=()=>{throw new RangeError('La copia de Granja no es válida o no es compatible. No se cambió ningún dato.');};
     const parsed=JSON.parse(raw), d=parsed?.data;
@@ -95,6 +118,15 @@
       const task={id:unique(j.id),name:str(j.name,120,true),model:str(j.model,100,true),nozzle:num(j.nozzle,.1,2),order:str(j.order,160),
         material:str(j.material,160),profile:str(j.profile,160),hours:num(j.hours,.01,999,true),grams:num(j.grams,.1,99999,true),notes:str(j.notes,600),
         source:str(j.source,240),layer:num(j.layer,.001,5,true),machine:str(j.machine,120),status:j.status};
+      if (j.history !== undefined) {
+        if (!Array.isArray(j.history)) fail();
+        task.history = j.history.map(event => {
+          if (!event || !jobStates.includes(event.status) || typeof event.at !== 'string' ||
+              !Number.isFinite(Date.parse(event.at))) fail();
+          return {at: new Date(event.at).toISOString(), status: event.status,
+            machine: str(event.machine,120), order: str(event.order,160)};
+        });
+      }
       if(j.repeatOf!==undefined)task.repeatOf=str(j.repeatOf,120,true);
       if(task.machine&&!machines.some(m=>m.id===task.machine))fail();
       if(task.status==='Imprimiendo'){
@@ -111,7 +143,7 @@
     }
     return clean;
   }
-  const api = {nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
+  const api = {recordChanges,recordedMinutes,nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
   if (typeof module !== 'undefined') module.exports=api;
   else root.CotizadorFarm=api;
 })(typeof window !== 'undefined' ? window : globalThis);
