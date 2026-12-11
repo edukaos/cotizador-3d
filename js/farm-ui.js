@@ -181,6 +181,52 @@
     } else {resetRestore();get('farmImport').focus();}
   };
   get('farmEditCancel').onclick=()=>{resetJob();switchTab('Queue',true);feedback('No se guardaron cambios en la ficha.');};
+  function numericField(label, min, step) {
+    const input=node('input');input.type='number';input.min=min;input.step=step;input.required=true;
+    const wrap=node('label',label);wrap.append(input);return {input,wrap};
+  }
+  const stock=node('details');stock.id='farmStock';
+  stock.append(node('summary','Filamento y costos'));
+  const stockList=node('ul',null,'farm-list');
+  const lotForm=node('form',null,'farm-actions');
+  const lotName=node('input');lotName.required=true;lotName.maxLength=100;
+  const lotLabel=node('label','Material, color y lote');lotLabel.append(lotName);
+  const lotWeight=numericField('Peso disponible (g)',.01,.01);
+  const lotPrice=numericField('Precio por kilo ($)',0,.01);
+  lotForm.append(lotLabel,lotWeight.wrap,lotPrice.wrap,node('button','Ingresar lote','btn sm'));
+  lotForm.onsubmit=e=>{
+    e.preventDefault();
+    if(write(d=>{
+      const name=lotName.value.trim(),grams=lotWeight.input.valueAsNumber,price=lotPrice.input.valueAsNumber;
+      if(!name||!Number.isFinite(grams)||grams<.01||grams>1000000||!Number.isFinite(price)||price<0||price>1000000000)
+        throw new RangeError('Revisá los datos del lote.');
+      d.lots ||= [];d.lots.push({id:id(),name,grams,price});
+    },'Lote ingresado.'))lotForm.reset();
+  };
+  stock.append(lotForm,stockList);
+  function renderStock(d){
+    stockList.replaceChildren();
+    for(const lot of d.lots||[])stockList.append(node('li',lot.name+' · '+fmt(farm.remainingGrams(d,lot.id))+' g disponibles · $ '+fmt(lot.price)+'/kg'));
+    if(!stockList.childElementCount)emptyLine(stockList,'Ingresá el primer lote para registrar consumos.');
+  }
+  function usagePanel(d,j){
+    const detail=node('details');detail.append(node('summary','Consumo de esta ficha'));
+    for(const use of (d.usage||[]).filter(item=>item.job===j.id)){
+      const lot=d.lots.find(item=>item.id===use.lot);
+      if(lot)detail.append(node('p',lot.name+' · '+fmt(use.grams)+' g ('+use.basis+') · $ '+fmt(use.grams*lot.price/1000),'hint'));
+    }
+    const available=(d.lots||[]).filter(lot=>farm.remainingGrams(d,lot.id)>0);
+    if(!available.length){detail.append(node('p','Cargá un lote con stock en Filamento y costos.','hint'));return detail;}
+    const form=node('form',null,'farm-actions'),select=node('select',null,'sel'),basis=node('select',null,'sel');
+    select.setAttribute('aria-label','Lote consumido');basis.setAttribute('aria-label','Origen del consumo');
+    for(const lot of available)select.append(option(lot.id,lot.name));
+    basis.append(option('pesado','Pesado en balanza'),option('estimado','Estimado'));
+    const weight=numericField('Gramos consumidos',.01,.01);
+    form.append(select,weight.wrap,basis,node('button','Registrar consumo','btn sm'));
+    form.onsubmit=e=>{e.preventDefault();write(next=>farm.consumeMaterial(next,j.id,select.value,weight.input.valueAsNumber,basis.value,new Date().toISOString()),'Consumo registrado.');};
+    detail.append(form);return detail;
+  }
+
   function renderReport(d) {
     const section = get('farmReport');
     const group = get('farmReportGroup').value;
@@ -189,11 +235,15 @@
     rows.replaceChildren();
     for (const job of d.jobs) {
       const key = job[group] || '';
-      const count = totals.get(key) || {done:0, cancelled:0, repeated:0, minutes:0};
+      const count = totals.get(key) || {done:0, cancelled:0, repeated:0, minutes:0, measured:0, estimated:0};
       count.done += Number(job.status === 'Terminada');
       count.cancelled += Number(job.status === 'Cancelada');
       count.repeated += Number(Boolean(job.repeatOf));
       count.minutes += farm.recordedMinutes(job);
+      for(const use of (d.usage||[]).filter(item=>item.job===job.id)){
+        const lot=d.lots.find(item=>item.id===use.lot);
+        if(lot)count[use.basis==='pesado'?'measured':'estimated']+=use.grams*lot.price/1000;
+      }
       totals.set(key, count);
     }
     const names = group === 'machine'
@@ -203,7 +253,7 @@
       const row = node('li');
       row.append(node('strong', names.get(key) || key || (group === 'machine' ? 'Sin máquina' : 'Sin pedido')),
         node('span', count.done+' terminadas · '+count.cancelled+' canceladas · '+count.repeated+' reimpresiones'),
-        node('span',fmt(count.minutes)+' min registrados en tramos cerrados','hint'));
+        node('span',fmt(count.minutes)+' min registrados en tramos cerrados','hint'),node('span','Material pesado $ '+fmt(count.measured)+' · estimado $ '+fmt(count.estimated),'hint'));
       rows.append(row);
     }
     if (!totals.size) emptyLine(rows,'Los resultados aparecen al agregar fichas a la cola.');
@@ -227,14 +277,19 @@
     const link=node('a',text,'btn sm');
     link.href=href;link.target='_blank';link.rel='noopener noreferrer';monitorLinks.append(link);
   }
-  get('farmPanelQueue').prepend(monitorLinks,report);
+  const queueFilter=node('div',null,'farm-actions');
+  const searchLabel=node('label','Buscar en la cola'),search=node('input');search.type='search';search.placeholder='Pieza, material o cliente';searchLabel.append(search);
+  const stateLabel=node('label','Estado'),stateSelect=node('select',null,'sel');stateLabel.append(stateSelect);
+  for(const value of ['Todos','En cola','Imprimiendo','Terminada','Cancelada'])stateSelect.append(option(value,value));
+  search.oninput=render;stateSelect.onchange=render;queueFilter.append(searchLabel,stateLabel);
+  get('farmPanelQueue').prepend(monitorLinks,report,stock,queueFilter);
 
   function render() {
     const d=read(openedKey);renderBrand(d);
     get('farmExport').disabled=get('farmImport').disabled=!openedKey;
     get('farmEnabled').checked=d.enabled;get('farmEnabled').disabled=!openedKey;
     get('farmContent').hidden=!d.enabled;get('farmIntro').hidden=d.enabled;
-    refresh();if(!d.enabled)return;renderOrders();renderReport(d);
+    refresh();if(!d.enabled)return;renderOrders();renderReport(d);renderStock(d);
     get('farmMachineCount').textContent=d.machines.length;
     get('farmQueueCount').textContent=d.jobs.filter(j=>j.status==='En cola').length;
     get('farmRunningCount').textContent=d.jobs.filter(j=>j.status==='Imprimiendo').length;
@@ -256,7 +311,10 @@
       row.append(actions);machines.append(row);
     });
     const orders=workspace.orders(), ordersById=new Map(orders.map(o=>[o.id,o]));
-    const ordered=[...d.jobs].sort((a,b)=>Number(!farm.active(a))-Number(!farm.active(b))|| (ordersById.get(a.order)?.due||'9999').localeCompare(ordersById.get(b.order)?.due||'9999'));
+    const query=search.value.trim().toLocaleLowerCase('es');
+    const filtered=d.jobs.filter(j=>(stateSelect.value==='Todos'||j.status===stateSelect.value)&&[j.name,j.material,ordersById.get(j.order)?.client].join(' ').toLocaleLowerCase('es').includes(query));
+    if(d.jobs.length&&!filtered.length)emptyLine(jobs,'No hay fichas que coincidan con la búsqueda.');
+    const ordered=filtered.sort((a,b)=>Number(!farm.active(a))-Number(!farm.active(b))||Number(b.status==='En cola'&&b.urgent===true)-Number(a.status==='En cola'&&a.urgent===true)|| (ordersById.get(a.order)?.due||'9999').localeCompare(ordersById.get(b.order)?.due||'9999'));
     ordered.forEach(j=>{
       const row=node('li'), actions=node('div',null,'farm-actions'), order=ordersById.get(j.order), issue=farm.orderIssue(j.order,orders);
       row.append(rowTitle(j.name,j.status,j.status==='Cancelada'?'cancelled':j.status==='Terminada'?'done':j.status==='Imprimiendo'?'active':'wait'));
@@ -292,6 +350,8 @@
       const machineLabel=node('label','Asignar impresora');machineLabel.append(assign);
       const statusLabel=node('label','Estado del trabajo');statusLabel.append(status);
       actions.append(machineLabel,statusLabel);
+      if(j.status==='En cola')actions.append(button(j.urgent?'Quitar prioridad':'Priorizar ficha',()=>write(next=>{const task=next.jobs.find(item=>item.id===j.id);if(task?.status==='En cola')task.urgent=!task.urgent;},'Prioridad guardada.')));
+      if(j.urgent&&j.status==='En cola')row.append(node('span','Prioridad alta','farm-warning'));
       if(j.status==='En cola')actions.append(button('Editar ficha',()=>editJob(j)));
       if(farm.active(j)){
         if(cancelJob===j.id){
@@ -324,7 +384,7 @@
         history.append(node('p',when+' · '+event.status+' · '+(machineNames.get(event.machine)||event.machine||'Sin máquina')+(event.order?' · Pedido '+event.order:''),'hint'));
       }
       if (!j.history?.length) history.append(node('p','Sin eventos registrados para esta ficha.','hint'));
-      row.append(actions,history);jobs.append(row);
+      row.append(actions,history,usagePanel(d,j));jobs.append(row);
       if(farm.active(j)&&!choices.length&&!j.machine)row.append(node('span','Para asignarla, necesitás una máquina habilitada: '+j.model+' con boquilla de '+fmt(j.nozzle)+' mm.','hint'));
     });
   }
