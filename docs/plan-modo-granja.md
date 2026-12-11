@@ -26,3 +26,7 @@ El televisor prioriza alertas, máquina y tiempo restante. El detalle de ficha m
 Para telemetría: modelo y firmware de una impresora de prueba, una computadora autorizada en su red, un trabajo corto y una persona presente en el taller. Ingresar credenciales en el conector local. Para persistencia compartida: elegir dónde alojar la base, quién administra las copias y cuánto historial retener. Para costos: precios por kilo, criterio de costo por hora y reglas para imputar desperdicio. Para cámaras y laminado: medir carga real antes de contratar cómputo o almacenamiento.
 
 Referencias funcionales: [Printago Features](https://printago.io/features) y [Bambu Farm Manager](https://wiki.bambulab.com/en/software/bambu-farm-manager).
+
+## Referencias de diseño y operación
+
+Consultar el [catálogo de guías y capturas](referencias-modo-granja.md) al diseñar cada etapa y preparar sus pruebas en el taller.
