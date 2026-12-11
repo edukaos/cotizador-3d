@@ -17,6 +17,10 @@ Con Node.js 24 o superior, abrí una terminal en esta carpeta y ejecutá `npm ru
 
 ## Alcance de esta entrega
 
-La pantalla web privada y el monitor local se abren por separado. El conector local consume el protocolo MQTT LAN de Bambu; la visualización en otros equipos, la vinculación automática con pedidos, los perfiles de otras marcas y el despliegue multiusuario requieren integración posterior. El historial manual del Cotizador sigue disponible en Cola. La verificación con una impresora física queda pendiente.
+La pantalla web privada y el monitor local se abren por separado. El conector local consume el protocolo MQTT LAN de Bambu; la visualización en otros equipos, la vinculación automática con pedidos, las pruebas de compatibilidad por modelo y el despliegue multiusuario requieren integración posterior. El historial manual del Cotizador sigue disponible en Cola. La verificación con una impresora física queda pendiente.
 
 Referencia de protocolo: [mensajes MQTT de Bambu](https://github.com/Doridian/OpenBambuAPI/blob/main/mqtt.md).
+
+## Máquinas con Moonraker u OctoPrint
+
+En el mismo archivo de configuración agregá entradas con id, name, type (moonraker u octoprint), url (dirección local completa del servidor) y, cuando corresponda, apiKeyEnv (nombre de la variable que contiene la clave). Usá la URL específica de la máquina. Estos conectores consultan el estado cada cinco segundos. Las funciones de pausa y reanudación utilizan la API del equipo. Hay pruebas de normalización con respuestas de ejemplo; queda pendiente validar la conexión a equipos físicos.
