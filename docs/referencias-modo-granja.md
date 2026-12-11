@@ -1,0 +1,208 @@
+# Referencias del Modo Granja
+
+Fuentes revisadas el 11 de diciembre de 2026. Este catálogo acompaña al [plan de trabajo](plan-modo-granja.md). Los enlaces apuntan a la documentación y a las capturas originales. Las funciones de referencia requieren validación independiente en Quirón.
+
+## Fuentes principales
+
+- [Documentación de Printago](https://docs.printago.io/docs)
+- [Índice actualizable de guías](https://docs.printago.io/llms.txt)
+- [Menú de funciones](https://printago.io/features)
+- [Bambu Farm Manager](https://wiki.bambulab.com/en/software/bambu-farm-manager)
+
+## Referencias visuales
+
+| Pantalla original | Qué evaluar en Quirón |
+|---|---|
+| [Máquinas conectadas](https://docs.printago.io/img/screenshot_000323.png) | Distinguir una conexión activa de una máquina configurada manualmente. |
+| [Importación de materiales AMS](https://docs.printago.io/img/materials/materials_import_from_ams.png) | Mostrar ranura, color y material antes de confirmar la asignación. |
+| [Ficha de pieza](https://docs.printago.io/img/parts/part_screen.png) | Mantener juntos archivo, vista previa y requisitos de producción. |
+| [Cola y filtros](https://docs.printago.io/assets/images/queue-queued-tab-e31478055b9604ae85c4c3cac3281074.png) | Explicar por qué espera un pedido y ofrecer una acción para resolverlo. |
+| [Informe de fallas](https://docs.printago.io/assets/images/reports-reliability-2665c2bee517e8903922d30bd1d33e02.png) | Pasar del motivo más frecuente a las impresiones afectadas. |
+| [Consumo de materiales](https://docs.printago.io/assets/images/reports-materials-3548f2c04526967975a31569afea9fe2.png) | Relacionar gramos y pesos con cada pedido y reimpresión. |
+| [Panel detallado](https://docs.printago.io/assets/images/dashboard-full-view-5eba97e216ba3a210374d359cecf5e95.png) | Dar prioridad a las alertas, dejando temperaturas y capas en el detalle. |
+| [Panel compacto](https://docs.printago.io/assets/images/dashboard-compact-view-b45885ac6f9217a8e604fce9ebc2dec9.png) | Comprobar que se pueda identificar una máquina detenida desde el televisor. |
+
+## Pruebas derivadas de las guías
+
+- Con una placa terminada y la pieza todavía sobre la cama, la cola debe esperar hasta que el operario confirme su retiro.
+- Si falta el perfil de un material para una combinación de impresora y boquilla, mostrar qué combinación bloquea el pedido.
+- Cada reintento debe conservar sus eventos, sus tiempos y sus consumos. Desde un total del reporte se debe poder llegar a las fichas que lo componen.
+- Identificar el origen de cada registro: operario, impresora o prueba simulada. Excluir pruebas simuladas de los costos reales del taller.
+
+## Índice de guías por tema
+
+Este índice sirve para localizar la guía pertinente en cada etapa. La inclusión de un enlace no implica una implementación ni una prueba de la función.
+
+### Getting Started
+
+- [Quick Start Guide](https://docs.printago.io/docs)
+
+### Overview
+
+- [What is Printago?](https://docs.printago.io/docs/overview/what-is-printago)
+- [Key Concepts](https://docs.printago.io/docs/overview/key-concepts)
+- [Dashboard](https://docs.printago.io/docs/overview/dashboard)
+- [Reports](https://docs.printago.io/docs/overview/reports)
+
+### Connecting Printers
+
+- [LAN Client (Fuse)](https://docs.printago.io/docs/connecting-printers/printago-fuse)
+- [Anycubic Integration](https://docs.printago.io/docs/connecting-printers/anycubic)
+- [Bambu Lab Integration](https://docs.printago.io/docs/connecting-printers/bambu-lab-integration)
+- [Creality Integration](https://docs.printago.io/docs/connecting-printers/creality)
+- [Elegoo Integration](https://docs.printago.io/docs/connecting-printers/elegoo)
+- [Flashforge Integration](https://docs.printago.io/docs/connecting-printers/flashforge)
+- [Formlabs Integration](https://docs.printago.io/docs/connecting-printers/formlabs)
+- [Klipper Integration](https://docs.printago.io/docs/connecting-printers/klipper-integration)
+- [OctoPrint Integration](https://docs.printago.io/docs/connecting-printers/octoprint)
+- [Prusa Integration](https://docs.printago.io/docs/connecting-printers/prusa-link)
+- [Snapmaker Integration](https://docs.printago.io/docs/connecting-printers/snapmaker)
+- [Virtual Printers](https://docs.printago.io/docs/connecting-printers/virtual-printers)
+- [Help Us Support Your Printer](https://docs.printago.io/docs/connecting-printers/help-us-support-your-printer)
+
+### Parts & Files
+
+- [Part Management](https://docs.printago.io/docs/parts/part-management)
+- [Part Versions](https://docs.printago.io/docs/parts/part-versions)
+- [Part Thumbnails](https://docs.printago.io/docs/parts/part-thumbnails)
+- [STL and STEP Parts](https://docs.printago.io/docs/parts/stl-step-parts)
+- [3MF Project Files](https://docs.printago.io/docs/parts/3mf-project-files)
+- [Text Placeholders](https://docs.printago.io/docs/parts/text-placeholders)
+- [Assets](https://docs.printago.io/docs/parts/assets)
+- [Gcode.3mf Files](https://docs.printago.io/docs/parts/gcode-3mf-files)
+- [About OpenSCAD](https://docs.printago.io/docs/parts/openscad/openscad-intro)
+- [OpenSCAD Parts](https://docs.printago.io/docs/parts/openscad/openscad-parts)
+- [ColorSCAD](https://docs.printago.io/docs/parts/openscad/colorscad)
+- [OpenSCAD Libraries](https://docs.printago.io/docs/parts/openscad/libraries)
+- [CadQuery & build123d Parts](https://docs.printago.io/docs/parts/cadquery/cadquery-intro)
+- [CadQuery & build123d Libraries](https://docs.printago.io/docs/parts/cadquery/libraries)
+
+### Printing
+
+- [Printing Parts](https://docs.printago.io/docs/printing/printing-parts)
+- [Print Queue](https://docs.printago.io/docs/printing/print-queue)
+- [Print Now](https://docs.printago.io/docs/printing/print-now)
+- [Materials](https://docs.printago.io/docs/printing/materials/materials)
+- [Material Matching](https://docs.printago.io/docs/printing/materials/material-matching)
+- [Filament Inventory](https://docs.printago.io/docs/printing/materials/filament-inventory)
+- [Material Usage Tracking](https://docs.printago.io/docs/printing/materials/material-usage)
+- [Slicer Profiles](https://docs.printago.io/docs/printing/slicer-profiles)
+- [How Slicing Works](https://docs.printago.io/docs/printing/how-slicing-works)
+- [Cloud Slicer](https://docs.printago.io/docs/printing/cloud-slicer)
+- [Importing Profiles Manually](https://docs.printago.io/docs/printing/import-profiles)
+- [Printer Management](https://docs.printago.io/docs/printing/printer-management/printer-management)
+- [Printer Control Panel](https://docs.printago.io/docs/printing/printer-management/printer-control-panel)
+- [Printer Tags](https://docs.printago.io/docs/printing/printer-management/printer-tags)
+- [Camera Streaming](https://docs.printago.io/docs/printing/printer-management/camera-streaming)
+- [AI Failure Detection](https://docs.printago.io/docs/printing/printer-management/ai-failure-detection)
+- [Print History & Telemetry](https://docs.printago.io/docs/printing/print-history)
+- [GCODE Macros](https://docs.printago.io/docs/printing/gcode-macros)
+- [Staggered Start](https://docs.printago.io/docs/printing/staggered-start)
+- [Routing Rules](https://docs.printago.io/docs/printing/routing-rules)
+- [FabMatic Continuous Printing](https://docs.printago.io/docs/printing/fabmatic-continuous-printing)
+- [Plate Merging](https://docs.printago.io/docs/printing/plate-merging)
+- [Plate Tags](https://docs.printago.io/docs/printing/plate-tags)
+- [QR Workflows](https://docs.printago.io/docs/printing/qr-workflows)
+- [Maintenance Tracker](https://docs.printago.io/docs/printing/maintenance-tracker)
+
+### Printago Studio
+
+- [Printago Studio](https://docs.printago.io/docs/printing/studio/studio)
+- [Assistant](https://docs.printago.io/docs/printing/studio/assistant)
+- [Preparing a Plate](https://docs.printago.io/docs/printing/studio/preparing-plates)
+- [Text](https://docs.printago.io/docs/printing/studio/text)
+- [Hardware Features](https://docs.printago.io/docs/printing/studio/features)
+- [Resizing](https://docs.printago.io/docs/printing/studio/resizing)
+- [Slicing and Preview](https://docs.printago.io/docs/printing/studio/slicing-and-preview)
+- [OpenSCAD Parts](https://docs.printago.io/docs/printing/studio/openscad-parts)
+- [Viewing Sliced Files](https://docs.printago.io/docs/printing/studio/sliced-files)
+- [Adding to the Queue and Saving](https://docs.printago.io/docs/printing/studio/queue-and-save)
+- [Keyboard Shortcuts and Search](https://docs.printago.io/docs/printing/studio/shortcuts)
+
+### Commerce
+
+- [SKU Management](https://docs.printago.io/docs/commerce/sku-management)
+- [SKU Variants](https://docs.printago.io/docs/commerce/sku-variants)
+- [Matching Orders to Variants](https://docs.printago.io/docs/commerce/sku-variant-matching)
+- [Variant Examples](https://docs.printago.io/docs/commerce/sku-variant-examples)
+- [Sequences (Serial Numbers)](https://docs.printago.io/docs/commerce/sequences)
+- [Printing SKUs](https://docs.printago.io/docs/commerce/printing-skus)
+- [Orders](https://docs.printago.io/docs/commerce/orders)
+
+### Mobile App
+
+- [Printago Mobile App](https://docs.printago.io/docs/mobile-app/overview)
+- [Using the Mobile App](https://docs.printago.io/docs/mobile-app/using-the-app)
+- [Push Notifications](https://docs.printago.io/docs/mobile-app/notifications)
+- [Using the App on a Tablet](https://docs.printago.io/docs/mobile-app/tablet)
+
+### Integrations
+
+- [Etsy](https://docs.printago.io/docs/integrations/etsy)
+- [Shopify](https://docs.printago.io/docs/integrations/shopify)
+- [eBay](https://docs.printago.io/docs/integrations/ebay)
+- [WooCommerce](https://docs.printago.io/docs/integrations/woocommerce)
+- [TikTok Shop](https://docs.printago.io/docs/integrations/tiktok-shop)
+- [ShipStation](https://docs.printago.io/docs/integrations/shipstation)
+- [Shippo](https://docs.printago.io/docs/integrations/shippo)
+- [Wix](https://docs.printago.io/docs/integrations/wix)
+- [Amazon](https://docs.printago.io/docs/integrations/amazon)
+- [OneDrive](https://docs.printago.io/docs/integrations/onedrive)
+- [Spoolman](https://docs.printago.io/docs/integrations/spoolman)
+
+### Addons
+
+- [Addons](https://docs.printago.io/docs/addons/overview)
+- [Classwork](https://docs.printago.io/docs/addons/classwork)
+- [Cost Catalog](https://docs.printago.io/docs/addons/cost-catalog)
+
+### Education
+
+- [Setting Up Printago for Education](https://docs.printago.io/docs/education/getting-started)
+
+### Tools & Workflows
+
+- [Hot Drop File Upload](https://docs.printago.io/docs/tools/hot-drop-file-upload)
+- [Folder Watching](https://docs.printago.io/docs/tools/folder-watching)
+- [Bulk Actions](https://docs.printago.io/docs/tools/bulk-actions)
+- [Part and SKU Folders](https://docs.printago.io/docs/tools/folders)
+- [Global Search](https://docs.printago.io/docs/tools/global-search)
+- [Keyboard Shortcuts](https://docs.printago.io/docs/tools/keyboard-shortcuts)
+- [Notifications](https://docs.printago.io/docs/tools/notifications)
+- [Installing Printago](https://docs.printago.io/docs/tools/pwa-install)
+
+### Organization
+
+- [User Management](https://docs.printago.io/docs/organization/user-management)
+- [Roles & Permissions List](https://docs.printago.io/docs/organization/permissions)
+- [Audit Log](https://docs.printago.io/docs/organization/audit-log)
+- [Deleting Your Account](https://docs.printago.io/docs/organization/delete-account)
+
+### API
+
+- [API Keys](https://docs.printago.io/docs/api/keys)
+- [Authentication & Quotas](https://docs.printago.io/docs/api/authentication-and-quotas)
+- [Examples](https://docs.printago.io/docs/api/examples)
+- [Developers Site](https://docs.printago.io/docs/api/developers-site)
+- [Printago CLI](https://docs.printago.io/docs/api/cli)
+- [AI Agents & Skills](https://docs.printago.io/docs/api/ai-agents)
+- [MCP Server](https://docs.printago.io/docs/api/mcp)
+
+### Settings
+
+- [Account Settings](https://docs.printago.io/docs/settings/account-settings)
+- [General Settings](https://docs.printago.io/docs/settings/general-settings)
+- [Custom Fields](https://docs.printago.io/docs/settings/custom-fields)
+- [Subscription Management](https://docs.printago.io/docs/settings/subscription-management)
+
+### Troubleshooting
+
+- [Troubleshooting](https://docs.printago.io/docs/troubleshooting/common-issues)
+
+### Support
+
+- [Help & Support](https://docs.printago.io/docs/support)
+
+### Optional
+
+- [Docs map](https://docs.printago.io/docs_map.md)
