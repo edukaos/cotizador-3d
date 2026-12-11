@@ -25,3 +25,12 @@ test('MQTT parcial, desconexión, reconexión y conservación de eventos',()=>{
     reopened.db.close();
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+import {normalizeMoonraker,normalizeOctoprint} from './impresoras-http.mjs';
+test('normaliza lecturas de Moonraker y OctoPrint y conserva métricas ausentes',()=>{
+  assert.equal(normalizeMoonraker({result:{status:{print_stats:{state:'printing',filename:'tanda.gcode'},virtual_sdcard:{progress:.43}}}}).mc_percent,43);
+  const paused=normalizeOctoprint({state:'Paused',job:{file:{name:'A'}},progress:{completion:15,printTimeLeft:121}});
+  assert.equal(paused.mc_remaining_time,3);assert.equal(paused.gcode_state,'PAUSE');
+  assert.equal(normalizeOctoprint({state:'Operational'}).mc_remaining_time,null);
+  assert.throws(()=>normalizeOctoprint({state:'Offline'}));assert.throws(()=>normalizeMoonraker({}));
+});
