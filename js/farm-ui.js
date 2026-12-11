@@ -222,7 +222,12 @@
   const reportRows = node('ul',null,'farm-list');
   reportRows.id = 'farmReportRows';
   report.append(groupLabel,node('p','Tiempos según los cambios registrados por el operario. Las fichas anteriores conservan sus resultados sin reconstruir horarios.','hint'),reportRows);
-  get('farmPanelQueue').prepend(report);
+  const monitorLinks = node('div',null,'farm-actions');
+  for (const [text,href] of [['Ver monitor de ejemplo','conector-granja/monitor.html?ejemplo'],['Abrir conector local','http://127.0.0.1:49321']]) {
+    const link=node('a',text,'btn sm');
+    link.href=href;link.target='_blank';link.rel='noopener noreferrer';monitorLinks.append(link);
+  }
+  get('farmPanelQueue').prepend(monitorLinks,report);
 
   function render() {
     const d=read(openedKey);renderBrand(d);
