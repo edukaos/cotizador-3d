@@ -59,10 +59,15 @@
     get('farmName').focus();get('farmName').select();
   }
   function fmt(x){return Number(x).toLocaleString('es-AR',{maximumFractionDigits:2});}
-  function write(change,msg='') {
+  function write(change,msg='',track=true) {
     if (!openedKey || key()!==openedKey) {if(dialog.open)dialog.close();refresh();return;}
     const d=read(openedKey);
-    try {change(d);localStorage.setItem(openedKey,JSON.stringify(d));}
+    try {
+      const before = d.jobs.map(job => ({...job}));
+      change(d);
+      if (track) farm.recordChanges(before, d.jobs, new Date().toISOString());
+      localStorage.setItem(openedKey,JSON.stringify(d));
+    }
     catch (e) { feedback(e instanceof RangeError ? e.message : 'No se pudo guardar. No se aplicó el cambio.');render();return; }
     render();feedback(msg);return true;
   }
@@ -171,17 +176,60 @@
     if(write(d=>{
       if(JSON.stringify(d)!==selected.previous)throw new RangeError('Los datos cambiaron. Volvé a elegir la copia antes de restaurarla.');
       Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,selected.copy);
-    },'Copia restaurada. Los pedidos y pagos del Cotizador no cambiaron.')){
+    },'Copia restaurada. Los pedidos y pagos del Cotizador no cambiaron.',false)){
       resetRestore();resetJob();resetMachineForm();switchTab('Machines',true);
     } else {resetRestore();get('farmImport').focus();}
   };
   get('farmEditCancel').onclick=()=>{resetJob();switchTab('Queue',true);feedback('No se guardaron cambios en la ficha.');};
+  function renderReport(d) {
+    const section = get('farmReport');
+    const group = get('farmReportGroup').value;
+    const rows = get('farmReportRows');
+    const totals = new Map();
+    rows.replaceChildren();
+    for (const job of d.jobs) {
+      const key = job[group] || '';
+      const count = totals.get(key) || {done:0, cancelled:0, repeated:0, minutes:0};
+      count.done += Number(job.status === 'Terminada');
+      count.cancelled += Number(job.status === 'Cancelada');
+      count.repeated += Number(Boolean(job.repeatOf));
+      count.minutes += farm.recordedMinutes(job);
+      totals.set(key, count);
+    }
+    const names = group === 'machine'
+      ? new Map(d.machines.map(m => [m.id, m.name]))
+      : new Map(workspace.orders().map(o => [o.id, o.client + ' · ' + o.id]));
+    for (const [key, count] of totals) {
+      const row = node('li');
+      row.append(node('strong', names.get(key) || key || (group === 'machine' ? 'Sin máquina' : 'Sin pedido')),
+        node('span', count.done+' terminadas · '+count.cancelled+' canceladas · '+count.repeated+' reimpresiones'),
+        node('span',fmt(count.minutes)+' min registrados en tramos cerrados','hint'));
+      rows.append(row);
+    }
+    if (!totals.size) emptyLine(rows,'Los resultados aparecen al agregar fichas a la cola.');
+    section.hidden = !d.enabled;
+  }
+
+  const report = node('details');
+  report.id = 'farmReport';
+  report.append(node('summary','Estadísticas de producción'));
+  const groupLabel = node('label','Agrupar por ');
+  const groupSelect = node('select',null,'sel');
+  groupSelect.id = 'farmReportGroup';
+  groupSelect.append(option('machine','Impresora'),option('order','Pedido'));
+  groupSelect.onchange = () => renderReport(read(openedKey));
+  groupLabel.append(groupSelect);
+  const reportRows = node('ul',null,'farm-list');
+  reportRows.id = 'farmReportRows';
+  report.append(groupLabel,node('p','Tiempos según los cambios registrados por el operario. Las fichas anteriores conservan sus resultados sin reconstruir horarios.','hint'),reportRows);
+  get('farmPanelQueue').prepend(report);
+
   function render() {
     const d=read(openedKey);renderBrand(d);
     get('farmExport').disabled=get('farmImport').disabled=!openedKey;
     get('farmEnabled').checked=d.enabled;get('farmEnabled').disabled=!openedKey;
     get('farmContent').hidden=!d.enabled;get('farmIntro').hidden=d.enabled;
-    refresh();if(!d.enabled)return;renderOrders();
+    refresh();if(!d.enabled)return;renderOrders();renderReport(d);
     get('farmMachineCount').textContent=d.machines.length;
     get('farmQueueCount').textContent=d.jobs.filter(j=>j.status==='En cola').length;
     get('farmRunningCount').textContent=d.jobs.filter(j=>j.status==='Imprimiendo').length;
@@ -263,7 +311,15 @@
           next.jobs.push({...task,id:id(),name:task.name.slice(0,105)+' · copia',machine:'',status:'En cola',repeatOf:task.id});
         },'Se creó una ficha nueva sin asignar. El historial se conservó.'))get('farmTabQueue').focus();
       }));
-      row.append(actions);jobs.append(row);
+      const history = node('details');
+      history.append(node('summary','Historial de la ficha'));
+      const machineNames = new Map(d.machines.map(m => [m.id, m.name]));
+      for (const event of j.history || []) {
+        const when = new Date(event.at).toLocaleString('es-AR');
+        history.append(node('p',when+' · '+event.status+' · '+(machineNames.get(event.machine)||event.machine||'Sin máquina')+(event.order?' · Pedido '+event.order:''),'hint'));
+      }
+      if (!j.history?.length) history.append(node('p','Sin eventos registrados para esta ficha.','hint'));
+      row.append(actions,history);jobs.append(row);
       if(farm.active(j)&&!choices.length&&!j.machine)row.append(node('span','Para asignarla, necesitás una máquina habilitada: '+j.model+' con boquilla de '+fmt(j.nozzle)+' mm.','hint'));
     });
   }
