@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 
-const states = {RUNNING:'Imprimiendo', PREPARE:'Preparando', PAUSE:'En pausa', FINISH:'Terminada', FAILED:'Fallida', IDLE:'Libre'};
+const states = {RUNNING:'Imprimiendo', PREPARE:'Preparando', PAUSE:'En pausa', FINISH:'Terminada', FAILED:'Fallida', CANCELLED:'Cancelada', IDLE:'Libre'};
 export const staleMs = 90000;
 function number(value, max) {
   if (value === null || value === '' || !Number.isFinite(Number(value))) return null;
