@@ -101,6 +101,22 @@
     return minutes;
   }
 
+  function remainingGrams(data, lotId) {
+    const lot = (data.lots || []).find(item => item.id === lotId);
+    if (!lot) return 0;
+    const used = (data.usage || []).filter(item => item.lot === lotId).reduce((sum,item) => sum+item.grams,0);
+    return Math.round((lot.grams-used)*100)/100;
+  }
+
+  function consumeMaterial(data, jobId, lotId, grams, basis, at) {
+    const job=data.jobs.find(item => item.id===jobId);
+    const lot=(data.lots || []).find(item => item.id===lotId);
+    if(!job || !lot || !['pesado','estimado'].includes(basis) || !Number.isFinite(grams) || grams<0.01 ||
+        grams>remainingGrams(data,lotId)) throw new RangeError('Revisá la ficha, el lote y los gramos disponibles.');
+    data.usage ||= [];
+    data.usage.push({job:jobId,lot:lotId,grams,basis,at});
+  }
+
   function fromBackup(raw) {
     const fail=()=>{throw new RangeError('La copia de Granja no es válida o no es compatible. No se cambió ningún dato.');};
     const parsed=JSON.parse(raw), d=parsed?.data;
@@ -127,6 +143,7 @@
             machine: str(event.machine,120), order: str(event.order,160)};
         });
       }
+      if(j.urgent!==undefined){if(typeof j.urgent!=='boolean')fail();task.urgent=j.urgent;}
       if(j.repeatOf!==undefined)task.repeatOf=str(j.repeatOf,120,true);
       if(task.machine&&!machines.some(m=>m.id===task.machine))fail();
       if(task.status==='Imprimiendo'){
@@ -137,13 +154,28 @@
       return task;
     });
     const clean={enabled:d.enabled,machines,jobs};
+    if (d.lots !== undefined) {
+      if (!Array.isArray(d.lots)) fail();
+      clean.lots = d.lots.map(lot => {
+        if (!lot) fail();
+        return {id:unique(lot.id),name:str(lot.name,100,true),grams:num(lot.grams,.01,1000000),price:num(lot.price,0,1000000000)};
+      });
+    }
+    if (d.usage !== undefined) {
+      if (!Array.isArray(d.usage)) fail();
+      clean.usage=[];
+      for(const use of d.usage) {
+        if(!use || typeof use.at!=='string' || !Number.isFinite(Date.parse(use.at))) fail();
+        consumeMaterial(clean,use.job,use.lot,use.grams,use.basis,new Date(use.at).toISOString());
+      }
+    }
     if(d.logo!==undefined){
       if(typeof d.logo!=='string'||d.logo.length>=300000||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.logo))fail();
       clean.logo=d.logo;
     }
     return clean;
   }
-  const api = {recordChanges,recordedMinutes,nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
+  const api = {remainingGrams,consumeMaterial,recordChanges,recordedMinutes,nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
   if (typeof module !== 'undefined') module.exports=api;
   else root.CotizadorFarm=api;
 })(typeof window !== 'undefined' ? window : globalThis);
