@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 const states = {RUNNING:'Imprimiendo', PREPARE:'Preparando', PAUSE:'En pausa', FINISH:'Terminada', FAILED:'Fallida', CANCELLED:'Cancelada', IDLE:'Libre'};
@@ -13,14 +14,23 @@ export class Monitor {
     this.machines = new Map(machines.map(m => [m.id,{id:m.id,name:m.name,online:false,seen:null,state:'Sin datos'}]));
     this.db = new DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, machine TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL, job TEXT); CREATE INDEX IF NOT EXISTS machine_events ON events(machine,id)');
+    if(!this.db.prepare('PRAGMA table_info(events)').all().some(col=>col.name==='attempt')) this.db.exec('ALTER TABLE events ADD COLUMN attempt TEXT');
+    this.db.exec('CREATE INDEX IF NOT EXISTS attempt_events ON events(attempt,id)');
   }
-  event(m) {
-    this.db.prepare('INSERT INTO events(machine,at,state,job) VALUES(?,?,?,?)').run(m.id,this.clock(),m.state,m.job || '');
+  receipt(attempt) {
+    const events=this.db.prepare('SELECT at,state,job,machine FROM events WHERE attempt=? ORDER BY id').all(attempt);
+    if (!events.length) return null;
+    const last=events.at(-1);
+    if(!['Terminada','Fallida','Cancelada','Sin conexión'].includes(last.state))return null;
+    return {type:'quiron-intento-v1',attempt,machine:last.machine,name:events.find(e=>e.job)?.job||'',events:events.map(({at,state})=>({at,state}))};
+  }
+  event(m, at=this.clock()) {
+    this.db.prepare('INSERT INTO events(machine,at,state,job,attempt) VALUES(?,?,?,?,?)').run(m.id,at,m.state,m.job || '',m.attempt || null);
   }
   offline(id) {
     const m=this.machines.get(id);
     if (!m?.online) return;
-    m.online=false; m.state='Sin conexión'; this.event(m);
+    m.online=false; m.state='Sin conexión'; this.event(m,m.seen); delete m.attempt;
     for (const key of ['job','progress','eta','bed','nozzle','layer','layers']) delete m[key];
   }
   report(id, data) {
@@ -40,7 +50,11 @@ export class Monitor {
       for(const key of ['progress','eta','layer','layers']) delete m[key];
     }
     for(const [k,[key,max]] of Object.entries(fields)) if(k in data) m[key]=number(data[k],max);
-    if(!wasOnline || before!==m.state || previousJob!==m.job) this.event(m);
+    const active=['Imprimiendo','En pausa','Preparando'];
+    if (active.includes(m.state) && (!active.includes(before) || !m.attempt || (previousJob && m.job && previousJob!==m.job))) m.attempt=randomUUID();
+    if(!active.includes(m.state) && !['Terminada','Fallida','Cancelada'].includes(m.state)) delete m.attempt;
+    if(!wasOnline || before!==m.state || previousJob!==m.job) this.event(m,now);
+    if(['Terminada','Fallida','Cancelada'].includes(m.state)) delete m.attempt;
   }
   snapshot() {
     for (const m of this.machines.values()) if(m.online && this.clock()-m.seen>staleMs) this.offline(m.id);
