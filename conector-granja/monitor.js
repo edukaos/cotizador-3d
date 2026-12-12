@@ -7,7 +7,22 @@ function category(m){
   if(!m.online||['Fallida','En pausa','Sin datos'].includes(m.state)) return 'attention';
   return m.state==='Imprimiendo'?'active':'other';
 }
+function showMachine(machine){
+  const detail=get('liveDetail');
+  detail.dataset.id=machine.id;
+  get('machineTitle').textContent=machine.name;
+  get('liveStatus').textContent=[machine.state,machine.job].filter(Boolean).join(' · ');
+  get('liveCamera').replaceChildren();
+  detail.showModal();
+  window.CamaraGranja?.mount(get('liveCamera'),machine,data.demo);
+}
 function render(){
+  const detail=get('liveDetail');
+  if(detail?.open){
+    const machine=data.machines.find(m=>m.id===detail.dataset.id);
+    if(!machine?.online)window.CamaraGranja?.stop();
+    get('liveStatus').textContent=machine?[machine.state,machine.job].filter(Boolean).join(' · '):'Sin conexión';
+  }
   const search=get('search').value.toLocaleLowerCase('es').trim();
   const shown=data.machines.filter(m=>(view==='all'||category(m)===view)&&(m.name+' '+(m.job||'')).toLocaleLowerCase('es').includes(search));
   const oldOpen=new Set([...get('cards').querySelectorAll('details[open]')].map(el=>el.dataset.id));
@@ -22,7 +37,7 @@ function render(){
     }
     if(Number.isFinite(m.eta))card.append(create('span',m.eta+' min restantes','meta'));
     const d=document.createElement('details');d.dataset.id=m.id;d.open=oldOpen.has(m.id);
-    d.append(create('summary','Detalle de máquina'));
+    d.append(create('summary','Temperaturas y controles'));
     for(const [label,key,unit] of [['Boquilla','nozzle',' °C'],['Cama','bed',' °C'],['Capa','layer',''],['Total de capas','layers','']]){
       if(Number.isFinite(m[key])) d.append(create('p',label+' · '+m[key]+unit,'meta'));
     }
@@ -35,6 +50,11 @@ function render(){
         try{const r=await fetch('/api/accion/'+(pause?'pause':'resume')+'/'+encodeURIComponent(m.id),{method:'POST',headers:{'X-Quiron-Action':'operario'}});message=await r.text();}
         catch{message='No se pudo confirmar el envío.';}finally{pending=false;await refresh();}
       };d.append(button);
+    }
+    if(window.CamaraGranja && get('liveDetail')){
+      const expand=create('button','Ampliar máquina');
+      expand.onclick=()=>showMachine(m);
+      card.append(expand);
     }
     card.append(d);cards.append(card);
   }
