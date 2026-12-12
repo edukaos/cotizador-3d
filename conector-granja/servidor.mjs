@@ -1,3 +1,4 @@
+import {cameraService,supportsCamera} from './camara.mjs';
 import http from 'node:http';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
@@ -49,11 +50,18 @@ if(demo) {
 setInterval(()=>monitor.snapshot(),15000).unref();
 const port=Number(process.env.QUIRON_PORT||49321);
 const address='127.0.0.1:'+port;
-const files={'/':['monitor.html','text/html'],'/monitor.html':['monitor.html','text/html'],'/monitor.js':['monitor.js','text/javascript'],'/monitor.css':['monitor.css','text/css']};
+const streamCamera=cameraService(config);
+const files={'/granja/modulos/camara.js':['../granja/modulos/camara.js','text/javascript'],'/granja/css/camara.css':['../granja/css/camara.css','text/css'],'/':['monitor.html','text/html'],'/monitor.html':['monitor.html','text/html'],'/monitor.js':['monitor.js','text/javascript'],'/monitor.css':['monitor.css','text/css']};
 const server=http.createServer((req,res)=>{
   const send=(code,type,value)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(value);};
   if(req.headers.host!==address) return send(403,'text/plain','Origen desconocido');
-  if(req.method==='GET' && req.url==='/api/estado') return send(200,'application/json',JSON.stringify({...monitor.snapshot(),demo}));
+  const cameraRoute=/^\/api\/camara\/([A-Za-z0-9_-]+)$/.exec(req.url);
+  if(req.method==='GET' && cameraRoute) return streamCamera(req,res,cameraRoute[1]);
+  if(req.method==='GET' && req.url==='/api/estado'){
+    const snapshot=monitor.snapshot();
+    const machines=snapshot.machines.map(m=>({...m,camera:demo||supportsCamera(config.find(c=>c.id===m.id))}));
+    return send(200,'application/json',JSON.stringify({...snapshot,machines,demo}));
+  }
   const exportId=/^\/api\/intento\/([0-9a-f-]{36})$/.exec(req.url);
   if(req.method==='GET' && exportId){
     const receipt=monitor.receipt(exportId[1]);
