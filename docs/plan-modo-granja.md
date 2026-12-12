@@ -37,3 +37,25 @@ Consultar el [catálogo de guías y capturas](referencias-modo-granja.md) al dis
 - Pruebas de software: mensajes parciales, desconexión, reinicio, respaldo de lotes y consumos, consulta a dos servidores de prueba y envío de pausa y reanudación. Las órdenes de prueba se dirigieron exclusivamente a servicios de prueba.
 - Por validar en el taller: compatibilidad real por modelo y firmware, certificados LAN, acceso MQTT, respuesta a órdenes, lectura de trabajos externos y visibilidad del panel en la pantalla elegida.
 - Pendientes de desarrollo: unir los eventos del conector con los pedidos, margen completo, AMS y alertas específicas, biblioteca con versiones, asignación por reglas, placas compartidas, QR, cámaras, laminadores, automatizaciones y gestión multiusuario. La publicación privada del piloto sigue pendiente.
+
+## Decisiones de producto y aceptación visual · Sólidos
+
+- Priorizar escritorio y notebook. Aprovechar toda la ventana y ofrecer pantalla completa. Verificar 1024 × 600, 1280 × 720, 1366 × 768 y 1920 × 1080. La navegación puede plegarse. Los controles, textos y alertas deben seguir siendo legibles, sin desbordes laterales.
+- En celular, priorizar consulta de máquinas, alertas y cola. Reservar el trabajo de configuración, análisis y laminado para la computadora.
+- Diseño propio de Quirón. Tomar como referencia las capturas de Printago, la operación de Bambu Farm Manager, las [guías de Apple](https://developer.apple.com/design/human-interface-guidelines/design-principles) y la [navegación adaptable de Material](https://developer.android.com/develop/ui/views/layout/build-responsive-navigation). Simplificar los pasos de uso frecuente. Mostrar contexto y una acción principal clara.
+- Usar iconos consistentes, un texto por estado y color semántico. Destacar las alertas con un triángulo y causa legible. Usar imágenes o movimiento breve cuando expliquen progreso o confirmen una acción. Respetar la preferencia de movimiento reducido.
+- Demostrar primero el recorrido de las 25 funciones. Identificar los datos de ejemplo. Mantener separados diseño navegable, operaciones probadas con software y validación en una impresora física. Las pruebas finales de hardware las realizará Eduardo en el taller.
+- Separar HTML, CSS, imágenes y JavaScript en el repositorio. Registrar los módulos por separado y probar que desconectar uno permita utilizar los demás. Las entregas portátiles se generan a partir de esos archivos.
+- Registrar cambios en la rama de Granja, verificar qué versión está publicada y proporcionar acceso a la vista que se está evaluando. La revisión final de seguridad debe cubrir aislamiento por taller, roles, datos de clientes, credenciales, órdenes a máquinas, conexiones locales y remotas, archivos y respaldos, dependencias y recuperación tras fallos. Registrar hallazgos, correcciones y pruebas antes de habilitar producción.
+
+### Prioridades para las 25 funciones
+
+| Orden | Funciones de referencia | Objetivo del bloque |
+|---|---|---|
+| 1 · Operación | Panel, control de flota, cola inteligente, materiales, inventario, biblioteca, reglas de asignación | Resolver una alerta y seguir el pedido hasta su costo. Incluir estadísticas por intento, máquina y pedido. |
+| 2 · Taller | Impresión continua, placas compartidas, celular, QR, detección de fallas y permisos | Evitar confusiones entre órdenes y validar acciones antes de automatizarlas. |
+| 3 · Catálogo | Modelos paramétricos, variantes, números de serie, tiendas | Convertir opciones de venta en piezas trazables. |
+| 4 · Preparación | Laminado en servidor, editor web, asistente, OrcaSlicer, Bambu Studio, comparación | Reproducir un trabajo y comparar tiempo, material y costo con los motores reales. |
+| 5 · Integraciones | API y asistentes MCP | Consultas y acciones con permisos acotados y registro de auditoría. |
+
+La prioridad de la implementación puede cambiar a partir de la evaluación del prototipo. La lista anterior describe el alcance acordado.
