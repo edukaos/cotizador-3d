@@ -13,7 +13,7 @@
   const materials=['PLA negro','PETG naranja','PLA menta','PETG azul'];
   const causes=['Pieza despegada','Atasco','Filamento agotado','Falla de energía','Primera capa','Error de preparación'];
   const days=[],logs=[];
-  for(let d=29;d>=0;d--){
+  for(let d=Taller.session?-1:29;d>=0;d--){
     const date=day(d),elapsed=Math.floor(((d?day(d-1):now)-date)/60000);
     for(const m of model.machines){
       const lost=Math.min(elapsed,random(7)===0?random(68)+1:0);
@@ -45,7 +45,7 @@
     const elapsed=sum(calendar,'elapsed'),lost=sum(calendar,'lost'),off=sum(calendar,'off');
     const on=elapsed-lost-off,failed=sum(errors,'qty'),ok=sum(rows,'qty')-failed;
     const idle=on-minutes-pause;
-    return {count:rows.length,failed,ok,faults:errors.length,lost,off,on,idle,minutes,pause,
+    return {count:rows.length,failed,ok,faults:errors.length,lost,off,on,idle,...(Taller.session?{lost:null,off:null,on:null,idle:null}:{}),minutes,pause,
       repeat:rows.filter(l=>l.attempt>1).length,used:sum(rows,'used'),waste:sum(errors,'used'),
       efficiency:ok+failed?100*ok/(ok+failed):null,util:on>0&&idle>=0?100*minutes/on:null};
   }

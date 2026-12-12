@@ -1,9 +1,26 @@
 'use strict';
 window.Taller = (() => {
   const $ = selector => document.querySelector(selector);
+  const session=window.QuironSession;
+  const key='quiron.preferencias.2'+(location.hash==='#demo-administracion'?'.admin':'');
+  let preferences=session?.preferences||{};
+  if(!session)try{preferences=JSON.parse(localStorage.getItem(key))||{};}catch{}
+  const pref=(k,fallback,valid)=>valid.includes(preferences[k])?preferences[k]:fallback;
+  function remember(k,value){
+    preferences={...preferences,[k]:value};
+    if(session)return session.remember(k,value);
+    try{localStorage.setItem(key,JSON.stringify(preferences));}catch{toast('Preferencia válida solo en esta sesión.');}
+  }
+  function filters(labels,action){
+    const active=labels.filter(Boolean);
+    return active.length?'<div class="active-filters">'+icon('search')+'<b>Filtros activos</b><span>'+active.map(esc).join(' · ')+'</span>'+btn('Limpiar filtros',action,'','close')+'</div>':'';
+  }
   // Dos escenarios con datos ficticios. No confieren permisos en el servidor.
-  const demoAdmin=!document.documentElement.dataset.monitor&&location.hash==='#demo-administracion';
+  const demoAdmin=!session&&!document.documentElement.dataset.monitor&&location.hash==='#demo-administracion';
   const paths = {
+    settings:'M9.5 3 10 1.8h4L14.5 3l.6 1.6 2.3 1.3 1.9-.3 2 3.5-1.3 1.6v2.6l1.3 1.6-2 3.5-1.9-.3-2.3 1.3-.6 1.6-.5 1.2h-4L9.5 21l-.6-1.6-2.3-1.3-1.9.3-2-3.5L4 13.3v-2.6L2.7 9.1l2-3.5 1.9.3 2.3-1.3z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+    edit:'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
+
     bill:'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 7h6M9 11h6M9 15h3',
     home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     queue:'M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1',
@@ -53,21 +70,22 @@ window.Taller = (() => {
   }
   function directory(){
     const groups = new Set([...routes.values()].map(r=>r.group).filter(Boolean));
-    return title('Herramientas','Elegí una función para probar su recorrido. Los cambios duran hasta que recargás la demo.')+
+    return title('Herramientas',session?'Herramientas habilitadas para tu cuenta.':'Elegí una función para probar su recorrido. Los cambios duran hasta que recargás la demo.')+
       [...groups].map(group=>`<h2 style="margin:22px 0 12px">${group}</h2><div class="tools">${[...routes.values()].filter(r=>r.group===group).map(r=>`<button class="item" data-action="go:${r.id}">${symbol(r.ico)}<h3>${r.title}</h3><p>${r.description}</p></button>`).join('')}</div>`).join('');
   }
   function draw(){
     const route=routes.get(current);
     if(!route)return;
-    const shortcuts=['panel','alertas','cola','flota','stock','biblioteca','informes','empresas','facturacion','estudio','herramientas'];
+    const shortcuts=['panel','alertas','cola','flota','stock','biblioteca','informes','usuarios','operaciones','empresas','facturacion','estudio','herramientas'];
     const nav=shortcuts.filter(id=>routes.has(id));
     $('#nav').innerHTML=nav.map(id=>{
       const r=routes.get(id);
       const heading={panel:'Operación',stock:'Gestión',empresas:'Administración',estudio:'Preparación'}[id];
-      const active=id===current || (!nav.includes(current)&&id==='herramientas');
+      const active=id===current || (!nav.includes(current)&&current!=='configuracion'&&id==='herramientas');
       return `${heading?'<small>'+heading+'</small>':''}<button title="${r.title}" aria-label="${r.title}" class="${active?'current ':''}${['panel','alertas','cola'].includes(id)?'mobile':''}" data-action="go:${id}">${icon(r.ico)}<span>${r.title}</span></button>`;
     }).join('');
     $('#page').innerHTML=route.draw();
+    if($('#settings'))$('#settings').className=current==='configuracion'?'selected':'';
     document.title=route.title+' · Quirón 3D';
   }
   function go(id){
@@ -86,21 +104,22 @@ window.Taller = (() => {
   window.addEventListener('DOMContentLoaded',()=>{
     if(!document.documentElement.dataset.monitor)add('herramientas','Herramientas','gear','',directory);
     const root=document.documentElement;
-    if(!root.dataset.monitor)$('.trial').textContent=demoAdmin?'Demo · Administración':'Demo · Operación';
-    if(!root.dataset.monitor)window.addEventListener('hashchange',()=>{
+    if(!root.dataset.monitor&&!session)$('.trial').textContent=demoAdmin?'Demo · Administración':'Demo · Operación';
+    if(!root.dataset.monitor&&!session)window.addEventListener('hashchange',()=>{
       if((location.hash==='#demo-administracion')!==demoAdmin)location.reload();
     });
-    root.classList.toggle('mini',innerWidth<=1140);
-    $('#theme').innerHTML=icon('theme');$('#theme').onclick=()=>root.classList.toggle('light');
+    root.classList.toggle('mini',pref('mini',innerWidth<=1140,[true,false]));
+    root.classList.toggle('light',pref('light',false,[true,false]));
+    $('#theme').innerHTML=icon('theme');$('#theme').onclick=()=>remember('light',root.classList.toggle('light'));
     $('#full').innerHTML=icon('full');$('#full').onclick=async()=>{
       try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}
       catch{toast('Usá F11 para ver el panel en pantalla completa.');}
     };
     $('#collapse').innerHTML=icon('side')+'<span>Plegar menú</span>';
-    $('#collapse').onclick=()=>root.classList.toggle('mini');
-    const deepLink=()=>({'#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
+    $('#collapse').onclick=()=>remember('mini',root.classList.toggle('mini'));
+    const deepLink=()=>({'#configuracion':'configuracion','#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
     if(!root.dataset.monitor)window.addEventListener('hashchange',()=>{if(deepLink())go(deepLink());});
-    go(routes.has(deepLink())?deepLink():routes.has('panel')?'panel':'herramientas');
+    go(routes.has(deepLink())?deepLink():routes.has('panel')?'panel':routes.has('operaciones')?'operaciones':'herramientas');
   });
-  return {demoAdmin,$,add,on,btn,icon,symbol,row,title,modal,close,draw,go,field,cash,esc,toast,confirmDemo,routes};
+  return {session,pref,remember,filters,get current(){return current;},demoAdmin,$,add,on,btn,icon,symbol,row,title,modal,close,draw,go,field,cash,esc,toast,confirmDemo,routes};
 })();

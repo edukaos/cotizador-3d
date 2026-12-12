@@ -1,0 +1,23 @@
+.logo img,.farm-brand img,.logo-form img{object-fit:contain;flex:none}
+.brand{min-width:0}.brand b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brand span{white-space:nowrap}
+#settings .ico{width:22px;height:22px}#settings:hover{color:var(--accent)}
+.farm-brand,.logo-form{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.farm-brand{justify-content:space-between;padding:20px 24px;margin-bottom:16px;background:linear-gradient(112deg,color-mix(in srgb,var(--accent) 7%,var(--paper)),var(--paper) 70%)}
+.farm-brand .identity{flex:1;min-width:min(270px,100%);overflow-wrap:anywhere;gap:18px}
+.farm-brand h2{margin:0 0 4px}.farm-brand p{font-size:14px}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:15px}
+.settings-grid .panel{padding:18px;margin:0}.settings-grid h2{margin:0 0 8px;font-size:17px}
+.setting-item{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:15px 6px}
+.setting-item+.setting-item{border-top:1px solid var(--line);border-radius:0}
+.setting-item span:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}
+.setting-item b{font-size:16px;font-weight:600}.setting-item small{display:block;font-size:14px;font-weight:400;margin-top:3px}
+.setting-item>.ico,.quick-edit{color:var(--muted)}
+.appearance .segment{margin:8px 0 18px}.appearance .segment button{flex:1}
+.line-edit{display:grid;grid-template-columns:minmax(0,1fr) 38px}.line-edit .fleet-line{min-width:0}
+.quick-edit{border-radius:0;border-top:1px solid var(--line);padding:0;min-height:32px}
+.quick-edit .ico{width:16px;height:16px}.quick-edit:hover{color:var(--accent);background:var(--active)}
+.fleet-line.has-edits{padding-right:52px}
+@container(max-width:1080px){.fleet-line.has-edits{padding-right:48px}}
+@media(max-width:700px){header .trial{display:none}.farm-brand{padding:15px}.logo-form{gap:8px}.brand b{max-width:30vw}header>.row{gap:3px}}
+
+.quick-zone{padding:2px 7px;color:var(--muted);min-height:24px;margin-left:auto}.quick-zone .ico{width:16px;height:16px}.quick-zone:hover{color:var(--accent)}

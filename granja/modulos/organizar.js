@@ -10,11 +10,11 @@
   const validName=s=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N}\p{M} ._()#/+·-]{0,43}$/u.test(s)&&!['all','todos los sectores'].includes(s.toLowerCase());
   const norm=s=>s.trim().normalize('NFC').toLocaleLowerCase('es');
   const one=(list,name,item)=>!list.some(r=>r!==item&&norm(r.name)===norm(name));
-  const zones=p.sectors.map((name,i)=>({name,tone:tones[i],glyph:glyphs[i]}));
-  let next=81;
+  const zones=Taller.session?.factory.zones||p.sectors.map((name,i)=>({name,tone:tones[i],glyph:glyphs[i]}));
+  let next=Taller.session?.factory.next||81;
   const names=()=>p.sectors.slice();
-  function spec(m){const {n,name,model,zone,nozzleMm,bedMm}=m;return {n,name,model,zone,nozzleMm,bedMm};}
-  const validSpec=m=>validName(m.name)&&validName(m.model)&&[0.2,0.4,0.6,0.8].includes(m.nozzleMm)&&Number.isInteger(m.bedMm)&&m.bedMm>=50&&m.bedMm<=2000;
+  function spec(m){const {n,name,model,zone,nozzleMm,bedMm,asset}=m;return {n,name,model,zone,nozzleMm,bedMm,asset};}
+  const validSpec=m=>(!m.asset||/^\d{1,6}$/.test(m.asset))&&validName(m.name)&&validName(m.model)&&[0.2,0.4,0.6,0.8].includes(m.nozzleMm)&&Number.isInteger(m.bedMm)&&m.bedMm>=50&&m.bedMm<=2000;
   const free=m=>({...spec(m),state:'ready',part:'',progress:null,material:'',reason:'',color:'var(--accent)'});
   const namesSync=()=>p.sectors.splice(0,p.sectors.length,...zones.map(z=>z.name));
   function restore(){
@@ -36,11 +36,12 @@
     for(const q of p.jobs)q.sector=areas.includes(data.dest?.[q.id])?data.dest[q.id]:areas[0];
     notifyAlerts();
   }
-  try{restore();}catch{}
+  try{if(!Taller.session)restore();}catch{}
   const get=z=>zones.find(v=>v.name===z);
   const color=z=>'var(--'+(get(z)?.tone||'accent')+')';
   const badge=z=>`<span class="zone-mark" style="--hue:${color(z)}">${get(z)?.glyph==='none'?'<i></i>':icon(get(z)?.glyph)}${esc(z)}</span>`;
-  Taller.organizar={names,badge,color};
+  Taller.organizar={names,badge,color,replace(factory){zones.splice(0,zones.length,...factory.zones);next=factory.next;namesSync();}};
+  if(Taller.session&&!Taller.session.manage)return;
   function save(message,dest){
     let ok=true;
     try{
@@ -55,7 +56,7 @@
   const input=(text,id,value,extra='')=>`<label class="field">${text}<input id="${id}" value="${esc(value)}" maxlength="44" required ${extra}></label>`;
   const order=(list,v)=>list.includes(v)?[v,...list.filter(x=>x!==v)]:list;
   const zoneDevices=z=>machines.filter(m=>m.zone===z.name);
-  add('organizar','Impresoras y sectores','gear','Operación',()=>title('Impresoras y sectores','Configuración de prueba guardada en este navegador.',
+  add('organizar','Impresoras y sectores','gear','',()=>title('Impresoras y sectores',Taller.session?'Configuración compartida del taller.':'Configuración de prueba guardada en este navegador.',
     '<div class="job-actions">'+btn('Agregar impresora','editDevice','secondary','printer')+btn('Nuevo sector','editZone','primary','plus')+'</div>')+
     '<div class="zone-grid">'+zones.map((z,i)=>{
       const group=zoneDevices(z);
@@ -64,7 +65,7 @@
         <p>${group.length} impresoras · ${group.filter(m=>m.state==='ready').length} disponibles</p>
         <details><summary>Ver y editar impresoras</summary><div class="zone-list">${group.map(m=>btn(esc(m.name)+' · '+esc(m.model),'editDevice:'+m.n,'','printer')).join('')||'<p>Todavía no hay máquinas.</p>'}</div></details>
         <div class="between">${btn('Agregar aquí','editDevice:0:'+i,'','plus')}${btn('Borrar sector','removeZone:'+i,'delete-copy')}</div></section>`;
-    }).join('')+'</div>'+btn('Volver al panel','go:panel','secondary'),
+    }).join('')+'</div>'+btn('Volver a Configuración','go:configuracion','secondary'),
     'Agregá impresoras, cambiá de sector y elegí colores e íconos.');
   const palette=(values,names,selected,key)=>'<div class="palette">'+values.map((v,i)=>
     `<label title="${names[i]}"><input type="radio" name="${key}" value="${v}" aria-label="${names[i]}" ${v===selected?'checked':''}><span>${key==='tone'?'<i style="background:var(--'+v+')"></i>':v==='none'?'—':icon(v)}</span></label>`).join('')+'</div>';
@@ -103,6 +104,7 @@
     modal(m?'Editar impresora':'Agregar impresora',
       '<p>Configuración de la demo. No requiere claves ni se conecta a una impresora física.</p>'+
       '<div class="prod-grid">'+input('Nombre','deviceName',m?.name||'Bambu '+next)+
+      input('Número interno (opcional)','deviceNumber',m?.asset||'','inputmode="numeric" pattern="[0-9]{1,6}" placeholder="Ej. 305"').replace(' required ',' ')+
       field('Sector',order(names(),m?.zone||zones[i]?.name),'deviceZone')+
       input('Modelo','deviceModel',m?.model||'P1S','list="models"')+
       '<datalist id="models"><option value="P1S"><option value="A1"><option value="X1 Carbon"><option value="A1 mini"><option value="P2S"></datalist>'+
@@ -113,8 +115,9 @@
   });
   on('saveDevice',n=>{
     const m=p.machine(n);
-    const item={n:m?.n||next,name:val('deviceName'),model:val('deviceModel'),zone:val('deviceZone'),nozzleMm:Number(val('deviceNozzle').replace(',','.')),bedMm:Number(val('deviceBed'))};
+    const item={n:m?.n||next,name:val('deviceName'),asset:val('deviceNumber'),model:val('deviceModel'),zone:val('deviceZone'),nozzleMm:Number(val('deviceNozzle').replace(',','.')),bedMm:Number(val('deviceBed'))};
     if(!validSpec(item)||!get(item.zone))return reject('Revisá nombre, modelo, sector y medidas. Usá letras y números al inicio.');
+    if(item.asset&&machines.some(x=>x!==m&&x.asset&&+x.asset===+item.asset))return reject('Ese número ya está asignado.');
     if(!one(machines,item.name,m))return reject('Ya hay otra impresora con ese nombre.');
     if(m?.order&&['model','zone','nozzleMm','bedMm'].some(k=>m[k]!==item[k]))return reject('Esperá a que termine el pedido para cambiar su configuración.');
     if(m)Object.assign(m,item);

@@ -39,7 +39,7 @@
     req.onerror=storageError;
   }
   try{
-    const req=indexedDB.open('quiron-granja-piloto',1);
+    const req=indexedDB.open('quiron-granja-piloto'+(Taller.session?'-'+Taller.session.uid:''),1);
     req.onupgradeneeded=()=>req.result.createObjectStore('files',{keyPath:'id'});
     req.onsuccess=()=>{db=req.result;refresh();};
     req.onerror=storageError;
@@ -141,6 +141,7 @@
       Taller.row('printer',ready?esc(best.m.name+' · '+sector):'Sin equipo compatible',ready?'Se reservará material al iniciar.':esc(best?.issues.join(' · ')||'Revisá el sector.'),'',ready?'mint':'warn')+
       (ready?btn('Iniciar prueba en '+esc(best.m.name),'autoStart','primary','play'):'')+btn('Agregar a la cola de prueba','enqueuePart',ready?'secondary expert-link':'primary','queue'));
     function submit(start){
+      if(Taller.session)return Taller.session.command({...q,type:'saveJob',n:start?best.m.n:0},'cola');
       q.id=Math.max(103,...model.jobs.map(job=>job.id))+1;
       model.jobs.push(q);
       if(start){

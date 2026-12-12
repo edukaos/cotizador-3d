@@ -8,7 +8,7 @@
   const failures=logs=>logs.filter(l=>l.failed);
   const {metricas,icon}=Taller;
   if(!metricas)return;
-  let grouping='machine',period=7,zone='all',device=0,limit=10,sort='id';
+  let grouping=Taller.pref('group','machine',['machine','pedido']),period=7,zone='all',device=0,limit=10,sort=Taller.pref('sort','id',['id','failed','ok','minutes','lost','waste']);
   const nf=new Intl.NumberFormat('es-AR',{maximumFractionDigits:1});
   const num=n=>nf.format(n);
   const hours=n=>n==null||n<0?'—':num(n/60)+' h';
@@ -76,6 +76,7 @@
     const data=select(),s=data.totals;
     const times=[['Imprimiendo',s.minutes,'mint'],['En pausa',s.pause,'warn'],['Libre',s.idle,'blue'],['Apagada',s.off,'accent'],['Sin señal',s.lost,'red']];
     return '<div class="report">'+title('Estadísticas',data.fleet.length+' de '+model.machines.length+' impresoras · '+date(data.series[0].date)+' al '+date(data.series.at(-1).date)+' · Datos simulados',controls())+
+      Taller.filters([zone==='all'?'':zone,device&&model.machine(device)?.name,period===7?'':period===1?'Hoy':'30 días'],'clearStats')+
       '<div class="stats">'+stat('Completadas',num(s.ok),pct(s.efficiency)+' de éxito en piezas','check','mint')+
       stat('Piezas fallidas',num(s.failed),num(s.faults)+' intentos fallidos','alert','red')+
       stat('Tiempo encendida',hours(s.on),hours(s.minutes)+' de impresión','printer','blue')+
@@ -86,13 +87,14 @@
       table(data)+breakdown(data)+
       '<div class="report-foot"><p>Se suman horas de todas las máquinas. Encendida incluye impresión, pausa y tiempo libre. Sin señal queda sin clasificar. Cada intento cerrado cuenta todas las unidades de la tanda como buenas o fallidas. Los reintentos se cuentan por separado. El día de hoy es parcial.</p>'+btn('Exportar CSV','reportCsv','secondary','report')+'</div></div>';
   });
+  on('clearStats',()=>{zone='all';device=0;period=7;limit=10;draw();});
   on('period',d=>{period=+d;limit=10;draw();});
   on('moreReports',()=>{limit+=grouping==='machine'?70:50;draw();});
   document.addEventListener('change',e=>{
     const {id,value}=e.target;
     if(id==='reportZone'){zone=value;device=0;}
     else if(id==='reportMachine')device=+value;
-    else if(id==='reportSort')sort=value;
+    else if(id==='reportSort'){sort=value;Taller.remember('sort',value);}
     else return;
     limit=10;draw();
   });
@@ -122,7 +124,7 @@
       (byJob&&first.sale!=null?row('box','Saldo parcial · '+cash(first.sale-total(logs)),'Precio acordado '+cash(first.sale)+' menos material y máquina. Excluye otros gastos.'):''):'')+
       (byJob&&q?.status==='retry'?btn('Reimprimir','retry:'+first.id,'primary','sync'):''));
   }
-  on('group',value=>{grouping=value;limit=10;draw();});
+  on('group',value=>{grouping=value;Taller.remember('group',value);limit=10;draw();});
   on('cost',id=>details(history.filter(l=>l.id===+id),true));
   on('machineCosts',id=>details(select().rows.filter(l=>l.machine===+id),false));
 })();

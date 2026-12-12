@@ -3,25 +3,28 @@
   const {add,on,btn,title,modal,close,draw,toast,row,field,$,cash,esc,go,icon}=Taller;
   const admin=Taller.demoAdmin;
   const {machines,notifyAlerts}=Taller.flota;
-  const sectors=['Sector A','Sector B','Sector C','Sector D'];
+  const shared=Taller.session?.factory;
+  const sectors=shared?.zones.map(z=>z.name)||['Sector A','Sector B','Sector C','Sector D'];
   const materials=['PLA negro','PETG naranja','PLA menta'];
   const colors=['#969bae','#ff9f54','#64daae'];
   const parts=['Soporte angular','Carcasa de sensor','Guía de cable','Base hexagonal'];
-  const jobs=[['Soporte angular',24,0,0,42000],['Carcasa de sensor',10,1,2,24900],['Guía de cable',32,2,1,54000]].map(([part,qty,i,j,sale],k)=>({
+  const jobs=shared?.jobs||[['Soporte angular',24,0,0,42000],['Carcasa de sensor',10,1,2,24900],['Guía de cable',32,2,1,54000]].map(([part,qty,i,j,sale],k)=>({
     part,qty,material:materials[i],id:k+104,sector:sectors[j],unit:24,nozzle:0.4,size:185,minutes:qty*8,sale,status:'waiting'
   }));
-  const spools=[[0,1000,6],[0,1000,24],[0,1000,48],[0,750,72],[1,175,42],[2,920,30]].map(([i,g,machine],k)=>({
+  const spools=shared?.spools||[[0,1000,6],[0,1000,24],[0,1000,48],[0,750,72],[1,175,42],[2,920,30]].map(([i,g,machine],k)=>({
     id:'B-0'+(k+1),material:materials[i],color:colors[i],cost:[18900,21600,19750][i],g,machine,slot:1
   }));
   // Diversidad de modelos entre las máquinas libres de ejemplo.
-  for(const m of machines){if(m.state==='ready')m.model=['X1 Carbon','P1S','A1'][Math.floor(m.n/6)%3];m.nozzleMm=m.n%36===0?0.6:0.4;m.bedMm=m.n%12===0?220:256;}
-  const history=[];
+  if(!shared)for(const m of machines){if(m.state==='ready')m.model=['X1 Carbon','P1S','A1'][Math.floor(m.n/6)%3];m.nozzleMm=m.n%36===0?0.6:0.4;m.bedMm=m.n%12===0?220:256;}
+  const history=shared?.history||[];
   if(!admin){
     for(const q of jobs)delete q.sale;
     for(const s of spools)delete s.cost;
   }
   const model=crearPlanificador({machines,spools,jobs,history,rate:admin?1200:null});
+  if(shared)model.movements.push(...shared.movements);
   Taller.produccion=model;
+  model.selected=()=>selected;
   model.sectors=sectors;
   const {grams,findJob,machine,available,candidates,waiting,active,spool}=model;
   const num=(label,id,value,min=1,max=100000)=>`<label class="field">${label}<input required id="${id}" type="number" min="${min}" max="${max}" value="${value}"></label>`;
@@ -50,7 +53,7 @@
   }
   function queuePage(){
     const list=jobs.filter(waiting),running=jobs.filter(active),redo=jobs.filter(q=>q.status==='retry');
-    return title('Cola de impresión','Tandas de prueba · Los cambios duran hasta recargar.',btn('Nueva impresión','newJob','primary','plus'))+
+    return title('Cola de impresión',shared?'Cola compartida · Impresión simulada':'Tandas de prueba · Los cambios duran hasta recargar.',btn('Nueva impresión','newJob','primary','plus'))+
       [[redo,'Para reimprimir'],[running,'En producción'],[list,'Pendientes']].map(([group,name])=>group.length?
       `<section class="panel jobs"><h2>${name} <small>${group.length}</small></h2>${group.map(jobCard).join('')}</section>`:'').join('')+
       (redo.length+running.length+list.length?'':'<p>La cola está al día.</p>')+
@@ -70,7 +73,7 @@
   });
   function choices(q){
     const group=candidates(q).filter(r=>r.m.zone===q.sector);
-    return group.map(({m,issues,spool:s})=>row('printer',esc(m.name)+' · '+m.model,
+    return group.map(({m,issues,spool:s})=>row('printer',esc(m.name)+' · '+esc(m.model),
       issues.length?esc(issues.join(' · ')):esc(rollLabel(s))+' · AMS '+s.slot,
       issues.length?'':btn('Iniciar prueba','start:'+q.id+':'+m.n,'primary','play'),issues.length?'warn':'mint')).join('')||'<p>El sector no tiene impresoras. Elegí otro destino.</p>';
   }
@@ -158,7 +161,7 @@
     modal('Compatibilidad',a===b?'Elegí dos trabajos distintos.':a.material!==b.material||a.nozzle!==b.nozzle?'Los materiales o boquillas difieren.':'Coinciden material y boquilla. Falta validar la distribución de las piezas en el laminador.');
   });
   let rule=sectors[0];
-  add('reglas','Reglas de asignación','gear','Operación',()=>title('Reglas de asignación','Sector de destino para PLA negro')+
+  if(!shared||Taller.session.manage)add('reglas','Reglas de asignación','gear','Operación',()=>title('Reglas de asignación','Sector de destino para PLA negro')+
     '<div class="panel">'+field('Sector preferido',sectors.includes(rule)?[rule,...sectors.filter(v=>v!==rule)]:sectors)+btn('Aplicar a pendientes','routeJobs','primary')+'</div>','Aplicá una regla de destino por material.');
   on('routeJobs',()=>{rule=$('#choice').value;for(const q of jobs)if(waiting(q)&&q.material===materials[0])q.sector=rule;go('cola');toast('Preferencia aplicada a PLA negro');});
   add('auto','Producción continua','sync','Operación',()=>title('Producción continua','Confirmá el retiro antes de volver a usar la máquina.')+

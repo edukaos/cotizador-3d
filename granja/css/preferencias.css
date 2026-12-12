@@ -1,0 +1,15 @@
+:root.light{
+  --base:#dce4ee;--side:#d2dce9;--paper:#eaf0f6;--line:#bfcddd;--ink:#1f2d43;--muted:#455974;
+  --active:#d1daf5;--accent:#5343ae;--blue:#155997;--mint:#096850;--warn:#954a06;--red:#a82142;
+}
+.light .sector,.light .panel,.light .machine,.light .stat{box-shadow:0 2px 5px #36486508}
+.light .fleet-line.labels,.light .toolbar .search,.light .toolbar select{background:#e3ebf4}
+.light .fleet-line:not(.labels):hover{background:#dbe5f2}
+.light .tag{font-weight:600}
+.active-filters{display:flex;align-items:center;flex-wrap:wrap;background:var(--active);color:var(--accent);border-radius:12px;padding:5px 12px;gap:9px;margin:0 0 14px;font-size:14px}
+.active-filters span{color:var(--ink);overflow-wrap:anywhere;flex:1;min-width:100px}
+.active-filters button{padding:5px 9px;min-height:32px;font-size:14px}
+.active-filters .ico{width:16px;height:16px}
+@media(prefers-reduced-motion:no-preference){
+body,aside,main>header,.sector,.panel,.stat,.machine,dialog,.item,.fleet-line.labels,.segment,select,input,.search{transition:background-color .24s ease,border-color .24s ease,color .16s ease}
+}

@@ -6,14 +6,15 @@
   const states={run:['Imprimiendo','mint'],warn:['En pausa','warn'],off:['Sin conexión','red'],error:['Fallida','red'],prep:['Preparando','blue'],unknown:['Sin datos','warn'],ready:['Disponible','blue'],done:['Retirar pieza','accent']};
   const live=document.documentElement.dataset.monitor==='local';
   const {esc}=Taller;
-  let machines=live?[]:Array.from({length:80},(_,i)=>{
+  let machines=live?[]:Taller.session?.factory?.machines||Array.from({length:80},(_,i)=>{
     const n=i+1,part=(n*5)%8;
     const state=[2,7,23].includes(n)?'warn':[32,76].includes(n)?'off':n%11===0?'done':n%6===0?'ready':'run';
     return {n,name:'Bambu '+String(n).padStart(2,'0'),model:['P1S','A1','X1 Carbon'][i%3],zone:'Sector '+['A','B','C','D'][Math.floor(i/20)],
       state,part:names[part],color:colors[part%4],material:materials[part%4],progress:state==='done'?100:18+(n*37)%80,
       reason:state==='off'?'Revisar conexión':n===23?'Pieza despegada':'Filamento agotado'};
   });
-  let filter='all',view='cards',search='',area='Todos los sectores';
+  let filter='all',view=Taller.pref('density','list',['cards','dense','list']),search='',area='Todos los sectores';
+  function setDensity(mode){view=mode;Taller.remember('density',mode);}
   const attention=m=>['warn','off','error'].includes(m.state)||!!m.problem;
   function notifyAlerts(available=true){
     document.dispatchEvent(new CustomEvent('granja:alertas',{detail:{
@@ -22,7 +23,7 @@
         state:m.state,reason:attention(m)?m.reason||states[m.state][0]:null}))
     }}));
   }
-  if(!live){Taller.flota={machines,notifyAlerts,reset(){filter='all';search='';area='Todos los sectores';}};notifyAlerts();}
+  if(!live){Taller.flota={machines,notifyAlerts,setDensity,reset(){filter='all';search='';area='Todos los sectores';}};notifyAlerts();}
   const matches=(m,k)=>k==='all'||(k==='attention'?attention(m):k==='available'?['ready','done'].includes(m.state):m.state===k);
   function part(m){
     if(m.state==='ready'||attention(m))return `<span class="part">${icon(m.state==='ready'?'check':'alert')}</span>`;
@@ -48,29 +49,36 @@
       nozzle:nozzle==null?'—':Math.round(nozzle)+'°',bed:bed==null?'—':Math.round(bed)+'°'};
   }
   const bar=v=>`<span class="track"><i style="width:${v.progress??0}%"></i></span>`;
+  const displayName=m=>esc(m.asset?'#'+m.asset+' · '+m.name:m.name);
   function card(m){
     const v=values(m);
     return `<button class="machine ${attention(m)?'attention':''}" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
-    <div class="between"><strong>${esc(m.name)}</strong><span class="tag">${esc(v.label)}</span></div>
+    <div class="between"><strong>${displayName(m)}</strong><span class="tag">${esc(v.label)}</span></div>
     <div class="model sub">${esc(m.model)} · ${Taller.organizar?.badge(m.zone)||esc(m.zone)}</div>
     <div class="identity">${part(m)}<div><b style="color:${attention(m)?'var(--tone)':'inherit'}">${esc(attention(m)?m.reason:v.piece)}</b><div class="sub">${esc(v.idle?'Lista para asignar':v.off?'Revisá la red del taller':v.material)}</div></div></div>
     <div class="between"><span>${v.pct}</span><span class="sub">${v.time==='—'?esc(v.label):v.time+' restantes'}</span></div>
     ${bar(v)}</button>`;
   }
+  const editable=()=>Taller.organizar&&(!Taller.session||Taller.session.manage);
   function line(m){
     const v=values(m),status=attention(m)?m.reason:v.label;
-    return `<button class="fleet-line" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
-      <strong title="${esc(m.name)}">${esc(m.name)}</strong><span>${esc(m.model)}</span>
+    const main=`<button class="fleet-line" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
+      <strong title="${displayName(m)}">${displayName(m)}</strong><span>${esc(m.model)}</span>
       <span class="tag" title="${esc(v.label+' · '+status)}">${esc(status)}</span>
       <span title="${esc(v.piece)}">${esc(v.piece)}</span>
       <span title="${esc(v.material)}">${!live&&v.material!=='—'?'<i class="swatch" style="background:'+m.color+'"></i>':''}${esc(v.material)}</span>
       <span class="pct">${bar(v)}${v.pct}</span><span>${v.time}</span><span>${v.layer}</span>
       <span title="Boquilla / cama">${v.nozzle} / ${v.bed}</span></button>`;
+    return editable()?'<div class="line-edit">'+main+'<button class="quick-edit" title="Editar impresora" aria-label="Editar '+esc(m.name)+'" data-action="editDevice:'+m.n+'">'+icon('edit')+'</button></div>':main;
   }
   const zones=()=>Taller.organizar?.names()||[...new Set(machines.map(m=>m.zone))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+  function filterInfo(){
+    return Taller.filters([{run:'Imprimiendo',attention:'Con alertas',available:'Libres o por retirar'}[filter],area==='Todos los sectores'?'':area,search&&'“'+search+'”'],'clearPanel');
+  }
+  on('clearPanel',()=>{filter='all';search='';area='Todos los sectores';draw();});
   function cards(){
     const list=machines.filter(m=>matches(m,filter)&&(area==='Todos los sectores'||m.zone===area)&&
-        [m.name,m.model,m.part,m.material,m.zone,attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
+        [m.name,m.asset,m.model,m.part,m.material,m.zone,attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
     if(!list.length)return '<p>'+(machines.length?'Sin coincidencias. Probá otro filtro.':canAdd?'Agregá la primera Bambu para empezar.':live?'Esperando datos del servidor…':'Agregá una impresora para empezar.')+'</p>';
     if(view!=='list')return list.map(card).join('');
     const labels=['Impresora','Modelo','Estado','Trabajo','Material','Avance','Restan','Capa','Boq. / cama'];
@@ -78,28 +86,29 @@
       const group=list.filter(m=>m.zone===zone);
       if(!group.length)return '';
       return `<section class="sector" style="--zone:${Taller.organizar?.color(zone)||'var(--accent)'}">
-        <h2>${Taller.organizar?.badge(zone)||esc(zone)}<small>${group.length} ${group.length===1?'impresora':'impresoras'}</small></h2>
-        <div class="fleet-line labels">${labels.map(t=>'<span>'+t+'</span>').join('')}</div>
+        <h2>${Taller.organizar?.badge(zone)||esc(zone)}<small>${group.length} ${group.length===1?'impresora':'impresoras'}</small>${editable()?'<button class="quick-zone" data-action="editZone:'+i+'" aria-label="Editar '+esc(zone)+'">'+icon('edit')+'</button>':''}</h2>
+        <div class="fleet-line labels ${editable()?'has-edits':''}">${labels.map(t=>'<span>'+t+'</span>').join('')}</div>
         ${group.map(line).join('')}</section>`;
     }).join('');
   }
   add('panel','Panel de granja','home','Operación',()=>{
+    if(!zones().includes(area))area='Todos los sectores';
     const stats=[['all','Impresoras','printer','accent'],['run','Imprimiendo','stack','mint'],['attention','Con alertas','alert','warn'],['available','Libres o por retirar','check','blue']];
-    return title('Panel de granja','',live?(canAdd?btn('Agregar Bambu','alta','primary','plus'):''):'<div class="job-actions">'+(Taller.organizar?btn('Gestionar sectores','go:organizar','secondary','gear')+btn('Agregar impresora','editDevice','secondary','printer'):'')+btn('Nueva impresión','newJob','primary desktop','plus')+'</div>')+
+    return title('Panel de granja','',live?(canAdd?btn('Agregar Bambu','alta','primary','plus'):''):'<div class="job-actions">'+(editable()?btn('Agregar impresora','editDevice','secondary','printer'):'')+btn('Nueva impresión','newJob','primary desktop','plus')+'</div>')+
       `<div class="stats">${stats.map(([k,label,ico,tone])=>`<button class="stat" style="--tone:var(--${tone})" data-action="filter:${k}" aria-pressed="${k===filter}"><span>${label}</span><b>${machines.filter(m=>matches(m,k)).length}</b>${symbol(ico,tone)}</button>`).join('')}</div>
       <div class="toolbar"><div class="row"><label class="search">${icon('search')}<input id="find" aria-label="Buscar impresora o pieza" placeholder="Buscar máquina o pieza" value="${Taller.esc(search)}"></label>
       <select id="area" aria-label="Sector">${['Todos los sectores',...zones()].map(v=>`<option ${area===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
       <div class="segment">${btn('Tarjetas','density:cards',view==='cards'?'selected':'','home')}${btn('Compacta','density:dense',view==='dense'?'selected':'','compact')}${btn('Lista','density:list',view==='list'?'selected':'','queue')}</div></div>
-      <div id="cards" class="machines ${view}">${cards()}</div>`;
+      <div id="fleetFilters" aria-live="polite">${filterInfo()}</div><div id="cards" class="machines ${view}">${cards()}</div>`;
   },'Revisá avance, alertas y disponibilidad por sector.');
   document.addEventListener('input',e=>{
     if(e.target.id==='find')search=e.target.value;
     else if(e.target.id==='area')area=e.target.value;
     else return;
-    $('#cards').innerHTML=cards();
+    $('#cards').innerHTML=cards();$('#fleetFilters').innerHTML=filterInfo();
   });
-  on('filter',k=>{filter=k;draw();});
-  on('density',mode=>{view=mode;draw();});
+  on('filter',k=>{filter=filter===k?'all':k;draw();});
+  on('density',mode=>{setDensity(mode);draw();});
   function information(m){
     const v=values(m);
     const action={error:'Confirmar retiro y liberar cama',run:'Pausar',warn:live?'Reanudar':'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
@@ -109,7 +118,7 @@
       (!v.idle?row('box',esc(v.piece),esc(v.material)):'')+
       (!v.idle&&!v.off?row('stack',v.pct==='—'?'Sin avance informado':v.pct+' completado','Capa '+v.layer+' · Restan '+v.time,'','mint'):'')+
       (!v.off?row('thermometer','Boquilla '+v.nozzle+' · Cama '+v.bed,!live||serverDemo?'Lecturas de ejemplo':'Temperatura en °C','','blue'):'')+
-      (Taller.organizar?btn('Editar impresora','editDevice:'+m.n,'secondary order-result','gear'):'')+
+      (editable()?btn('Editar impresora','editDevice:'+m.n,'secondary order-result','gear'):'')+
       (m.order&&m.state!=='off'?btn('P-'+m.order+' · Registrar resultado','result:'+m.order,'secondary order-result','report'):'')+
       (m.order&&m.state==='run'?'<div class="job-links">'+btn('Simular avance','telemetry:'+m.order+':progress')+btn('Sin filamento','telemetry:'+m.order+':filament')+btn('Simular corte de red','telemetry:'+m.order+':offline')+'</div>':'')+
       (can?btn(action,'switch:'+m.n,'primary '+(m.state==='run'?'pause-action':''),m.state==='run'?'pause':m.state==='warn'?'play':''):
@@ -118,7 +127,7 @@
   on('machine',id=>{
     const m=machines.find(x=>x.n===+id);if(!m)return;
     selected=m.id;
-    modal(esc(m.name),'<div class="viewer-grid"><div id="machineCamera"></div><div id="readings">'+information(m)+'</div></div>');
+    modal(displayName(m),'<div class="viewer-grid"><div id="machineCamera"></div><div id="readings">'+information(m)+'</div></div>');
     window.CamaraGranja?.mount($('#machineCamera'),{...m,remote},!live||serverDemo&&!remote);
   });
   on('switch',async id=>{
@@ -232,9 +241,9 @@
     window.addEventListener('DOMContentLoaded',refresh);
     return;
   }
-  add('flota','Control de flota','printer','Operación',()=>title('Control de flota','Acciones por grupo',Taller.organizar?btn('Gestionar sectores','go:organizar','secondary','gear'):'')+`<div class="panel">${zones().map((zone,a)=>{
+  add('flota','Control de flota','printer','Operación',()=>title('Control de flota','Acciones por grupo',editable()?btn('Gestionar sectores','go:organizar','secondary','gear'):'')+`<div class="panel">${zones().map((zone,a)=>{
     const group=machines.filter(m=>m.zone===zones()[a]);
-    return row('printer',Taller.organizar?.badge(zone)||esc(zone),group.filter(m=>m.state==='run').length+' imprimiendo · '+group.filter(attention).length+' alertas',btn('Revisar grupo','batch:'+a));
+    return row('printer',Taller.organizar?.badge(zone)||esc(zone),group.filter(m=>m.state==='run').length+' imprimiendo · '+group.filter(attention).length+' alertas',editable()?btn('Revisar grupo','batch:'+a):'');
   }).join('')}</div>`,'Revisá qué equipos recibirían cada acción.');
   on('batch',a=>{
     const list=machines.filter(m=>m.zone===zones()[a]&&m.state==='run');

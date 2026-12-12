@@ -4,7 +4,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'..','granja',name),'utf8')
 function boot(admin=false,storage=new Map()){
   const elements=new Map(),events={},modes=[{},{}];
   const el=id=>{
-    if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',dataset:{},classList:{toggle(){}},
+    if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',dataset:{},classList:{set:new Set(),contains(k){return this.set.has(k);},toggle(k,v=!this.set.has(k)){if(v)this.set.add(k);else this.set.delete(k);return v;}},
       reportValidity:()=>true,showModal(){},close(){},removeAttribute(){},setAttribute(){},contains:()=>false,
       querySelector:el,querySelectorAll:()=>modes,focus(){}});
     return elements.get(id);
@@ -193,4 +193,27 @@ test('se protege la impresora asignada y se rechazan nombres duplicados o invál
     el('#zoneName').value=v;click('saveZone:new');
   }
   assert.equal(p.sectors.length,4);
+});
+
+test('vista inicial, preferencias persistentes y filtros temporales',()=>{
+  const store=new Map(),{T,el,click}=boot(false,store);
+  assert.match(el('#page').innerHTML,/machines list/);
+  click('density:dense');click('filter:attention');
+  assert.match(el('#page').innerHTML,/Limpiar filtros/);
+  click('clearPanel');assert.doesNotMatch(el('#page').innerHTML,/Limpiar filtros/);
+  el('#theme').onclick();el('#collapse').onclick();
+  T.go('informes');click('group:pedido');click('period:30');assert.match(el('#page').innerHTML,/Filtros activos/);
+  click('clearStats');assert.doesNotMatch(el('#page').innerHTML,/Filtros activos/);
+  const next=boot(false,store);
+  assert.match(next.el('#page').innerHTML,/machines dense/);
+  assert.ok(next.el('html').classList.contains('light'));assert.ok(next.el('html').classList.contains('mini'));
+  next.T.go('informes');assert.match(next.el('#page').innerHTML,/class="selected" data-action="group:pedido"/);
+});
+test('configuración, marca, acceso desde lista y edición rápida',()=>{
+  const store=new Map(),{T,el,click}=boot(false,store);
+  assert.match(el('#page').innerHTML,/Editar Bambu 01/);
+  click('go:configuracion');click('company');
+  el('#companyName').value='Taller Azul';click('saveCompany');assert.equal(el('.brand b').textContent,'Taller Azul');
+  click('appearance');click('setDensity:cards');T.go('panel');assert.match(el('#page').innerHTML,/machines cards/);
+  assert.equal(boot(false,store).el('.brand b').textContent,'Taller Azul');
 });
