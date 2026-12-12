@@ -18,3 +18,9 @@ El sitio granja-test usa datos ficticios. En Estadísticas, seleccioná el perí
 - La vista de administración es una demostración pública para datos ficticios. Falta control de acceso en el servidor. No ingresar credenciales ni documentación de clientes.
 
 Ejecutar las pruebas de la interfaz y el adaptador con node --test pruebas/granja-piloto.test.cjs. El motor del ensayo está simulado.
+
+## Configuración del piloto
+
+Desde Panel de granja usá Gestionar sectores para crear o editar el nombre, color e ícono. Antes de eliminar uno, elegí otro sector para recibir los equipos y pedidos. Agregar impresora permite indicar modelo, boquilla y tamaño útil. La ficha de cada máquina incluye Editar impresora y la opción de borrado con confirmación. Los equipos con un pedido de la cola en curso quedan protegidos. Los informes se agrupan según los equipos y sectores actuales, incluso para días anteriores. Las máquinas nuevas arrancan sin historial.
+
+La configuración de prueba y los archivos persisten únicamente en este navegador. La actividad de producción y administración se reinicia al recargar. La vista de prueba no constituye autorización para operar máquinas reales.

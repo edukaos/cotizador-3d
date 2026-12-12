@@ -22,7 +22,7 @@
         state:m.state,reason:attention(m)?m.reason||states[m.state][0]:null}))
     }}));
   }
-  if(!live){Taller.flota={machines,notifyAlerts};notifyAlerts();}
+  if(!live){Taller.flota={machines,notifyAlerts,reset(){filter='all';search='';area='Todos los sectores';}};notifyAlerts();}
   const matches=(m,k)=>k==='all'||(k==='attention'?attention(m):k==='available'?['ready','done'].includes(m.state):m.state===k);
   function part(m){
     if(m.state==='ready'||attention(m))return `<span class="part">${icon(m.state==='ready'?'check':'alert')}</span>`;
@@ -52,7 +52,7 @@
     const v=values(m);
     return `<button class="machine ${attention(m)?'attention':''}" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
     <div class="between"><strong>${esc(m.name)}</strong><span class="tag">${esc(v.label)}</span></div>
-    <div class="model sub">${esc(m.model)} · ${esc(m.zone)}</div>
+    <div class="model sub">${esc(m.model)} · ${Taller.organizar?.badge(m.zone)||esc(m.zone)}</div>
     <div class="identity">${part(m)}<div><b style="color:${attention(m)?'var(--tone)':'inherit'}">${esc(attention(m)?m.reason:v.piece)}</b><div class="sub">${esc(v.idle?'Lista para asignar':v.off?'Revisá la red del taller':v.material)}</div></div></div>
     <div class="between"><span>${v.pct}</span><span class="sub">${v.time==='—'?esc(v.label):v.time+' restantes'}</span></div>
     ${bar(v)}</button>`;
@@ -67,25 +67,25 @@
       <span class="pct">${bar(v)}${v.pct}</span><span>${v.time}</span><span>${v.layer}</span>
       <span title="Boquilla / cama">${v.nozzle} / ${v.bed}</span></button>`;
   }
-  const zones=()=>[...new Set(machines.map(m=>m.zone))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+  const zones=()=>Taller.organizar?.names()||[...new Set(machines.map(m=>m.zone))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
   function cards(){
     const list=machines.filter(m=>matches(m,filter)&&(area==='Todos los sectores'||m.zone===area)&&
         [m.name,m.model,m.part,m.material,m.zone,attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
-    if(!list.length)return '<p>'+(machines.length?'Sin coincidencias. Probá otro filtro.':canAdd?'Agregá la primera Bambu para empezar.':'Esperando datos del servidor…')+'</p>';
+    if(!list.length)return '<p>'+(machines.length?'Sin coincidencias. Probá otro filtro.':canAdd?'Agregá la primera Bambu para empezar.':live?'Esperando datos del servidor…':'Agregá una impresora para empezar.')+'</p>';
     if(view!=='list')return list.map(card).join('');
     const labels=['Impresora','Modelo','Estado','Trabajo','Material','Avance','Restan','Capa','Boq. / cama'];
     return zones().map((zone,i)=>{
       const group=list.filter(m=>m.zone===zone);
       if(!group.length)return '';
-      return `<section class="sector" style="--zone:var(--${['accent','blue','mint','warn'][i%4]})">
-        <h2>${esc(zone)}<small>${group.length} ${group.length===1?'impresora':'impresoras'}</small></h2>
+      return `<section class="sector" style="--zone:${Taller.organizar?.color(zone)||'var(--accent)'}">
+        <h2>${Taller.organizar?.badge(zone)||esc(zone)}<small>${group.length} ${group.length===1?'impresora':'impresoras'}</small></h2>
         <div class="fleet-line labels">${labels.map(t=>'<span>'+t+'</span>').join('')}</div>
         ${group.map(line).join('')}</section>`;
     }).join('');
   }
   add('panel','Panel de granja','home','Operación',()=>{
     const stats=[['all','Impresoras','printer','accent'],['run','Imprimiendo','stack','mint'],['attention','Con alertas','alert','warn'],['available','Libres o por retirar','check','blue']];
-    return title('Panel de granja','',live?(canAdd?btn('Agregar Bambu','alta','primary','plus'):''):btn('Nueva impresión','newJob','primary desktop','plus'))+
+    return title('Panel de granja','',live?(canAdd?btn('Agregar Bambu','alta','primary','plus'):''):'<div class="job-actions">'+(Taller.organizar?btn('Gestionar sectores','go:organizar','secondary','gear')+btn('Agregar impresora','editDevice','secondary','printer'):'')+btn('Nueva impresión','newJob','primary desktop','plus')+'</div>')+
       `<div class="stats">${stats.map(([k,label,ico,tone])=>`<button class="stat" style="--tone:var(--${tone})" data-action="filter:${k}" aria-pressed="${k===filter}"><span>${label}</span><b>${machines.filter(m=>matches(m,k)).length}</b>${symbol(ico,tone)}</button>`).join('')}</div>
       <div class="toolbar"><div class="row"><label class="search">${icon('search')}<input id="find" aria-label="Buscar impresora o pieza" placeholder="Buscar máquina o pieza" value="${Taller.esc(search)}"></label>
       <select id="area" aria-label="Sector">${['Todos los sectores',...zones()].map(v=>`<option ${area===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
@@ -109,19 +109,21 @@
       (!v.idle?row('box',esc(v.piece),esc(v.material)):'')+
       (!v.idle&&!v.off?row('stack',v.pct==='—'?'Sin avance informado':v.pct+' completado','Capa '+v.layer+' · Restan '+v.time,'','mint'):'')+
       (!v.off?row('thermometer','Boquilla '+v.nozzle+' · Cama '+v.bed,!live||serverDemo?'Lecturas de ejemplo':'Temperatura en °C','','blue'):'')+
+      (Taller.organizar?btn('Editar impresora','editDevice:'+m.n,'secondary order-result','gear'):'')+
       (m.order&&m.state!=='off'?btn('P-'+m.order+' · Registrar resultado','result:'+m.order,'secondary order-result','report'):'')+
       (m.order&&m.state==='run'?'<div class="job-links">'+btn('Simular avance','telemetry:'+m.order+':progress')+btn('Sin filamento','telemetry:'+m.order+':filament')+btn('Simular corte de red','telemetry:'+m.order+':offline')+'</div>':'')+
       (can?btn(action,'switch:'+m.n,'primary '+(m.state==='run'?'pause-action':''),m.state==='run'?'pause':m.state==='warn'?'play':''):
         '<p>'+(m.pending?'Esperando confirmación de la impresora…':m.control?'':'Solo lectura')+'</p>');
   }
   on('machine',id=>{
-    const m=machines[id-1];if(!m)return;
+    const m=machines.find(x=>x.n===+id);if(!m)return;
     selected=m.id;
     modal(esc(m.name),'<div class="viewer-grid"><div id="machineCamera"></div><div id="readings">'+information(m)+'</div></div>');
     window.CamaraGranja?.mount($('#machineCamera'),{...m,remote},!live||serverDemo&&!remote);
   });
   on('switch',async id=>{
-    const m=machines[id-1];
+    const m=machines.find(x=>x.n===+id);
+    if(!m)return;
     if(live){
       if(!m?.control||m.pending||!['run','warn'].includes(m.state))return;
       const pause=m.state==='run';
@@ -230,18 +232,18 @@
     window.addEventListener('DOMContentLoaded',refresh);
     return;
   }
-  add('flota','Control de flota','printer','Operación',()=>title('Control de flota','Acciones por grupo')+`<div class="panel">${['A','B','C','D'].map(a=>{
-    const group=machines.filter(m=>m.zone==='Sector '+a);
-    return row('printer','Sector '+a,group.filter(m=>m.state==='run').length+' imprimiendo · '+group.filter(attention).length+' alertas',btn('Revisar grupo','batch:'+a));
+  add('flota','Control de flota','printer','Operación',()=>title('Control de flota','Acciones por grupo',Taller.organizar?btn('Gestionar sectores','go:organizar','secondary','gear'):'')+`<div class="panel">${zones().map((zone,a)=>{
+    const group=machines.filter(m=>m.zone===zones()[a]);
+    return row('printer',Taller.organizar?.badge(zone)||esc(zone),group.filter(m=>m.state==='run').length+' imprimiendo · '+group.filter(attention).length+' alertas',btn('Revisar grupo','batch:'+a));
   }).join('')}</div>`,'Revisá qué equipos recibirían cada acción.');
   on('batch',a=>{
-    const list=machines.filter(m=>m.zone==='Sector '+a&&m.state==='run');
-    modal('Sector '+a,`<p>Se pausarán ${list.length} trabajos de ejemplo.</p><p>${list.map(m=>m.name).join(', ')}</p>`+(list.length?btn('Confirmar pausa','pauseGroup:'+a,'primary'):''));
+    const list=machines.filter(m=>m.zone===zones()[a]&&m.state==='run');
+    modal(esc(zones()[a]),`<p>Se pausarán ${list.length} trabajos de ejemplo.</p><p>${list.map(m=>esc(m.name)).join(', ')}</p>`+(list.length?btn('Confirmar pausa','pauseGroup:'+a,'primary'):''));
   });
   on('pauseGroup',a=>{
-    for(const m of machines)if(m.zone==='Sector '+a&&m.state==='run'){m.state='warn';m.reason='Pausa de grupo';}
+    for(const m of machines)if(m.zone===zones()[a]&&m.state==='run'){m.state='warn';m.reason='Pausa de grupo';}
     notifyAlerts();close();draw();toast('Grupo pausado en la demo');
   });
-  add('movil','Vista móvil','phone','Operación',()=>title('Vista móvil','Accesos rápidos del operario')+`<div class="panel" style="max-width:410px;margin:auto">${row('alert','Alertas',machines.filter(attention).length+' por revisar',btn('Abrir','go:alertas'),'warn')}${row('queue','Cola','Consultar pendientes',btn('Abrir','go:cola'))}${card(machines[0])}</div>`,'Consultá máquinas, avisos y trabajos pendientes.');
-  add('vision','Detección de fallas','camera','Operación',()=>title('Detección de fallas','Escenario de revisión visual')+'<div class="panel">'+row('camera','Bambu 23 · Posible desprendimiento','Ejemplo de aviso pendiente de revisión',btn('Revisar','machine:23'),'warn')+field('Ante una detección',['Notificar al operario','Pausar y pedir revisión'])+btn('Probar aviso','example','primary')+'</div>','Probá el flujo de revisión de una alerta visual.');
+  add('movil','Vista móvil','phone','Operación',()=>title('Vista móvil','Accesos rápidos del operario')+`<div class="panel" style="max-width:410px;margin:auto">${row('alert','Alertas',machines.filter(attention).length+' por revisar',btn('Abrir','go:alertas'),'warn')}${row('queue','Cola','Consultar pendientes',btn('Abrir','go:cola'))}${machines.length?card(machines[0]):''}</div>`,'Consultá máquinas, avisos y trabajos pendientes.');
+  add('vision','Detección de fallas','camera','Operación',()=>title('Detección de fallas','Escenario de revisión visual')+'<div class="panel">'+(machines.length?row('camera',esc((machines.find(m=>m.n===23)||machines[0]).name)+' · Posible desprendimiento','Ejemplo de aviso pendiente de revisión',btn('Revisar','machine:'+(machines.find(m=>m.n===23)||machines[0]).n),'warn'):'Sin impresoras')+field('Ante una detección',['Notificar al operario','Pausar y pedir revisión'])+btn('Probar aviso','example','primary')+'</div>','Probá el flujo de revisión de una alerta visual.');
 })();

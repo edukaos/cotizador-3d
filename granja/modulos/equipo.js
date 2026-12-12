@@ -1,8 +1,8 @@
 (() => {
-  const {add,on,btn,title,row,field,modal,$}=Taller;
+  const {add,on,btn,title,row,field,modal,$,esc}=Taller;
   const group='Equipo e integraciones';
-  add('qr','Operaciones con QR','qr',group,()=>title('Operaciones con QR','Prueba de identificación de equipos')+'<div class="panel">'+field('Etiqueta de prueba',['Bambu 07','Bambu 23','Bambu 32'])+btn('Simular lectura','scan','primary','qr')+'</div>','Abrí la ficha de una máquina desde una etiqueta.');
-  on('scan',()=>modal('Equipo identificado',row('qr',$('#choice').value,'Etiqueta de ejemplo')+btn('Abrir máquina','machine:'+parseInt($('#choice').value.slice(-2),10),'primary')));
+  add('qr','Operaciones con QR','qr',group,()=>title('Operaciones con QR','Prueba de identificación de equipos')+'<div class="panel">'+field('Etiqueta de prueba',Taller.flota.machines.map(m=>esc(m.name)))+btn('Simular lectura','scan','primary','qr')+'</div>','Abrí la ficha de una máquina desde una etiqueta.');
+  on('scan',()=>modal('Equipo identificado',row('qr',esc($('#choice').value),'Etiqueta de ejemplo')+btn('Abrir máquina','machine:'+Taller.flota.machines[$('#choice').selectedIndex]?.n,'primary')));
   if(!Taller.demoAdmin)return;
   add('permisos','Equipo y permisos','users',group,()=>title('Equipo y permisos','Vista previa de permisos por rol')+'<div class="panel">'+field('Rol',['Operario','Supervisor','Administración'])+btn('Ver permisos','role','primary')+'</div>','Revisá el alcance de cada rol antes de invitar.');
   on('role',()=>modal($('#choice').value,['Consultar máquinas','Atender alertas','Asignar trabajos','Consultar costos','Administrar cobros y facturación','Administrar usuarios'].slice(0,[3,3,6][$('#choice').selectedIndex]).map(v=>row('check',v,'Permitido en este ejemplo','','mint')).join('')));

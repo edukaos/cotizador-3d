@@ -85,7 +85,7 @@
   });
   const targets=()=>'<div class="prod-grid">'+field('Impresora',['P1S','A1','X1 Carbon'],'printer')+
     field('Boquilla (mm)',['0,4','0,6'],'nozzle')+field('Material',['PLA negro','PETG naranja','PLA menta'],'material')+
-    field('Sector',['Sector A','Sector B','Sector C','Sector D'],'region')+'</div>';
+    field('Sector',Taller.organizar?.names()||['Sector A','Sector B','Sector C','Sector D'],'region')+'</div>';
   on('libraryPart',id=>{
     const f=find(id);if(!f)return;
     const expert=f.sliced;
@@ -138,8 +138,8 @@
     const best=model.candidates(q)[0],ready=best&&!best.issues.length;
     modal('Revisar impresión de prueba',Taller.row('box',esc(q.part),mode+' · '+printer+' · '+nozzle+' mm · '+layer)+
       Taller.row('stack',minutes+' min · '+unit+' g · '+material,(f.sliced?'Consumo y tiempo manuales.':'Valores de ejemplo.')+' Tamaño simulado de 185 mm.','','warn')+
-      Taller.row('printer',ready?best.m.name+' · '+sector:'Sin equipo compatible',ready?'Se reservará material al iniciar.':esc(best?.issues.join(' · ')||'Revisá el sector.'),'',ready?'mint':'warn')+
-      (ready?btn('Iniciar prueba en '+best.m.name,'autoStart','primary','play'):'')+btn('Agregar a la cola de prueba','enqueuePart',ready?'secondary expert-link':'primary','queue'));
+      Taller.row('printer',ready?esc(best.m.name+' · '+sector):'Sin equipo compatible',ready?'Se reservará material al iniciar.':esc(best?.issues.join(' · ')||'Revisá el sector.'),'',ready?'mint':'warn')+
+      (ready?btn('Iniciar prueba en '+esc(best.m.name),'autoStart','primary','play'):'')+btn('Agregar a la cola de prueba','enqueuePart',ready?'secondary expert-link':'primary','queue'));
     function submit(start){
       q.id=Math.max(103,...model.jobs.map(job=>job.id))+1;
       model.jobs.push(q);

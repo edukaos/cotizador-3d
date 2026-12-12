@@ -22,6 +22,7 @@
   }
   const model=crearPlanificador({machines,spools,jobs,history,rate:admin?1200:null});
   Taller.produccion=model;
+  model.sectors=sectors;
   const {grams,findJob,machine,available,candidates,waiting,active,spool}=model;
   const num=(label,id,value,min=1,max=100000)=>`<label class="field">${label}<input required id="${id}" type="number" min="${min}" max="${max}" value="${value}"></label>`;
   const val=id=>Number($('#'+id).value);
@@ -40,7 +41,7 @@
   function jobCard(q,i){
     const run=active(q),retry=q.status==='retry',best=waiting(q)?candidates(q)[0]:null,ready=best&&!best.issues.length;
     const m=machine(q.machine);
-    const info=run?m.name+' · '+(m.state==='off'?'Sin señal':m.state==='warn'?'En pausa':'En curso'):retry?'Falló en '+m.name:ready?'Sugerida · '+best.m.name:best?.issues[0]||'No hay máquinas';
+    const info=run?m.name+' · '+(m.state==='off'?'Sin señal':m.state==='warn'?'En pausa':'En curso'):retry?'Falló en '+(m?.name||'equipo retirado'):ready?'Sugerida · '+best.m.name:best?.issues[0]||'No hay máquinas';
     const actions=run?btn('Abrir ficha','machine:'+m.n)+(m.state==='off'?'':btn('Registrar resultado','result:'+q.id,'primary')):
       retry?btn(admin?'Ver costos':'Ver intentos','cost:'+q.id)+btn('Reimprimir','retry:'+q.id,'primary','sync'):
       (i?btn('Priorizar','up:'+q.id,'plain'):'')+btn(ready?'Asignar':'Revisar','job:'+q.id,ready?'primary':'secondary');
@@ -71,7 +72,7 @@
     const group=candidates(q).filter(r=>r.m.zone===q.sector);
     return group.map(({m,issues,spool:s})=>row('printer',esc(m.name)+' · '+m.model,
       issues.length?esc(issues.join(' · ')):esc(rollLabel(s))+' · AMS '+s.slot,
-      issues.length?'':btn('Iniciar prueba','start:'+q.id+':'+m.n,'primary','play'),issues.length?'warn':'mint')).join('');
+      issues.length?'':btn('Iniciar prueba','start:'+q.id+':'+m.n,'primary','play'),issues.length?'warn':'mint')).join('')||'<p>El sector no tiene impresoras. Elegí otro destino.</p>';
   }
   on('job',id=>{
     const q=findJob(id);if(!q||!waiting(q))return;
@@ -130,6 +131,8 @@
   on('changeLot',id=>{if(valid())commit(()=>model.move(id,val('grams')*($('#choice').selectedIndex?-1:1)),'Saldo actualizado');});
   let selected=6;
   add('ams','Materiales y AMS','roll','Operación',()=>{
+    if(!machines.length)return title('Materiales y AMS','Primero agregá una impresora.');
+    if(!machine(selected))selected=machines[0].n;
     const m=machine(selected);
     return title('Materiales y AMS','Simulación de cuatro ranuras por impresora',btn('Volver a la cola','go:cola','secondary','queue'))+
       '<div class="panel"><label class="field">Impresora<select id="amsDevice">'+machines.map(x=>`<option value="${x.n}" ${x===m?'selected':''}>${esc(x.name+' · '+x.zone+' · '+x.model+(x.state==='ready'?' · Libre':''))}</option>`).join('')+'</select></label>'+
@@ -142,7 +145,7 @@
   document.addEventListener('change',e=>{if(e.target.id==='amsDevice'){selected=Number(e.target.value);draw();}});
   on('tray',slot=>{
     const options=spools.filter(s=>!s.reserved&&(!s.machine||machine(s.machine).state==='ready'));
-    modal(machine(selected).name+' · Ranura '+slot,'<label class="field">Bobina<select id="roll">'+options.map(s=>`<option value="${s.id}" ${s.machine===selected&&s.slot===+slot?'selected':''}>${esc(rollLabel(s))} · ${esc(machine(s.machine)?.name||'Depósito')}</option>`).join('')+
+    modal(esc(machine(selected).name)+' · Ranura '+slot,'<label class="field">Bobina<select id="roll">'+options.map(s=>`<option value="${s.id}" ${s.machine===selected&&s.slot===+slot?'selected':''}>${esc(rollLabel(s))} · ${esc(machine(s.machine)?.name||'Depósito')}</option>`).join('')+
       '<option value="">Dejar vacía</option></select></label><p>Al mover una bobina se libera su ranura anterior. La que reemplaces vuelve al depósito.</p>'+feedback+btn('Asignar','saveTray:'+slot,'primary'));
   });
   on('saveTray',slot=>commit(()=>model.load($('#roll').value,selected,+slot),'Ranura actualizada'));
@@ -156,8 +159,8 @@
   });
   let rule=sectors[0];
   add('reglas','Reglas de asignación','gear','Operación',()=>title('Reglas de asignación','Sector de destino para PLA negro')+
-    '<div class="panel">'+field('Sector preferido',[rule,...sectors.filter(v=>v!==rule)])+btn('Aplicar a pendientes','routeJobs','primary')+'</div>','Aplicá una regla de destino por material.');
+    '<div class="panel">'+field('Sector preferido',sectors.includes(rule)?[rule,...sectors.filter(v=>v!==rule)]:sectors)+btn('Aplicar a pendientes','routeJobs','primary')+'</div>','Aplicá una regla de destino por material.');
   on('routeJobs',()=>{rule=$('#choice').value;for(const q of jobs)if(waiting(q)&&q.material===materials[0])q.sector=rule;go('cola');toast('Preferencia aplicada a PLA negro');});
   add('auto','Producción continua','sync','Operación',()=>title('Producción continua','Confirmá el retiro antes de volver a usar la máquina.')+
-    '<div class="panel">'+(machines.filter(m=>m.state==='done').map(m=>row('printer',m.name,esc(m.part),btn('Ver máquina','machine:'+m.n))).join('')||'No hay piezas para retirar.')+'</div><div class="job-links">'+btn('Revisar cola','go:cola')+'</div>','Identificá camas pendientes de liberar.');
+    '<div class="panel">'+(machines.filter(m=>m.state==='done').map(m=>row('printer',esc(m.name),esc(m.part),btn('Ver máquina','machine:'+m.n))).join('')||'No hay piezas para retirar.')+'</div><div class="job-links">'+btn('Revisar cola','go:cola')+'</div>','Identificá camas pendientes de liberar.');
 })();

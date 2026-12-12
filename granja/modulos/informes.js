@@ -16,7 +16,7 @@
   const weight=n=>n>=1000?num(n/1000)+' kg':n+' g';
   const date=n=>new Date(n).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'});
   const select=()=>metricas.select(period,zone,device);
-  const zones=[...new Set(model.machines.map(m=>m.zone))];
+  const zones=model.sectors;
   const option=(key,label,value)=>`<option value="${key}" ${value===key?'selected':''}>${esc(label)}</option>`;
   const dd=(key,label,options)=>`<select id="${key}" aria-label="${label}">${options}</select>`;
   function controls(){
@@ -62,7 +62,7 @@
     const ordered=data.fleet.slice().sort((a,b)=>sort==='id'?a.m.n-b.m.n:b[sort]-a[sort]);
     const cells=values=>values.map(v=>'<td>'+v+'</td>').join('');
     const content=byMachine?ordered.slice(0,limit).map(s=>'<tr>'+cells([
-      btn(esc(s.m.name),'machineCosts:'+s.m.n,'plain'),s.m.zone,num(s.ok),num(s.failed),pct(s.efficiency),hours(s.on),hours(s.minutes),hours(s.pause),hours(s.idle),hours(s.lost),weight(s.used),weight(s.waste)])+'</tr>').join(''):
+      btn(esc(s.m.name),'machineCosts:'+s.m.n,'plain'),esc(s.m.zone),num(s.ok),num(s.failed),pct(s.efficiency),hours(s.on),hours(s.minutes),hours(s.pause),hours(s.idle),hours(s.lost),weight(s.used),weight(s.waste)])+'</tr>').join(''):
       orders.slice(0,limit).map(([id,r])=>'<tr>'+cells([btn('P-'+id,'cost:'+id,'plain'),esc(r[0].part),date(r[0].at),esc(r[0].name),r.length,failures(r).length,hours(sum(r,'minutes')),weight(sum(r,'used'))])+'</tr>').join('');
     const headers=byMachine?['Impresora','Sector','Buenas','Fallidas','Éxito','Encendida','Impresión','Pausa','Libre','Sin señal','Usado','Perdido']:['Pedido','Pieza','Último cierre','Máquina','Intentos','Fallos','Impresión','Material'];
     return `<section class="panel metrics-table"><div class="between"><div class="segment">${btn('Máquinas · '+data.fleet.length,'group:machine',byMachine?'selected':'')}${btn('Pedidos','group:pedido',byMachine?'':'selected')}</div>
@@ -71,6 +71,8 @@
       ${!count?'<p>Sin intentos en este período.</p>':count>limit?btn('Mostrar más · '+limit+' de '+num(count),'moreReports','secondary'):''}</section>`;
   }
   add('informes','Estadísticas','report','',()=>{
+    if(!zones.includes(zone))zone='all';
+    if(!model.machines.some(m=>m.n===device&&(zone==='all'||m.zone===zone)))device=0;
     const data=select(),s=data.totals;
     const times=[['Imprimiendo',s.minutes,'mint'],['En pausa',s.pause,'warn'],['Libre',s.idle,'blue'],['Apagada',s.off,'accent'],['Sin señal',s.lost,'red']];
     return '<div class="report">'+title('Estadísticas',data.fleet.length+' de '+model.machines.length+' impresoras · '+date(data.series[0].date)+' al '+date(data.series.at(-1).date)+' · Datos simulados',controls())+
@@ -109,7 +111,7 @@
     a.download='granja-simulada-'+period+'d.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   });
   function details(logs,byJob){
-    if(!logs.length)return;
+    if(!logs.length)return modal('Sin intentos','<p>No hay trabajos cerrados en el período.</p>');
     const first=logs[0],q=findJob(first.id);
     const summary=logs.slice(0,30).map(l=>row(l.failed?'alert':'check',esc('P-'+l.id+' · '+l.name+' · '+(l.failed?l.reason:'Terminada')),
       esc(date(l.at)+' · '+l.qty+' u. · '+l.spool+' · '+l.material+' · '+l.used+' g · '+l.minutes+' min + '+l.pause+' min en pausa'+(admin?' · '+cash(total([l])):'')), '',l.failed?'red':'mint')).join('');

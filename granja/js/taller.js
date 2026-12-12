@@ -98,7 +98,9 @@ window.Taller = (() => {
     };
     $('#collapse').innerHTML=icon('side')+'<span>Plegar menú</span>';
     $('#collapse').onclick=()=>root.classList.toggle('mini');
-    go(routes.has('panel')?'panel':'herramientas');
+    const deepLink=()=>({'#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
+    if(!root.dataset.monitor)window.addEventListener('hashchange',()=>{if(deepLink())go(deepLink());});
+    go(routes.has(deepLink())?deepLink():routes.has('panel')?'panel':'herramientas');
   });
   return {demoAdmin,$,add,on,btn,icon,symbol,row,title,modal,close,draw,go,field,cash,esc,toast,confirmDemo,routes};
 })();

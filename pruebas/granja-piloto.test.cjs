@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'..','granja',name),'utf8');
-function boot(admin=false){
+function boot(admin=false,storage=new Map()){
   const elements=new Map(),events={},modes=[{},{}];
   const el=id=>{
     if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',dataset:{},classList:{toggle(){}},
@@ -14,7 +14,7 @@ function boot(admin=false){
   const fire=e=>events[e.type]?.forEach(f=>f(e));
   const doc={documentElement:el('html'),getElementById:id=>el('#'+id),querySelector:el,querySelectorAll:()=>[],
     dispatchEvent:fire,addEventListener:listen};
-  const g={document:doc,console,CustomEvent,location:{hash:admin?'#demo-administracion':''},
+  const g={localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},document:doc,console,CustomEvent,location:{hash:admin?'#demo-administracion':''},
     innerWidth:1280,addEventListener:listen,scrollTo(){},setTimeout(){},clearTimeout(){}};
   g.window=g;
   vm.createContext(g);
@@ -155,4 +155,42 @@ test('historial completo, totales y filtros de granja, sector e impresora',()=>{
   T.go('informes');click('period:30');click('group:pedido');
   assert.match(el('#page').innerHTML,/Piezas fallidas/);
   assert.doesNotMatch(el('#page').innerHTML,/Costo de impresión|NaN|undefined/);
+});
+
+test('crear, editar y borrar sectores y equipos, conservar IDs y configuración',()=>{
+  const store=new Map(),{T,p,el,click}=boot(false,store);
+  el('input[name=tone]:checked').value='rose';el('input[name=glyph]:checked').value='roll';
+  el('#zoneName').value='Prototipos';click('saveZone:new');
+  assert.equal(p.sectors.length,5);
+  assert.match(T.organizar.badge('Prototipos'),/rose/);
+  for(const [k,v] of Object.entries({Name:'Línea 8',Zone:'Prototipos',Bed:'256',Nozzle:'0,4',Model:'A1'}))el('#device'+k).value=v;
+  click('saveDevice:0');assert.equal(p.machine(81).name,'Línea 8');
+  el('#deviceName').value='Bambu 07';click('saveDevice:81');
+  assert.equal(p.machine(81).name,'Línea 8');
+  el('#deviceName').value='Línea 9';click('saveDevice:81');
+  el('#zoneName').value='Muestras';click('saveZone:4');
+  assert.equal(p.machine(81).zone,'Muestras');
+  const second=boot(false,store);
+  assert.equal(second.p.machine(81).zone,'Muestras');
+  assert.equal(second.p.machine(81).name,'Línea 9');
+  assert.equal(second.T.metricas.select(7,'Muestras').fleet[0].count,0);
+  second.el('#transfer').value='Muestras';second.click('dropZone:0');
+  assert.equal(second.p.machine(6).zone,'Muestras');
+  assert.equal(second.p.findJob(104).sector,'Muestras');
+  second.click('dropDevice:6');assert.equal(second.p.spools[0].machine,null);
+  second.click('machine:7');assert.match(second.el('#sheet').innerHTML,/Bambu 07/);
+  second.click('dropDevice:81');
+  const after=boot(false,store);
+  assert.equal(after.p.machine(81),undefined);assert.equal(after.p.machine(6),undefined);
+  assert.equal(after.p.findJob(104).sector,'Muestras');
+  for(const r of after.T.routes.values())assert.ok(r.draw().length>10,r.id);
+});
+test('se protege la impresora asignada y se rechazan nombres duplicados o inválidos',()=>{
+  const {p,el,click}=boot();
+  p.start(104,6);click('dropDevice:6');assert.equal(p.machine(6).order,104);
+  el('input[name=tone]:checked').value='rose';el('input[name=glyph]:checked').value='roll';
+  for(const v of ['sector a','<script>','+SUM(1)','Todos los sectores']){
+    el('#zoneName').value=v;click('saveZone:new');
+  }
+  assert.equal(p.sectors.length,4);
 });
