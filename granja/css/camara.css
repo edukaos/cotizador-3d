@@ -1,8 +1,14 @@
 .camera-box{margin:10px 0 14px;min-width:0}
-.camera-head{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.camera-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:34px;margin-bottom:8px}
 .camera-head span{font-size:13px;color:var(--muted,#c1b6d8)}
-.camera-head button{margin-left:auto;padding:5px 10px;font-size:13px;color:var(--accent,#d2bdff);border:1px solid var(--line,#55455f);border-radius:10px;min-height:34px}
-.camera-box canvas{width:100%;display:block;aspect-ratio:16/9;object-fit:contain;border-radius:13px;background:#101218}
+.camera-head button{min-width:118px;padding:5px 10px;font-size:13px;color:var(--accent,#d2bdff);border:1px solid var(--line,#55455f);border-radius:10px;min-height:34px}
+.camera-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:13px;background:#101218}
+.camera-frame canvas,.camera-off{position:absolute;inset:0;width:100%;height:100%}
+.camera-frame canvas{object-fit:contain}
+.camera-off{display:grid;justify-items:center;align-content:center;gap:12px;background:#13151d;color:#b9bccc;text-align:center}
+.camera-off svg{width:clamp(44px,17%,78px);height:auto;color:#9299b1}
+.camera-off strong{font-weight:550}
+@media(max-width:380px){.camera-head{grid-template-columns:1fr auto}.camera-head span{grid-row:2;min-height:20px}.camera-head button{grid-column:2;grid-row:1/3}}
 .camera-box [hidden]{display:none}
 #sheet:has(.camera-box){width:min(900px,95vw);padding:20px 24px}
 #sheet:has(.camera-box) .between{margin-bottom:6px}

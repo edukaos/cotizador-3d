@@ -100,13 +100,31 @@ window.CamaraGranja = (() => {
     stop();
     const box=document.createElement('section');
     box.className='camera-box';
-    box.innerHTML='<div class="camera-head"><strong>Cámara</strong><span role="status"></span><button type="button"></button></div><canvas aria-label="Imagen de la impresora"></canvas>';
+    box.innerHTML=`
+      <div class="camera-head"><strong>Cámara</strong><span role="status"></span><button type="button"></button></div>
+      <div class="camera-frame">
+        <canvas aria-label="Imagen de la impresora"></canvas>
+        <div class="camera-off" role="status" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M3 3l18 18M9 5h5a2 2 0 0 1 2 2v3l6-3v10l-4-2M15 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 1-1.7"/>
+          </svg>
+          <strong></strong>
+        </div>
+      </div>`;
     host.append(box);
     const canvas=box.querySelector('canvas'),status=box.querySelector('span'),button=box.querySelector('button');
+    const placeholder=box.querySelector('.camera-off');
+    function showPlaceholder(message){
+      canvas.hidden=true;
+      canvas.width=1;
+      status.textContent='';
+      placeholder.querySelector('strong').textContent=message;
+      placeholder.hidden=false;
+    }
     const unavailable=m.online===false||m.state==='off'||(!demo&&!m.camera);
     if(unavailable){
-      canvas.hidden=button.hidden=true;
-      status.textContent=m.online===false||m.state==='off'?'Máquina sin conexión':'Sin cámara configurada';
+      button.hidden=true;
+      showPlaceholder(m.online===false||m.state==='off'?'Máquina sin conexión':m.remote?'Cámara disponible solo en el servidor':'Sin cámara configurada');
       return;
     }
     function start(){
@@ -123,13 +141,12 @@ window.CamaraGranja = (() => {
       document.addEventListener('visibilitychange',()=>{if(document.hidden)end();},{signal});
       button.textContent='Cerrar cámara';
       button.onclick=end;
+      placeholder.hidden=true;
       canvas.hidden=false;
       status.textContent=demo?'Simulación':'Conectando…';
       signal.addEventListener('abort',()=>{
         observer.disconnect();
-        canvas.hidden=true;
-        canvas.width=1;
-        status.textContent='Cámara cerrada';
+        showPlaceholder('Cámara apagada');
         button.textContent='Abrir cámara';
         button.onclick=start;
       },{once:true});
@@ -139,7 +156,7 @@ window.CamaraGranja = (() => {
       }).catch(error=>{
         if(signal.aborted)return;
         end();
-        status.textContent=error.message==='Ya hay otra cámara abierta.'?error.message:'Sin señal';
+        showPlaceholder(error.message==='Ya hay otra cámara abierta.'?error.message:'Sin señal');
         button.textContent='Reintentar';
       });
     }

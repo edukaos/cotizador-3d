@@ -7,6 +7,9 @@ window.Taller = (() => {
     alert:'M10.4 4a1.9 1.9 0 0 1 3.2 0l8 14a2 2 0 0 1-1.6 3H4a2 2 0 0 1-1.6-3zM12 9v5M12 17h.1',
     report:'M4 20V9M11 20V4M18 20v-7',box:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5',
     stack:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+    thermometer:'M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0M12 9v9M18 5h3M18 9h2',
+    pause:'M7 5h3v14H7zM14 5h3v14h-3z',play:'M6 4l13 8-13 8z',
+    compact:'M3 3h7v4H3zM14 3h7v4h-7zM3 10h7v4H3zM14 10h7v4h-7zM3 17h7v4H3zM14 17h7v4h-7z',
     gear:'M3 6h4m4 0h10M3 18h10m4 0h4M7 4h4v4H7zM13 16h4v4h-4zM3 12h8m4 0h6M11 10h4v4h-4z',
     roll:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 19h4',
     printer:'M4 3h16v18H4zM8 7h8M12 7v4M7 17h10M10 14h4v3',
@@ -77,7 +80,7 @@ window.Taller = (() => {
     else toast('Herramienta desconectada.');
   });
   window.addEventListener('DOMContentLoaded',()=>{
-    add('herramientas','Herramientas','gear','',directory);
+    if(!document.documentElement.dataset.monitor)add('herramientas','Herramientas','gear','',directory);
     const root=document.documentElement;
     root.classList.toggle('mini',innerWidth<=1140);
     $('#theme').innerHTML=icon('theme');$('#theme').onclick=()=>root.classList.toggle('light');

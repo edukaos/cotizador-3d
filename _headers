@@ -1,5 +1,8 @@
-# Cabeceras de Cloudflare Pages: nadie puede meter el cotizador dentro de otra página (para engañar clics).
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  X-Robots-Tag: noindex, nofollow
+/granja/*
+  Cache-Control: no-store
+  Content-Security-Policy: default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'

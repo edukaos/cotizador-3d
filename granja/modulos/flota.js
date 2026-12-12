@@ -3,16 +3,18 @@
   const names=['Carcasa de sensor','Soporte angular','Engranaje 32T','Base hexagonal','Perilla de ajuste','Cubierta de motor','Adaptador de tubo','Guía de cable'];
   const materials=['PLA · Lila','PETG · Naranja','PLA · Menta','PETG · Azul'];
   const colors=['#ab91ff','#ff9f54','#64daae','#72adff'];
-  const states={run:['Imprimiendo','mint'],warn:['En pausa','warn'],off:['Sin conexión','red'],ready:['Disponible','blue'],done:['Retirar pieza','accent']};
-  const machines=Array.from({length:80},(_,i)=>{
+  const states={run:['Imprimiendo','mint'],warn:['En pausa','warn'],off:['Sin conexión','red'],error:['Fallida','red'],prep:['Preparando','blue'],unknown:['Sin datos','warn'],ready:['Disponible','blue'],done:['Retirar pieza','accent']};
+  const live=document.documentElement.dataset.monitor==='local';
+  const {esc}=Taller;
+  let machines=live?[]:Array.from({length:80},(_,i)=>{
     const n=i+1,part=(n*5)%8;
     const state=[2,7,23].includes(n)?'warn':[32,76].includes(n)?'off':n%11===0?'done':n%6===0?'ready':'run';
     return {n,name:'Bambu '+String(n).padStart(2,'0'),model:['P1S','A1','X1 Carbon'][i%3],zone:'Sector '+['A','B','C','D'][Math.floor(i/20)],
       state,part:names[part],color:colors[part%4],material:materials[part%4],progress:state==='done'?100:18+(n*37)%80,
       reason:state==='off'?'Revisar conexión':n===23?'Pieza despegada':'Filamento agotado'};
   });
-  let filter='all',dense=false,search='',area='Todos los sectores';
-  const attention=m=>['warn','off'].includes(m.state);
+  let filter='all',view='cards',search='',area='Todos los sectores';
+  const attention=m=>['warn','off','error'].includes(m.state)||!!m.problem;
   const matches=(m,k)=>k==='all'||(k==='attention'?attention(m):k==='available'?['ready','done'].includes(m.state):m.state===k);
   function part(m){
     if(m.state==='ready'||attention(m))return `<span class="part">${icon(m.state==='ready'?'check':'alert')}</span>`;
@@ -23,32 +25,64 @@
     ];
     return `<span class="part" style="--tone:${m.color}"><svg aria-hidden="true" viewBox="0 0 48 48">${shapes[m.n%3]}</svg></span>`;
   }
-  function card(m){
-    const [status,tone]=states[m.state];
-    const idle=m.state==='ready',offline=m.state==='off';
-    const label=attention(m)?m.reason:idle?'Cama libre':m.part;
-    const description=offline?'Último dato hace 8 min':idle?'Lista para asignar':m.material;
-    const eta=m.state==='run' ? (100-m.progress)*2+' min restantes':m.state==='done'?'Finalizada':m.state==='warn'?'Revisar':'';
-    return `<button class="machine ${attention(m)?'attention':''}" style="--tone:var(--${tone})" data-action="machine:${m.n}">
-    <div class="between"><strong>${m.name}</strong><span class="tag">${status}</span></div>
-    <div class="model sub">${m.model} · ${m.zone}</div>
-    <div class="identity">${part(m)}<div><b style="color:${attention(m)?'var(--tone)':'inherit'}">${label}</b><div class="sub">${description}</div></div></div>
-    <div class="between"><span>${idle||offline?'—':m.progress+' %'}</span><span class="sub">${eta || (idle?'Disponible':'Sin señal')}</span></div>
-    <div class="track"><i style="width:${idle||offline?0:m.progress}%"></i></div></button>`;
+  let canAdd=false,serverDemo=false,remote=false,selected=null;
+  function values(m){
+    const [label,tone]=states[m.state],idle=m.state==='ready',off=m.state==='off';
+    const progress=idle||off?null:m.progress;
+    const data=!live&&progress!=null;
+    const eta=data&&m.state==='run'?(100-progress)*2:m.eta;
+    const nozzle=data?215:m.nozzle,bed=data?60:m.bed;
+    return {label:m.status||label,tone,idle,off,progress,
+      piece:idle?'Cama libre':m.part||'—',material:idle||off?'—':m.material||'—',
+      pct:progress==null?'—':Math.round(progress)+' %',
+      time:idle||off||eta==null?'—':eta+' min',
+      layer:data?Math.round(progress*3.6)+'/360':m.layer!=null?m.layer+'/'+(m.layers??'—'):'—',
+      nozzle:nozzle==null?'—':Math.round(nozzle)+'°',bed:bed==null?'—':Math.round(bed)+'°'};
   }
+  const bar=v=>`<span class="track"><i style="width:${v.progress??0}%"></i></span>`;
+  function card(m){
+    const v=values(m);
+    return `<button class="machine ${attention(m)?'attention':''}" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
+    <div class="between"><strong>${esc(m.name)}</strong><span class="tag">${esc(v.label)}</span></div>
+    <div class="model sub">${esc(m.model)} · ${esc(m.zone)}</div>
+    <div class="identity">${part(m)}<div><b style="color:${attention(m)?'var(--tone)':'inherit'}">${esc(attention(m)?m.reason:v.piece)}</b><div class="sub">${esc(v.idle?'Lista para asignar':v.off?'Revisá la red del taller':v.material)}</div></div></div>
+    <div class="between"><span>${v.pct}</span><span class="sub">${v.time==='—'?esc(v.label):v.time+' restantes'}</span></div>
+    ${bar(v)}</button>`;
+  }
+  function line(m){
+    const v=values(m),status=attention(m)?m.reason:v.label;
+    return `<button class="fleet-line" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
+      <strong title="${esc(m.name)}">${esc(m.name)}</strong><span>${esc(m.model)}</span>
+      <span class="tag" title="${esc(v.label+' · '+status)}">${esc(status)}</span>
+      <span title="${esc(v.piece)}">${esc(v.piece)}</span>
+      <span title="${esc(v.material)}">${!live&&v.material!=='—'?'<i class="swatch" style="background:'+m.color+'"></i>':''}${esc(v.material)}</span>
+      <span class="pct">${bar(v)}${v.pct}</span><span>${v.time}</span><span>${v.layer}</span>
+      <span title="Boquilla / cama">${v.nozzle} / ${v.bed}</span></button>`;
+  }
+  const zones=()=>[...new Set(machines.map(m=>m.zone))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
   function cards(){
     const list=machines.filter(m=>matches(m,filter)&&(area==='Todos los sectores'||m.zone===area)&&
-        [m.name,m.model,m.part,m.material].join(' ').toLowerCase().includes(search.toLowerCase()));
-    return list.map(card).join('')||'<p>Sin coincidencias. Probá otro filtro.</p>';
+        [m.name,m.model,m.part,m.material,m.zone,attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
+    if(!list.length)return '<p>'+(machines.length?'Sin coincidencias. Probá otro filtro.':canAdd?'Agregá la primera Bambu para empezar.':'Esperando datos del servidor…')+'</p>';
+    if(view!=='list')return list.map(card).join('');
+    const labels=['Impresora','Modelo','Estado','Trabajo','Material','Avance','Restan','Capa','Boq. / cama'];
+    return zones().map((zone,i)=>{
+      const group=list.filter(m=>m.zone===zone);
+      if(!group.length)return '';
+      return `<section class="sector" style="--zone:var(--${['accent','blue','mint','warn'][i%4]})">
+        <h2>${esc(zone)}<small>${group.length} ${group.length===1?'impresora':'impresoras'}</small></h2>
+        <div class="fleet-line labels">${labels.map(t=>'<span>'+t+'</span>').join('')}</div>
+        ${group.map(line).join('')}</section>`;
+    }).join('');
   }
   add('panel','Panel de granja','home','Operación',()=>{
     const stats=[['all','Impresoras','printer','accent'],['run','Imprimiendo','stack','mint'],['attention','Con alertas','alert','warn'],['available','Libres o por retirar','check','blue']];
-    return title('Panel de granja','',btn('Nueva impresión','newJob','primary desktop','plus'))+
+    return title('Panel de granja','',live?(canAdd?btn('Agregar Bambu','alta','primary','plus'):''):btn('Nueva impresión','newJob','primary desktop','plus'))+
       `<div class="stats">${stats.map(([k,label,ico,tone])=>`<button class="stat" style="--tone:var(--${tone})" data-action="filter:${k}" aria-pressed="${k===filter}"><span>${label}</span><b>${machines.filter(m=>matches(m,k)).length}</b>${symbol(ico,tone)}</button>`).join('')}</div>
       <div class="toolbar"><div class="row"><label class="search">${icon('search')}<input id="find" aria-label="Buscar impresora o pieza" placeholder="Buscar máquina o pieza" value="${Taller.esc(search)}"></label>
-      <select id="area" aria-label="Sector">${['Todos los sectores','Sector A','Sector B','Sector C','Sector D'].map(v=>`<option ${area===v?'selected':''}>${v}</option>`).join('')}</select></div>
-      <div class="segment">${btn('Tarjetas','density:cards',dense?'':'selected','home')}${btn('Compacta','density:dense',dense?'selected':'','queue')}</div></div>
-      <div id="cards" class="machines ${dense?'dense':''}">${cards()}</div>`;
+      <select id="area" aria-label="Sector">${['Todos los sectores',...zones()].map(v=>`<option ${area===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+      <div class="segment">${btn('Tarjetas','density:cards',view==='cards'?'selected':'','home')}${btn('Compacta','density:dense',view==='dense'?'selected':'','compact')}${btn('Lista','density:list',view==='list'?'selected':'','queue')}</div></div>
+      <div id="cards" class="machines ${view}">${cards()}</div>`;
   },'Revisá avance, alertas y disponibilidad por sector.');
   document.addEventListener('input',e=>{
     if(e.target.id==='find')search=e.target.value;
@@ -56,30 +90,130 @@
     else return;
     $('#cards').innerHTML=cards();
   });
-  on('filter',k=>{filter=k;search='';area='Todos los sectores';draw();});
-  on('density',mode=>{dense=mode==='dense';draw();});
+  on('filter',k=>{filter=k;draw();});
+  on('density',mode=>{view=mode;draw();});
+  function information(m){
+    const v=values(m);
+    const action={run:'Pausar',warn:live?'Reanudar':'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
+    const can=!live||(m.control&&['run','warn'].includes(m.state)&&!m.pending);
+    return `<span class="tag" style="--tone:var(--${v.tone})">${esc(v.label)}</span><p>${esc(m.model)} · ${esc(m.zone)}${live&&m.seen?' · Última lectura '+new Date(m.seen).toLocaleTimeString('es-AR'):''}</p>`+
+      (attention(m)?row('alert',esc(m.reason),v.off?'Verificá la red del taller.':'Revisá el equipo antes de continuar.','','red'):'')+
+      (!v.idle?row('box',esc(v.piece),esc(v.material)):'')+
+      (!v.idle&&!v.off?row('stack',v.pct==='—'?'Sin avance informado':v.pct+' completado','Capa '+v.layer+' · Restan '+v.time,'','mint'):'')+
+      (!v.off?row('thermometer','Boquilla '+v.nozzle+' · Cama '+v.bed,!live||serverDemo?'Lecturas de ejemplo':'Temperatura en °C','','blue'):'')+
+      (can?btn(action,'switch:'+m.n,'primary '+(m.state==='run'?'pause-action':''),m.state==='run'?'pause':m.state==='warn'?'play':''):
+        '<p>'+(m.pending?'Esperando confirmación de la impresora…':m.control?'':'Solo lectura')+'</p>');
+  }
   on('machine',id=>{
-    const m=machines[id-1];
-    const [state,tone]=states[m.state];
-    const action={run:'Pausar',warn:'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
-    const information=`<span class="tag" style="--tone:var(--${tone})">${state}</span><p>${m.model} · ${m.zone}</p>`+
-      (attention(m)?row('alert',m.reason,m.state==='off'?'Verificá la red del taller.':'Revisá el equipo antes de reanudar.','','warn'):'')+
-      (m.state!=='ready'?row('box',m.part,m.material):'')+
-      (!['ready','off'].includes(m.state)?row('stack',m.progress+' % completado','Capa '+Math.round(m.progress*3.6)+' de 360')+row('gear','Boquilla 215 °C · Cama 60 °C','Lecturas de ejemplo'):'')+
-      btn(action,'switch:'+id,'primary');
-    if(!window.CamaraGranja)return modal(m.name,information);
-    modal(m.name,'<div class="viewer-grid"><div id="machineCamera"></div><div>'+information+'</div></div>');
-    window.CamaraGranja.mount($('#machineCamera'),m,true);
+    const m=machines[id-1];if(!m)return;
+    selected=m.id;
+    modal(esc(m.name),'<div class="viewer-grid"><div id="machineCamera"></div><div id="readings">'+information(m)+'</div></div>');
+    window.CamaraGranja?.mount($('#machineCamera'),{...m,remote},!live||serverDemo&&!remote);
   });
-  on('switch',id=>{
+  on('switch',async id=>{
     const m=machines[id-1];
+    if(live){
+      if(!m?.control||m.pending||!['run','warn'].includes(m.state))return;
+      const pause=m.state==='run';
+      if(!confirm('¿'+(pause?'Pausar':'Reanudar')+' la impresión en '+m.name+'?'))return;
+      m.pending=true;$('#readings').innerHTML=information(m);
+      try{
+        const res=await fetch('/api/accion/'+(pause?'pause':'resume')+'/'+encodeURIComponent(m.id),{method:'POST',headers:{'X-Quiron-Action':'operario'},signal:AbortSignal.timeout(10000)});
+        if(!res.ok)throw Error();
+        toast('Orden enviada. Esperando datos de la impresora.');
+      }catch{toast('Orden sin confirmar. Revisá la máquina antes de repetir.');}
+      return;
+    }
     if(m.state==='ready')return go('cola');
     if(m.state==='run')m.reason='Pausa del operario';
     m.state={run:'warn',warn:'run',off:'ready',done:'ready'}[m.state];
     close();draw();toast(m.name+' · '+states[m.state][0]+' en la demo');
   });
   add('alertas','Alertas','alert','',()=>title('Alertas','Máquinas que necesitan atención')+'<div class="panel">'+
-    (machines.filter(attention).map(m=>row('alert',m.reason,m.name+' · '+m.zone,btn('Revisar','machine:'+m.n),states[m.state][1])).join('')||'Todo en orden.')+'</div>');
+    (machines.filter(attention).map(m=>row('alert',esc(m.reason),esc(m.name+' · '+m.zone),btn('Revisar','machine:'+m.n),states[m.state][1])).join('')||(machines.length?'Todo en orden.':'Sin datos del servidor.'))+'</div>');
+  if(live){
+    on('alta',()=>{
+      if(!canAdd)return;
+      modal('Agregar Bambu',`<form id="alta" autocomplete="off">
+        <p>La impresora debe estar encendida y conectada a la red del taller.</p>
+        <div class="pair-fields">
+        <label>Nombre<input required name="name" placeholder="Bambu 01" maxlength="60"></label>
+        <label>Sector<input required name="zone" placeholder="Sector A" maxlength="60"></label>
+        <label>Modelo<input required name="model" placeholder="P1S" maxlength="60"></label>
+        <label>IP de la impresora<input required name="host" placeholder="192.168.1.50"></label>
+        <label>Número de serie<input required name="serial" maxlength="40"></label>
+        <label>Código LAN<input type="password" required name="code" maxlength="32" autocomplete="new-password"></label>
+        </div>
+        <label>Certificado de confianza de la impresora (PEM)<input name="ca" type="file" required accept=".pem,.crt,.cer"></label>
+        <label><input type="checkbox" name="camera"> Cámara JPEG compatible</label>
+        <label><input type="checkbox" name="control"> Permitir pausa y reanudación desde esta PC</label>
+        <p role="status">Se guarda en tu cuenta de Windows si recibimos una lectura.</p>
+        <button class="primary" type="submit">Probar conexión y guardar</button>
+      </form>`);
+      const form=$('#alta'),status=form.querySelector('[role=status]'),submit=form.querySelector('button');
+      form.onsubmit=async e=>{
+        e.preventDefault();if(submit.disabled)return;
+        const data=Object.fromEntries(new FormData(form));
+        const dialog=$('#sheet'),controller=new AbortController();
+        const cancel=()=>controller.abort();
+        dialog.addEventListener('close',cancel,{once:true});
+        submit.disabled=true;status.textContent='Verificando identidad y esperando la primera lectura…';
+        try{
+          if(data.ca.size>40000){status.textContent='Usá un certificado PEM de hasta 40 KB.';return;}
+          data.ca=await data.ca.text();
+          for(const k of ['name','zone','model','host','serial'])data[k]=data[k].trim();
+          data.control=!!data.control;data.camera=!!data.camera;
+          const res=await fetch('/api/alta',{method:'POST',headers:{'Content-Type':'application/json','X-Quiron-Action':'operario'},body:JSON.stringify(data),signal:controller.signal});
+          status.textContent=await res.text();
+          if(res.ok&&form.isConnected&&dialog.open){
+            filter='all';search='';area='Todos los sectores';close();toast(status.textContent);
+          }
+        }catch{status.textContent='Conexión interrumpida. Verificá la lista antes de repetir.';}
+        finally{dialog.removeEventListener('close',cancel);submit.disabled=false;}
+      };
+      $('#sheet').addEventListener('close',()=>form.reset(),{once:true});
+    });
+    async function refresh(){
+      const badge=$('.trial');
+      try{
+        const res=await fetch('/api/estado',{cache:'no-store',signal:AbortSignal.timeout(4500)});
+        if(!res.ok)throw Error();
+        const data=await res.json();
+        remote=data.remote;serverDemo=data.demo;
+        const map={'Imprimiendo':'run','En pausa':'warn','Terminada':'done','Libre':'ready','Preparando':'prep','Fallida':'error','Cancelada':'error'};
+        const next=data.machines.map((m,i)=>({...m,n:i+1,state:m.online?map[m.state]||'unknown':'off',
+          reason:m.problem||m.state,part:m.job,status:m.state,color:'var(--accent)'}));
+        badge.textContent=(remote?'Cliente conectado · ': 'Servidor · ')+(serverDemo?'Prueba':'En línea')+(remote?' · Solo lectura':'');
+        badge.style.color='var(--mint)';
+        const available=!!data.canAdd;
+        if(canAdd===available&&JSON.stringify(next)===JSON.stringify(machines))return;
+        canAdd=available;
+        machines=next;
+        const sheet=$('#sheet');
+        if(sheet.open&&$('#readings')){
+          const m=machines.find(m=>m.id===selected);
+          if(!m)close();
+          else{
+            if(!m.online)window.CamaraGranja?.stop();
+            $('#readings').innerHTML=information(m);
+          }
+        }
+      }catch{
+        badge.textContent='Sin conexión al servidor';badge.style.color='var(--red)';
+        if(!machines.length&&!canAdd)return;
+        canAdd=false;machines=[];window.CamaraGranja?.stop();close();
+      }finally{setTimeout(refresh,2500);}
+      const active=document.activeElement,field=active?.id,caret=active?.selectionStart;
+      const action=active?.dataset.action;
+      draw();
+      if(field==='find'||field==='area'){
+        $('#'+field)?.focus({preventScroll:true});
+        if(field==='find')$('#find')?.setSelectionRange(caret,caret);
+      }else if(action)$('[data-action="'+CSS.escape(action)+'"]')?.focus({preventScroll:true});
+    }
+    window.addEventListener('DOMContentLoaded',refresh);
+    return;
+  }
   add('flota','Control de flota','printer','Operación',()=>title('Control de flota','Acciones por grupo')+`<div class="panel">${['A','B','C','D'].map(a=>{
     const group=machines.filter(m=>m.zone==='Sector '+a);
     return row('printer','Sector '+a,group.filter(m=>m.state==='run').length+' imprimiendo · '+group.filter(attention).length+' alertas',btn('Revisar grupo','batch:'+a));
