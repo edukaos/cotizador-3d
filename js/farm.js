@@ -101,6 +101,59 @@
     return minutes;
   }
 
+  function checkReceipt(r){
+    const validStates=['Preparando','Imprimiendo','En pausa','Terminada','Fallida','Cancelada','Sin conexión'];
+    if(r?.type!=='quiron-intento-v1'||typeof r.attempt!=='string'||!/^[0-9a-f-]{36}$/.test(r.attempt)||
+       typeof r.name!=='string'||r.name.length>240||typeof r.machine!=='string'||!r.machine||r.machine.length>120||
+       typeof r.demo!=='boolean'||!Array.isArray(r.events)||!r.events.length||r.events.length>10000)
+      throw new RangeError('Archivo de impresión inválido.');
+    let previous=0;
+    const events=r.events.map(e=>{
+      if(!Number.isSafeInteger(e?.at)||e.at<previous||e.at>8640000000000000||!validStates.includes(e.state))throw new RangeError('Historial de impresión inválido.');
+      previous=e.at;return {at:e.at,state:e.state};
+    });
+    if(events.length<2 || events.slice(0,-1).some(e=>!validStates.slice(0,3).includes(e.state)) || !['Terminada','Fallida','Cancelada','Sin conexión'].includes(events.at(-1).state))throw new RangeError('El registro todavía está abierto.');
+    return {type:r.type,attempt:r.attempt,machine:r.machine,name:r.name,demo:r.demo,events};
+  }
+  function attemptStats(receipt) {
+    const totals = {print:0, pause:0, prepare:0};
+    const fields = {'Imprimiendo':'print','En pausa':'pause','Preparando':'prepare'};
+    for (let i=1; i<receipt.events.length; i++) {
+      const from = receipt.events[i-1];
+      const to = receipt.events[i];
+      const field = fields[from.state];
+      if (field) totals[field] += (to.at-from.at)/60000;
+    }
+    return {...totals, outcome:receipt.events.at(-1).state};
+  }
+
+  function receiptReport(jobs, group) {
+    const groups = new Map();
+    for (const job of jobs) {
+      for (const receipt of job.receipts || []) {
+        if (receipt.demo) continue;
+        const key = group==='order' ? job.order : receipt.machine;
+        const totals = groups.get(key) || {print:0, pause:0, prepare:0, done:0, failed:0, cancelled:0, interrupted:0};
+        const stats = attemptStats(receipt);
+        totals.print += stats.print;
+        totals.pause += stats.pause;
+        totals.prepare += stats.prepare;
+        const outcomeField = {'Terminada':'done','Fallida':'failed','Cancelada':'cancelled','Sin conexión':'interrupted'}[stats.outcome];
+        totals[outcomeField]++;
+        groups.set(key,totals);
+      }
+    }
+    return groups;
+  }
+
+  function attachReceipt(data,jobId,raw){
+    const receipt=checkReceipt(raw),job=data.jobs.find(j=>j.id===jobId);
+    if(!job)throw new RangeError('La ficha ya no está disponible.');
+    const used=data.jobs.find(j=>j.receipts?.some(r=>r.attempt===receipt.attempt));
+    if(used && used!==job)throw new RangeError('Este intento ya está vinculado a otra ficha.');
+    if(!used)(job.receipts ||= []).push(receipt);
+  }
+
   function remainingGrams(data, lotId) {
     const lot = (data.lots || []).find(item => item.id === lotId);
     if (!lot) return 0;
@@ -143,6 +196,10 @@
             machine: str(event.machine,120), order: str(event.order,160)};
         });
       }
+      if(j.receipts!==undefined){
+        if(!Array.isArray(j.receipts))fail();
+        task.receipts=j.receipts.map(r=>{const result=checkReceipt(r);unique(result.attempt);return result;});
+      }
       if(j.urgent!==undefined){if(typeof j.urgent!=='boolean')fail();task.urgent=j.urgent;}
       if(j.repeatOf!==undefined)task.repeatOf=str(j.repeatOf,120,true);
       if(task.machine&&!machines.some(m=>m.id===task.machine))fail();
@@ -175,7 +232,7 @@
     }
     return clean;
   }
-  const api = {remainingGrams,consumeMaterial,recordChanges,recordedMinutes,nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
+  const api = {attemptStats,receiptReport,attachReceipt,checkReceipt,remainingGrams,consumeMaterial,recordChanges,recordedMinutes,nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
   if (typeof module !== 'undefined') module.exports=api;
   else root.CotizadorFarm=api;
 })(typeof window !== 'undefined' ? window : globalThis);
