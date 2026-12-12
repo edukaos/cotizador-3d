@@ -59,10 +59,15 @@
     get('farmName').focus();get('farmName').select();
   }
   function fmt(x){return Number(x).toLocaleString('es-AR',{maximumFractionDigits:2});}
-  function write(change,msg='') {
+  function write(change,msg='',track=true) {
     if (!openedKey || key()!==openedKey) {if(dialog.open)dialog.close();refresh();return;}
     const d=read(openedKey);
-    try {change(d);localStorage.setItem(openedKey,JSON.stringify(d));}
+    try {
+      const before = d.jobs.map(job => ({...job}));
+      change(d);
+      if (track) farm.recordChanges(before, d.jobs, new Date().toISOString());
+      localStorage.setItem(openedKey,JSON.stringify(d));
+    }
     catch (e) { feedback(e instanceof RangeError ? e.message : 'No se pudo guardar. No se aplicó el cambio.');render();return; }
     render();feedback(msg);return true;
   }
@@ -155,7 +160,7 @@
     if(!file||!scope||scope!==key())return;
     const current=()=>version===backupVersion&&scope===openedKey&&scope===key()&&dialog.open;
     try{
-      if(file.size>3*1024*1024)throw new RangeError('La copia supera el límite de 3 MB.');
+      if(file.size>16*1024*1024)throw new RangeError('La copia supera el límite de 16 MB.');
       const copy=farm.fromBackup(await file.text());
       if(!current())return;
       const orders=workspace.orders(), missing=copy.jobs.filter(j=>j.order&&!orders.some(o=>o.id===j.order)).length;
@@ -171,17 +176,129 @@
     if(write(d=>{
       if(JSON.stringify(d)!==selected.previous)throw new RangeError('Los datos cambiaron. Volvé a elegir la copia antes de restaurarla.');
       Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,selected.copy);
-    },'Copia restaurada. Los pedidos y pagos del Cotizador no cambiaron.')){
+    },'Copia restaurada. Los pedidos y pagos del Cotizador no cambiaron.',false)){
       resetRestore();resetJob();resetMachineForm();switchTab('Machines',true);
     } else {resetRestore();get('farmImport').focus();}
   };
   get('farmEditCancel').onclick=()=>{resetJob();switchTab('Queue',true);feedback('No se guardaron cambios en la ficha.');};
+  function numericField(label, min, step) {
+    const input=node('input');input.type='number';input.min=min;input.step=step;input.required=true;
+    const wrap=node('label',label);wrap.append(input);return {input,wrap};
+  }
+  const stock=node('details');stock.id='farmStock';
+  stock.append(node('summary','Filamento y costos'));
+  const stockList=node('ul',null,'farm-list');
+  const lotForm=node('form',null,'farm-actions');
+  const lotName=node('input');lotName.required=true;lotName.maxLength=100;
+  const lotLabel=node('label','Material, color y lote');lotLabel.append(lotName);
+  const lotWeight=numericField('Peso disponible (g)',.01,.01);
+  const lotPrice=numericField('Precio por kilo ($)',0,.01);
+  lotForm.append(lotLabel,lotWeight.wrap,lotPrice.wrap,node('button','Ingresar lote','btn sm'));
+  lotForm.onsubmit=e=>{
+    e.preventDefault();
+    if(write(d=>{
+      const name=lotName.value.trim(),grams=lotWeight.input.valueAsNumber,price=lotPrice.input.valueAsNumber;
+      if(!name||!Number.isFinite(grams)||grams<.01||grams>1000000||!Number.isFinite(price)||price<0||price>1000000000)
+        throw new RangeError('Revisá los datos del lote.');
+      d.lots ||= [];d.lots.push({id:id(),name,grams,price});
+    },'Lote ingresado.'))lotForm.reset();
+  };
+  stock.append(lotForm,stockList);
+  function renderStock(d){
+    stockList.replaceChildren();
+    for(const lot of d.lots||[])stockList.append(node('li',lot.name+' · '+fmt(farm.remainingGrams(d,lot.id))+' g disponibles · $ '+fmt(lot.price)+'/kg'));
+    if(!stockList.childElementCount)emptyLine(stockList,'Ingresá el primer lote para registrar consumos.');
+  }
+  function usagePanel(d,j){
+    const detail=node('details');detail.append(node('summary','Consumo de esta ficha'));
+    for(const use of (d.usage||[]).filter(item=>item.job===j.id)){
+      const lot=d.lots.find(item=>item.id===use.lot);
+      if(lot)detail.append(node('p',lot.name+' · '+fmt(use.grams)+' g ('+use.basis+') · $ '+fmt(use.grams*lot.price/1000),'hint'));
+    }
+    const available=(d.lots||[]).filter(lot=>farm.remainingGrams(d,lot.id)>0);
+    if(!available.length){detail.append(node('p','Cargá un lote con stock en Filamento y costos.','hint'));return detail;}
+    const form=node('form',null,'farm-actions'),select=node('select',null,'sel'),basis=node('select',null,'sel');
+    select.setAttribute('aria-label','Lote consumido');basis.setAttribute('aria-label','Origen del consumo');
+    for(const lot of available)select.append(option(lot.id,lot.name));
+    basis.append(option('pesado','Pesado en balanza'),option('estimado','Estimado'));
+    const weight=numericField('Gramos consumidos',.01,.01);
+    form.append(select,weight.wrap,basis,node('button','Registrar consumo','btn sm'));
+    form.onsubmit=e=>{e.preventDefault();write(next=>farm.consumeMaterial(next,j.id,select.value,weight.input.valueAsNumber,basis.value,new Date().toISOString()),'Consumo registrado.');};
+    detail.append(form);return detail;
+  }
+
+  function renderReport(d) {
+    const section = get('farmReport');
+    const group = get('farmReportGroup').value;
+    const rows = get('farmReportRows');
+    const totals = new Map();
+    rows.replaceChildren();
+    for (const job of d.jobs) {
+      const key = job[group] || '';
+      const count = totals.get(key) || {done:0, cancelled:0, repeated:0, minutes:0, measured:0, estimated:0};
+      count.done += Number(job.status === 'Terminada');
+      count.cancelled += Number(job.status === 'Cancelada');
+      count.repeated += Number(Boolean(job.repeatOf));
+      count.minutes += farm.recordedMinutes(job);
+      for(const use of (d.usage||[]).filter(item=>item.job===job.id)){
+        const lot=d.lots.find(item=>item.id===use.lot);
+        if(lot)count[use.basis==='pesado'?'measured':'estimated']+=use.grams*lot.price/1000;
+      }
+      totals.set(key, count);
+    }
+    const names = group === 'machine'
+      ? new Map(d.machines.map(m => [m.id, m.name]))
+      : new Map(workspace.orders().map(o => [o.id, o.client + ' · ' + o.id]));
+    for (const [key, count] of totals) {
+      const row = node('li');
+      row.append(node('strong', names.get(key) || key || (group === 'machine' ? 'Sin máquina' : 'Sin pedido')),
+        node('span', count.done+' terminadas · '+count.cancelled+' canceladas · '+count.repeated+' reimpresiones'),
+        node('span',fmt(count.minutes)+' min registrados en tramos cerrados','hint'),node('span','Material pesado $ '+fmt(count.measured)+' · estimado $ '+fmt(count.estimated),'hint'));
+      rows.append(row);
+    }
+    for (const [key,t] of farm.receiptReport(d.jobs,group)) {
+      const row=node('li');
+      const label=group==='order' ? names.get(key)||key||'Sin pedido' : key;
+      row.append(node('strong','Monitor · '+label),
+        node('span',t.done+' terminadas · '+t.failed+' fallidas · '+t.cancelled+' canceladas'),
+        node('span',fmt(t.print)+' min imprimiendo · '+fmt(t.pause)+' min en pausa · '+fmt(t.prepare)+' min preparando','hint'));
+      if(t.interrupted)row.append(node('span',t.interrupted+' registros interrumpidos por pérdida de conexión','farm-warning'));
+      rows.append(row);
+    }
+    if (!totals.size) emptyLine(rows,'Los resultados aparecen al agregar fichas a la cola.');
+    section.hidden = !d.enabled;
+  }
+
+  const report = node('details');
+  report.id = 'farmReport';
+  report.append(node('summary','Estadísticas de producción'));
+  const groupLabel = node('label','Agrupar por ');
+  const groupSelect = node('select',null,'sel');
+  groupSelect.id = 'farmReportGroup';
+  groupSelect.append(option('machine','Impresora'),option('order','Pedido'));
+  groupSelect.onchange = () => renderReport(read(openedKey));
+  groupLabel.append(groupSelect);
+  const reportRows = node('ul',null,'farm-list');
+  reportRows.id = 'farmReportRows';
+  report.append(groupLabel,node('p','Las fichas muestran los tiempos del operario. Las filas «Monitor» usan los registros vinculados de la impresora y excluyen las pruebas.','hint'),reportRows);
+  const monitorLinks = node('div',null,'farm-actions');
+  for (const [text,href] of [['Explorar Granja · 80 máquinas de prueba','granja/index.html'],['Abrir conector local','http://127.0.0.1:49321']]) {
+    const link=node('a',text,'btn sm');
+    link.href=href;link.target='_blank';link.rel='noopener noreferrer';monitorLinks.append(link);
+  }
+  const queueFilter=node('div',null,'farm-actions');
+  const searchLabel=node('label','Buscar en la cola'),search=node('input');search.type='search';search.placeholder='Pieza, material o cliente';searchLabel.append(search);
+  const stateLabel=node('label','Estado'),stateSelect=node('select',null,'sel');stateLabel.append(stateSelect);
+  for(const value of ['Todos','En cola','Imprimiendo','Terminada','Cancelada'])stateSelect.append(option(value,value));
+  search.oninput=render;stateSelect.onchange=render;queueFilter.append(searchLabel,stateLabel);
+  get('farmPanelQueue').prepend(monitorLinks,report,stock,queueFilter);
+
   function render() {
     const d=read(openedKey);renderBrand(d);
     get('farmExport').disabled=get('farmImport').disabled=!openedKey;
     get('farmEnabled').checked=d.enabled;get('farmEnabled').disabled=!openedKey;
     get('farmContent').hidden=!d.enabled;get('farmIntro').hidden=d.enabled;
-    refresh();if(!d.enabled)return;renderOrders();
+    refresh();if(!d.enabled)return;renderOrders();renderReport(d);renderStock(d);
     get('farmMachineCount').textContent=d.machines.length;
     get('farmQueueCount').textContent=d.jobs.filter(j=>j.status==='En cola').length;
     get('farmRunningCount').textContent=d.jobs.filter(j=>j.status==='Imprimiendo').length;
@@ -203,7 +320,10 @@
       row.append(actions);machines.append(row);
     });
     const orders=workspace.orders(), ordersById=new Map(orders.map(o=>[o.id,o]));
-    const ordered=[...d.jobs].sort((a,b)=>Number(!farm.active(a))-Number(!farm.active(b))|| (ordersById.get(a.order)?.due||'9999').localeCompare(ordersById.get(b.order)?.due||'9999'));
+    const query=search.value.trim().toLocaleLowerCase('es');
+    const filtered=d.jobs.filter(j=>(stateSelect.value==='Todos'||j.status===stateSelect.value)&&[j.name,j.material,ordersById.get(j.order)?.client].join(' ').toLocaleLowerCase('es').includes(query));
+    if(d.jobs.length&&!filtered.length)emptyLine(jobs,'No hay fichas que coincidan con la búsqueda.');
+    const ordered=filtered.sort((a,b)=>Number(!farm.active(a))-Number(!farm.active(b))||Number(b.status==='En cola'&&b.urgent===true)-Number(a.status==='En cola'&&a.urgent===true)|| (ordersById.get(a.order)?.due||'9999').localeCompare(ordersById.get(b.order)?.due||'9999'));
     ordered.forEach(j=>{
       const row=node('li'), actions=node('div',null,'farm-actions'), order=ordersById.get(j.order), issue=farm.orderIssue(j.order,orders);
       row.append(rowTitle(j.name,j.status,j.status==='Cancelada'?'cancelled':j.status==='Terminada'?'done':j.status==='Imprimiendo'?'active':'wait'));
@@ -239,6 +359,8 @@
       const machineLabel=node('label','Asignar impresora');machineLabel.append(assign);
       const statusLabel=node('label','Estado del trabajo');statusLabel.append(status);
       actions.append(machineLabel,statusLabel);
+      if(j.status==='En cola')actions.append(button(j.urgent?'Quitar prioridad':'Priorizar ficha',()=>write(next=>{const task=next.jobs.find(item=>item.id===j.id);if(task?.status==='En cola')task.urgent=!task.urgent;},'Prioridad guardada.')));
+      if(j.urgent&&j.status==='En cola')row.append(node('span','Prioridad alta','farm-warning'));
       if(j.status==='En cola')actions.append(button('Editar ficha',()=>editJob(j)));
       if(farm.active(j)){
         if(cancelJob===j.id){
@@ -260,10 +382,41 @@
           if(blocked)throw new RangeError(blocked+' Creá una ficha para un pedido activo o sin vincular.');
           if(next.jobs.length>=500)throw new RangeError('El piloto admite hasta 500 tareas.');
           if(next.jobs.some(x=>x.repeatOf===task.id&&farm.active(x)))throw new RangeError('Ya hay una reimpresión activa de esta ficha.');
-          next.jobs.push({...task,id:id(),name:task.name.slice(0,105)+' · copia',machine:'',status:'En cola',repeatOf:task.id});
+          const {receipts:priorReceipts,...original}=task;
+          next.jobs.push({...original,id:id(),name:task.name.slice(0,105)+' · copia',machine:'',status:'En cola',repeatOf:task.id});
         },'Se creó una ficha nueva sin asignar. El historial se conservó.'))get('farmTabQueue').focus();
       }));
-      row.append(actions);jobs.append(row);
+      const history = node('details');
+      history.append(node('summary','Historial de la ficha'));
+      const machineNames = new Map(d.machines.map(m => [m.id, m.name]));
+      for (const event of j.history || []) {
+        const when = new Date(event.at).toLocaleString('es-AR');
+        history.append(node('p',when+' · '+event.status+' · '+(machineNames.get(event.machine)||event.machine||'Sin máquina')+(event.order?' · Pedido '+event.order:''),'hint'));
+      }
+      if (!j.history?.length) history.append(node('p','Sin eventos registrados para esta ficha.','hint'));
+      for(const receipt of j.receipts||[]){
+        const section=node('details');
+        section.append(node('summary',(receipt.demo?'Prueba':'Impresora')+' · '+receipt.machine+' · '+(receipt.name||'Sin nombre')+' · '+receipt.events.at(-1).state));
+        const stats=farm.attemptStats(receipt);
+        section.append(node('p',fmt(stats.print)+' min imprimiendo · '+fmt(stats.pause)+' min en pausa','hint'));
+        for(const e of receipt.events)section.append(node('p',new Date(e.at).toLocaleString('es-AR')+' · '+e.state,'hint'));
+        history.append(section);
+      }
+      const label=node('label','Vincular registro del monitor'),file=node('input');
+      file.type='file';file.accept='.json,application/json';
+      file.onchange=async()=>{
+        const picked=file.files?.[0],scope=openedKey;
+        if(!picked)return;
+        try{
+          if(picked.size>2*1024*1024)throw new RangeError('El registro supera 2 MB.');
+          const receipt=farm.checkReceipt(JSON.parse(await picked.text()));
+          if(scope!==openedKey||scope!==key()||!dialog.open)return;
+          if(!window.confirm('¿Vincular '+(receipt.name||'esta impresión')+' de '+receipt.machine+' a '+j.name+'?'))return;
+          write(next=>farm.attachReceipt(next,j.id,receipt),'Registro vinculado.');
+        }catch(e){feedback(e instanceof RangeError?e.message:'No se pudo leer el registro.');}finally{file.value='';}
+      };
+      label.append(file);history.append(label);
+      row.append(actions,history,usagePanel(d,j));jobs.append(row);
       if(farm.active(j)&&!choices.length&&!j.machine)row.append(node('span','Para asignarla, necesitás una máquina habilitada: '+j.model+' con boquilla de '+fmt(j.nozzle)+' mm.','hint'));
     });
   }

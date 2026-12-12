@@ -101,3 +101,9 @@ dialog.farm-workspace {
 #farmBackup summary {cursor:pointer;color:#e0c3ff;padding:9px 0}
 #farmBackup .farm-actions {margin-bottom:8px}
 #farmRestoreReview p {max-width:58ch;color:#ffd99c}
+
+#farmReport {margin:0 0 1rem;padding:.8rem 1rem;border:1px solid #574272;border-radius:12px}
+#farmReport summary,#farmJobs details summary {cursor:pointer;padding:.4rem 0;font-weight:650;color:#e0c3ff}
+#farmReport[open] summary {margin-bottom:.6rem}
+#farmReportRows {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.6rem;padding:0}
+#farmReportRows li {display:grid;gap:.3rem;overflow-wrap:anywhere}

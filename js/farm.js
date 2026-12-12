@@ -78,6 +78,98 @@
     return from3mf(config ? JSON.parse(config) || {} : {},xml, v => new DOMParser().parseFromString(v,'application/xml'));
   }
   function backup(data) {return {app:'quiron-cotizador-granja',version:1,exportedAt:new Date().toISOString(),data};}
+  const jobStates = ['En cola', 'Imprimiendo', 'Terminada', 'Cancelada'];
+
+  function recordChanges(previous, jobs, at) {
+    const before = new Map(previous.map(job => [job.id, job]));
+    for (const job of jobs) {
+      const old = before.get(job.id);
+      if (old && old.status === job.status && old.machine === job.machine && old.order === job.order) continue;
+      const event = {at, status: job.status, machine: job.machine, order: job.order};
+      job.history = [...(old?.history || []), event];
+    }
+  }
+
+  function recordedMinutes(job) {
+    const events = job.history || [];
+    let minutes = 0;
+    for (let i = 1; i < events.length; i++) {
+      if (events[i - 1].status === 'Imprimiendo') {
+        minutes += Math.max(0, Date.parse(events[i].at) - Date.parse(events[i - 1].at)) / 60000;
+      }
+    }
+    return minutes;
+  }
+
+  function checkReceipt(r){
+    const validStates=['Preparando','Imprimiendo','En pausa','Terminada','Fallida','Cancelada','Sin conexión'];
+    if(r?.type!=='quiron-intento-v1'||typeof r.attempt!=='string'||!/^[0-9a-f-]{36}$/.test(r.attempt)||
+       typeof r.name!=='string'||r.name.length>240||typeof r.machine!=='string'||!r.machine||r.machine.length>120||
+       typeof r.demo!=='boolean'||!Array.isArray(r.events)||!r.events.length||r.events.length>10000)
+      throw new RangeError('Archivo de impresión inválido.');
+    let previous=0;
+    const events=r.events.map(e=>{
+      if(!Number.isSafeInteger(e?.at)||e.at<previous||e.at>8640000000000000||!validStates.includes(e.state))throw new RangeError('Historial de impresión inválido.');
+      previous=e.at;return {at:e.at,state:e.state};
+    });
+    if(events.length<2 || events.slice(0,-1).some(e=>!validStates.slice(0,3).includes(e.state)) || !['Terminada','Fallida','Cancelada','Sin conexión'].includes(events.at(-1).state))throw new RangeError('El registro todavía está abierto.');
+    return {type:r.type,attempt:r.attempt,machine:r.machine,name:r.name,demo:r.demo,events};
+  }
+  function attemptStats(receipt) {
+    const totals = {print:0, pause:0, prepare:0};
+    const fields = {'Imprimiendo':'print','En pausa':'pause','Preparando':'prepare'};
+    for (let i=1; i<receipt.events.length; i++) {
+      const from = receipt.events[i-1];
+      const to = receipt.events[i];
+      const field = fields[from.state];
+      if (field) totals[field] += (to.at-from.at)/60000;
+    }
+    return {...totals, outcome:receipt.events.at(-1).state};
+  }
+
+  function receiptReport(jobs, group) {
+    const groups = new Map();
+    for (const job of jobs) {
+      for (const receipt of job.receipts || []) {
+        if (receipt.demo) continue;
+        const key = group==='order' ? job.order : receipt.machine;
+        const totals = groups.get(key) || {print:0, pause:0, prepare:0, done:0, failed:0, cancelled:0, interrupted:0};
+        const stats = attemptStats(receipt);
+        totals.print += stats.print;
+        totals.pause += stats.pause;
+        totals.prepare += stats.prepare;
+        const outcomeField = {'Terminada':'done','Fallida':'failed','Cancelada':'cancelled','Sin conexión':'interrupted'}[stats.outcome];
+        totals[outcomeField]++;
+        groups.set(key,totals);
+      }
+    }
+    return groups;
+  }
+
+  function attachReceipt(data,jobId,raw){
+    const receipt=checkReceipt(raw),job=data.jobs.find(j=>j.id===jobId);
+    if(!job)throw new RangeError('La ficha ya no está disponible.');
+    const used=data.jobs.find(j=>j.receipts?.some(r=>r.attempt===receipt.attempt));
+    if(used && used!==job)throw new RangeError('Este intento ya está vinculado a otra ficha.');
+    if(!used)(job.receipts ||= []).push(receipt);
+  }
+
+  function remainingGrams(data, lotId) {
+    const lot = (data.lots || []).find(item => item.id === lotId);
+    if (!lot) return 0;
+    const used = (data.usage || []).filter(item => item.lot === lotId).reduce((sum,item) => sum+item.grams,0);
+    return Math.round((lot.grams-used)*100)/100;
+  }
+
+  function consumeMaterial(data, jobId, lotId, grams, basis, at) {
+    const job=data.jobs.find(item => item.id===jobId);
+    const lot=(data.lots || []).find(item => item.id===lotId);
+    if(!job || !lot || !['pesado','estimado'].includes(basis) || !Number.isFinite(grams) || grams<0.01 ||
+        grams>remainingGrams(data,lotId)) throw new RangeError('Revisá la ficha, el lote y los gramos disponibles.');
+    data.usage ||= [];
+    data.usage.push({job:jobId,lot:lotId,grams,basis,at});
+  }
+
   function fromBackup(raw) {
     const fail=()=>{throw new RangeError('La copia de Granja no es válida o no es compatible. No se cambió ningún dato.');};
     const parsed=JSON.parse(raw), d=parsed?.data;
@@ -95,6 +187,20 @@
       const task={id:unique(j.id),name:str(j.name,120,true),model:str(j.model,100,true),nozzle:num(j.nozzle,.1,2),order:str(j.order,160),
         material:str(j.material,160),profile:str(j.profile,160),hours:num(j.hours,.01,999,true),grams:num(j.grams,.1,99999,true),notes:str(j.notes,600),
         source:str(j.source,240),layer:num(j.layer,.001,5,true),machine:str(j.machine,120),status:j.status};
+      if (j.history !== undefined) {
+        if (!Array.isArray(j.history)) fail();
+        task.history = j.history.map(event => {
+          if (!event || !jobStates.includes(event.status) || typeof event.at !== 'string' ||
+              !Number.isFinite(Date.parse(event.at))) fail();
+          return {at: new Date(event.at).toISOString(), status: event.status,
+            machine: str(event.machine,120), order: str(event.order,160)};
+        });
+      }
+      if(j.receipts!==undefined){
+        if(!Array.isArray(j.receipts))fail();
+        task.receipts=j.receipts.map(r=>{const result=checkReceipt(r);unique(result.attempt);return result;});
+      }
+      if(j.urgent!==undefined){if(typeof j.urgent!=='boolean')fail();task.urgent=j.urgent;}
       if(j.repeatOf!==undefined)task.repeatOf=str(j.repeatOf,120,true);
       if(task.machine&&!machines.some(m=>m.id===task.machine))fail();
       if(task.status==='Imprimiendo'){
@@ -105,13 +211,28 @@
       return task;
     });
     const clean={enabled:d.enabled,machines,jobs};
+    if (d.lots !== undefined) {
+      if (!Array.isArray(d.lots)) fail();
+      clean.lots = d.lots.map(lot => {
+        if (!lot) fail();
+        return {id:unique(lot.id),name:str(lot.name,100,true),grams:num(lot.grams,.01,1000000),price:num(lot.price,0,1000000000)};
+      });
+    }
+    if (d.usage !== undefined) {
+      if (!Array.isArray(d.usage)) fail();
+      clean.usage=[];
+      for(const use of d.usage) {
+        if(!use || typeof use.at!=='string' || !Number.isFinite(Date.parse(use.at))) fail();
+        consumeMaterial(clean,use.job,use.lot,use.grams,use.basis,new Date(use.at).toISOString());
+      }
+    }
     if(d.logo!==undefined){
       if(typeof d.logo!=='string'||d.logo.length>=300000||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.logo))fail();
       clean.logo=d.logo;
     }
     return clean;
   }
-  const api = {nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
+  const api = {attemptStats,receiptReport,attachReceipt,checkReceipt,remainingGrams,consumeMaterial,recordChanges,recordedMinutes,nextMachineName,compatible,candidates,loadHours,active,orderIssue,backup,fromBackup,fromGcode,from3mf,inspect};
   if (typeof module !== 'undefined') module.exports=api;
   else root.CotizadorFarm=api;
 })(typeof window !== 'undefined' ? window : globalThis);

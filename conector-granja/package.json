@@ -1,0 +1,17 @@
+{
+  "name": "quiron-monitor-granja",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node servidor.mjs",
+    "demo": "node servidor.mjs --demo",
+    "test": "node --test prueba-camara.mjs prueba.mjs prueba-intentos.mjs"
+  },
+  "dependencies": {
+    "mqtt": "5.10.4"
+  }
+}

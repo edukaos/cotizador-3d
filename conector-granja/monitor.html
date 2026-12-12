@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monitor de granja · Quirón 3D</title><link rel="stylesheet" href="monitor.css"><link rel="stylesheet" href="../granja/css/camara.css"><script src="../granja/modulos/camara.js" defer></script><script src="monitor.js" defer></script></head>
+<body><header><div><small>QUIRÓN 3D · MI TALLER</small><h1>Monitor de granja</h1></div><button id="screen">Pantalla completa</button></header>
+<main><p id="connection" role="status">Conectando…</p><div class="filters" aria-label="Filtrar impresoras"><button data-view="all" aria-pressed="true">Todas</button><button data-view="attention" aria-pressed="false">Requieren atención</button><button data-view="active" aria-pressed="false">Imprimiendo</button></div>
+<label for="search">Buscar máquina o pieza</label><input id="search" type="search" placeholder="Nombre de máquina o pieza"><div id="cards"></div>
+<section><h2>Historial de cambios</h2><p class="muted">Últimos 300 cambios informados por las máquinas del filtro actual.</p><ul id="events"></ul></section></main><dialog id="liveDetail" aria-labelledby="machineTitle"><form method="dialog"><h2 id="machineTitle"></h2><button>Cerrar</button></form><div id="liveCamera"></div><p id="liveStatus"></p></dialog></body></html>
