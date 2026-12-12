@@ -59,3 +59,11 @@ Consultar el [catálogo de guías y capturas](referencias-modo-granja.md) al dis
 | 5 · Integraciones | API y asistentes MCP | Consultas y acciones con permisos acotados y registro de auditoría. |
 
 La prioridad de la implementación puede cambiar a partir de la evaluación del prototipo. La lista anterior describe el alcance acordado.
+
+## Servidor del taller y conexión de las 80 impresoras
+
+Eduardo prevé destinar una computadora del taller al conector y al historial local. Se prioriza la conexión de las impresoras por Wi-Fi. Como punto de partida se propone conectar la PC por cable de red al router o switch existente. El monitor actual se abre en esa misma PC. El acceso desde otros equipos requiere implementar permisos y acceso compartido.
+
+- Alta individual prevista desde la interfaz. Asignar nombre y sector, probar la conexión, verificar la identidad y la última lectura y guardar el resultado por equipo. Poder repetir la prueba de una máquina sin detener las demás.
+- Prueba de capacidad propuesta. Iniciar con una impresora, ampliar a un sector y después sumar los demás hasta llegar a 80. Observar demoras, desconexiones y uso de la PC por separado con telemetría y con cámaras. Comprobar recuperación tras reiniciar la PC.
+- El taller está dispuesto a sumar equipamiento según el resultado. Evaluar puntos de acceso si hay problemas de cobertura o capacidad inalámbrica, y un switch si faltan puertos de red. Para impresoras conectadas por Wi-Fi, el diseño prescinde de concentradores USB.
