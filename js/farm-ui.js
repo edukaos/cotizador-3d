@@ -160,7 +160,7 @@
     if(!file||!scope||scope!==key())return;
     const current=()=>version===backupVersion&&scope===openedKey&&scope===key()&&dialog.open;
     try{
-      if(file.size>3*1024*1024)throw new RangeError('La copia supera el límite de 3 MB.');
+      if(file.size>16*1024*1024)throw new RangeError('La copia supera el límite de 16 MB.');
       const copy=farm.fromBackup(await file.text());
       if(!current())return;
       const orders=workspace.orders(), missing=copy.jobs.filter(j=>j.order&&!orders.some(o=>o.id===j.order)).length;
@@ -256,6 +256,15 @@
         node('span',fmt(count.minutes)+' min registrados en tramos cerrados','hint'),node('span','Material pesado $ '+fmt(count.measured)+' · estimado $ '+fmt(count.estimated),'hint'));
       rows.append(row);
     }
+    for (const [key,t] of farm.receiptReport(d.jobs,group)) {
+      const row=node('li');
+      const label=group==='order' ? names.get(key)||key||'Sin pedido' : key;
+      row.append(node('strong','Monitor · '+label),
+        node('span',t.done+' terminadas · '+t.failed+' fallidas · '+t.cancelled+' canceladas'),
+        node('span',fmt(t.print)+' min imprimiendo · '+fmt(t.pause)+' min en pausa · '+fmt(t.prepare)+' min preparando','hint'));
+      if(t.interrupted)row.append(node('span',t.interrupted+' registros interrumpidos por pérdida de conexión','farm-warning'));
+      rows.append(row);
+    }
     if (!totals.size) emptyLine(rows,'Los resultados aparecen al agregar fichas a la cola.');
     section.hidden = !d.enabled;
   }
@@ -271,9 +280,9 @@
   groupLabel.append(groupSelect);
   const reportRows = node('ul',null,'farm-list');
   reportRows.id = 'farmReportRows';
-  report.append(groupLabel,node('p','Tiempos según los cambios registrados por el operario. Las fichas anteriores conservan sus resultados sin reconstruir horarios.','hint'),reportRows);
+  report.append(groupLabel,node('p','Las fichas muestran los tiempos del operario. Las filas «Monitor» usan los registros vinculados de la impresora y excluyen las pruebas.','hint'),reportRows);
   const monitorLinks = node('div',null,'farm-actions');
-  for (const [text,href] of [['Ver monitor de ejemplo','conector-granja/monitor.html?ejemplo'],['Abrir conector local','http://127.0.0.1:49321']]) {
+  for (const [text,href] of [['Explorar Granja · 80 máquinas de prueba','granja/index.html'],['Abrir conector local','http://127.0.0.1:49321']]) {
     const link=node('a',text,'btn sm');
     link.href=href;link.target='_blank';link.rel='noopener noreferrer';monitorLinks.append(link);
   }
@@ -373,7 +382,8 @@
           if(blocked)throw new RangeError(blocked+' Creá una ficha para un pedido activo o sin vincular.');
           if(next.jobs.length>=500)throw new RangeError('El piloto admite hasta 500 tareas.');
           if(next.jobs.some(x=>x.repeatOf===task.id&&farm.active(x)))throw new RangeError('Ya hay una reimpresión activa de esta ficha.');
-          next.jobs.push({...task,id:id(),name:task.name.slice(0,105)+' · copia',machine:'',status:'En cola',repeatOf:task.id});
+          const {receipts:priorReceipts,...original}=task;
+          next.jobs.push({...original,id:id(),name:task.name.slice(0,105)+' · copia',machine:'',status:'En cola',repeatOf:task.id});
         },'Se creó una ficha nueva sin asignar. El historial se conservó.'))get('farmTabQueue').focus();
       }));
       const history = node('details');
@@ -384,6 +394,28 @@
         history.append(node('p',when+' · '+event.status+' · '+(machineNames.get(event.machine)||event.machine||'Sin máquina')+(event.order?' · Pedido '+event.order:''),'hint'));
       }
       if (!j.history?.length) history.append(node('p','Sin eventos registrados para esta ficha.','hint'));
+      for(const receipt of j.receipts||[]){
+        const section=node('details');
+        section.append(node('summary',(receipt.demo?'Prueba':'Impresora')+' · '+receipt.machine+' · '+(receipt.name||'Sin nombre')+' · '+receipt.events.at(-1).state));
+        const stats=farm.attemptStats(receipt);
+        section.append(node('p',fmt(stats.print)+' min imprimiendo · '+fmt(stats.pause)+' min en pausa','hint'));
+        for(const e of receipt.events)section.append(node('p',new Date(e.at).toLocaleString('es-AR')+' · '+e.state,'hint'));
+        history.append(section);
+      }
+      const label=node('label','Vincular registro del monitor'),file=node('input');
+      file.type='file';file.accept='.json,application/json';
+      file.onchange=async()=>{
+        const picked=file.files?.[0],scope=openedKey;
+        if(!picked)return;
+        try{
+          if(picked.size>2*1024*1024)throw new RangeError('El registro supera 2 MB.');
+          const receipt=farm.checkReceipt(JSON.parse(await picked.text()));
+          if(scope!==openedKey||scope!==key()||!dialog.open)return;
+          if(!window.confirm('¿Vincular '+(receipt.name||'esta impresión')+' de '+receipt.machine+' a '+j.name+'?'))return;
+          write(next=>farm.attachReceipt(next,j.id,receipt),'Registro vinculado.');
+        }catch(e){feedback(e instanceof RangeError?e.message:'No se pudo leer el registro.');}finally{file.value='';}
+      };
+      label.append(file);history.append(label);
       row.append(actions,history,usagePanel(d,j));jobs.append(row);
       if(farm.active(j)&&!choices.length&&!j.machine)row.append(node('span','Para asignarla, necesitás una máquina habilitada: '+j.model+' con boquilla de '+fmt(j.nozzle)+' mm.','hint'));
     });
