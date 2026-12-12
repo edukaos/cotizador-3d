@@ -44,3 +44,22 @@ La configuración es opcional por impresora. Agregá una propiedad `camera` en e
 - Con la propiedad omitida, la ficha muestra que la cámara está sin configurar. La demo presenta una animación local rotulada como simulación.
 
 Los archivos del visor se sirven desde la carpeta hermana granja. Conservá ambas carpetas al instalar. Las imágenes se procesan en memoria y se descartan al cerrar. Las pruebas de software cubren la lectura de mensajes JPEG fragmentados y la exclusividad y liberación del canal. La prueba con impresoras físicas sigue pendiente.
+
+## Prueba opcional de Bambuddy en la misma PC
+
+El monitor local permite comparar la lectura directa con la API de Bambuddy. Cada equipo se configura por **una sola vía**. Si ya existe una entrada para esa impresora, guardá la configuración original y reemplazá temporalmente esa entrada. Usá el mismo identificador de Quirón para conservar la referencia en el historial.
+
+1. Cuando tengas una máquina para probar, vinculala a Bambuddy en la PC del taller. Verificá allí el nombre, el identificador numérico y el puerto de la API.
+2. Creá una clave exclusiva con permiso **Read Status** limitado a esa impresora. Guardala como variable de entorno `BAMBUDDY_LECTURA` del proceso del conector. Evitá ponerla en archivos compartidos, la web o la captura del panel.
+3. Ejemplo de una entrada en la lista de impresoras de `impresoras.json`. Reemplazá los valores de ejemplo por los del taller.
+
+```json
+{"id":"m1","name":"Banco 01","type":"bambuddy","printerId":3,"port":8000,"apiKeyEnv":"BAMBUDDY_LECTURA"}
+```
+
+4. Iniciá el monitor y desplegá **Temperaturas y controles**. Comprobá el progreso, la capa, las temperaturas, las bobinas y cualquier aviso HMS. La tarjeta dice **Bambuddy · Solo lectura**. Los controles directos de pausa y reanudación quedan desactivados para ese origen.
+5. Desconectá la fuente de prueba, comprobá que desaparezcan los valores anteriores y volvé a conectarla. Verificá que el monitor recupere el trabajo en curso sin enviar órdenes. Para dejar de usar el adaptador, restaurá la configuración directa, reiniciá el monitor y revocá la clave de prueba.
+
+El adaptador consulta exclusivamente la API HTTP en 127.0.0.1 de la misma PC. Utiliza GET, rechaza redirecciones y escalona las consultas con hasta cuatro solicitudes simultáneas. No sincroniza existencias ni toma decisiones de producción. Una pérdida de comunicación puede separar dos tramos del mismo intento en el historial. La disponibilidad de los sensores depende del modelo y firmware. Falta validar el entorno real, incluidas las unidades AMS de una ranura, las máquinas de varias boquillas y la carga de 80 equipos.
+
+[Comparación, alcance del piloto y referencias](../docs/referencias-modo-granja.md#bambuddy)

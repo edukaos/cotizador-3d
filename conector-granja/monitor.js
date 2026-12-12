@@ -4,7 +4,7 @@ const create=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=
 let data={machines:[],events:[],demo:true},view='all',message='',pending=false;
 const sample=new URLSearchParams(location.search).has('ejemplo');
 function category(m){
-  if(!m.online||['Fallida','En pausa','Sin datos'].includes(m.state)) return 'attention';
+  if(!m.online||m.problem||['Fallida','En pausa','Sin datos'].includes(m.state)) return 'attention';
   return m.state==='Imprimiendo'?'active':'other';
 }
 function showMachine(machine){
@@ -30,6 +30,8 @@ function render(){
   for(const m of shown){
     const card=create('article','');card.dataset.tone=category(m);
     card.append(create('h3',m.name),create('div',(category(m)==='attention'?'⚠ ':'')+m.state,'state'));
+    if(m.readOnly&&!data.demo)card.append(create('small','Bambuddy · Solo lectura'));
+    if(m.problem)card.append(create('p',m.problem));
     if(m.job)card.append(create('p',m.job));
     if(m.online && Number.isFinite(m.progress)){
       card.append(create('div',m.progress+' %','metric'));
@@ -38,11 +40,23 @@ function render(){
     if(Number.isFinite(m.eta))card.append(create('span',m.eta+' min restantes','meta'));
     const d=document.createElement('details');d.dataset.id=m.id;d.open=oldOpen.has(m.id);
     d.append(create('summary','Temperaturas y controles'));
-    for(const [label,key,unit] of [['Boquilla','nozzle',' °C'],['Cama','bed',' °C'],['Capa','layer',''],['Total de capas','layers','']]){
+    for(const [label,key,unit] of [['Boquilla','nozzle',' °C'],['Objetivo de boquilla','nozzleTarget',' °C'],['Cama','bed',' °C'],['Objetivo de cama','bedTarget',' °C'],['Recinto','chamber',' °C'],['Ventilador','fan',' %'],['Wi-Fi','wifi',' dBm'],['Capa','layer',''],['Total de capas','layers','']]){
       if(Number.isFinite(m[key])) d.append(create('p',label+' · '+m[key]+unit,'meta'));
     }
+    for(const unit of m.ams||[]){
+      const climate=[unit.name];
+      if(unit.temp!=null)climate.push(unit.temp+' °C');
+      if(unit.humidity!=null)climate.push(unit.humidity+' % HR');
+      else if(unit.level!=null)climate.push('Humedad nivel '+unit.level);
+      d.append(create('strong',climate.join(' · ')));
+      for(const s of unit.slots){
+        const row=create('p','Ranura '+s.slot+' · '+(s.material||'Sin identificar')+(s.remain!=null?' · '+s.remain+' %':''),'meta');
+        if(s.color){row.style.borderLeft='6px solid '+s.color;row.style.paddingLeft='8px';}
+        d.append(row);
+      }
+    }
     d.append(create('p',m.seen?'Último dato · '+new Date(m.seen).toLocaleTimeString('es-AR'):'Sin lectura registrada','meta'));
-    if(!data.demo && m.online && ['Imprimiendo','En pausa'].includes(m.state)){
+    if(!data.demo && !m.readOnly && m.online && ['Imprimiendo','En pausa'].includes(m.state)){
       const pause=m.state==='Imprimiendo',button=create('button',pause?'Pausar impresión':'Reanudar impresión');button.disabled=pending;
       button.onclick=async()=>{
         if(pending||!confirm(button.textContent+' en '+m.name+'?'))return;

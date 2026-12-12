@@ -206,3 +206,23 @@ Este índice sirve para localizar la guía pertinente en cada etapa. La inclusi�
 ### Optional
 
 - [Docs map](https://docs.printago.io/docs_map.md)
+
+## Bambuddy
+
+Revisión del 12 de diciembre de 2026. Mantener Quirón como punto de entrada del taller y ensayar una integración desacoplada. El [repositorio de Bambuddy](https://github.com/maziggy/bambuddy) declara AGPL-3.0. Se usó como referencia de interoperabilidad, con una implementación independiente de Quirón. Mantener una versión propia de toda la aplicación obligaría a conciliar cada actualización con nuestros cambios.
+
+| Área | Quirón | Referencia y decisión |
+| --- | --- | --- |
+| Operación y negocio | Cotizador, clientes, sectores, roles, lotes, reservas y pedidos | Conservar los datos comerciales y los permisos en Quirón. |
+| Lectura directa Bambu LAN | MQTT con TLS, informes parciales, solicitud de estado al conectar y ante silencio, pausa y reanudación condicionadas al estado | [Mensajes y diferencias de firmware](https://github.com/maziggy/bambuddy/blob/main/backend/app/services/bambu_mqtt.py). Comparar lecturas por modelo, especialmente AMS, temperaturas y desconexiones. |
+| Fuente alternativa | [Adaptador de lectura del monitor local](../conector-granja/README.md#prueba-opcional-de-bambuddy-en-la-misma-pc) | [API y permisos](https://wiki.bambuddy.cool/features/api-keys/), [estado](https://github.com/maziggy/bambuddy/blob/main/backend/app/api/routes/printers.py) y [esquema](https://github.com/maziggy/bambuddy/blob/main/backend/app/schemas/printer.py). Un único origen por máquina. Una lectura correcta no implica que el equipo admita órdenes. |
+| Envío y cola | La cola de la web de prueba es simulada | Bambuddy contempla [transferencia de archivos](https://github.com/maziggy/bambuddy/blob/main/backend/app/services/bambu_ftp.py) y [cola](https://github.com/maziggy/bambuddy/blob/main/backend/app/api/routes/print_queue.py). Pendiente probar ingreso de una placa y confirmación de ejecución, sin doble despacho. |
+| Escala | Los 80 equipos de la web son de ejemplo | Probar una impresora, después un sector y luego la flota. Comparar tiempo de actualización, cortes, trabajos duplicados, reanudaciones y memoria. Verificar una única cámara al abrir una ficha. |
+
+### Capturas de referencia aportadas
+
+- **082 · Impresoras.** Implementada en el piloto la vista Detallada por sector, con comparación de temperaturas, avance, tiempo estimado y ranuras. La grilla usa datos de demostración. La fuente local se prueba por separado.
+- **068 y 069 · Configuración y estadísticas.** Evaluar paneles reordenables y ocultables por usuario, tasa de éxito, causas de fallos, actividad por hora, duración, consumo por material y energía medida. Reservar costos para roles autorizados.
+- **070 a 075 · Pedidos.** Separar pendientes de intervención, producción, preparación de bultos y despachos. Explorar una lista consolidada de piezas para el armado de pedidos.
+- **076 · Bobinas.** Comparar inventario activo y archivado, filtros por marca y ubicación, proveedor, etiquetas, QR, mínimos y movimientos por bobina. Los porcentajes del AMS requieren conciliación antes de cambiar gramos de stock.
+- **077 a 081 · Historial, perfiles y mantenimiento.** Revisar trazabilidad por intento, perfiles del laminador y mantenimiento por horas. Excluir el gestor de archivos de esta propuesta.

@@ -34,3 +34,52 @@ test('normaliza lecturas de Moonraker y OctoPrint y conserva métricas ausentes'
   assert.equal(normalizeOctoprint({state:'Operational'}).mc_remaining_time,null);
   assert.throws(()=>normalizeOctoprint({state:'Offline'}));assert.throws(()=>normalizeMoonraker({}));
 });
+
+import {statusReport,checkSource,readStatus} from './bambuddy.mjs';
+
+test('lecturas parciales del AMS conservan los demás slots y se limpian al desconectar',()=>{
+  const monitor=new Monitor(':memory:',[{id:'m',name:'Banco'}]);
+  try{
+    monitor.report('m',{gcode_state:'RUNNING',wifi_signal:'-49dBm',nozzle_target_temper:215,bed_target_temper:60,cooling_fan_speed:'12',
+      ams:{ams:[{id:'0',humidity_raw:'26',temp:'29.3',tray:[{id:'0',tray_type:'PLA',tray_color:'AABBCCFF',remain:46,tag_uid:'privado'},{id:'1',tray_type:'PETG'}]}]}});
+    const m=monitor.snapshot().machines[0];
+    assert.equal(m.nozzleTarget,215);assert.equal(m.bedTarget,60);assert.equal(m.wifi,-49);assert.equal(m.fan,80);
+    assert.equal(m.ams[0].humidity,26);assert.equal(m.ams[0].slots[0].color,'#AABBCC');
+    monitor.report('m',{ams:{ams:[{id:0,tray:[{id:0,remain:41}]}]}});
+    assert.equal(m.ams[0].slots[0].remain,41);
+    assert.equal(m.ams[0].slots[0].material,'PLA');
+    assert.equal(m.ams[0].slots.length,2);
+    assert.doesNotMatch(JSON.stringify(m),/privado/);
+    monitor.report('m',{ams:{ams:[{id:0,tray:[{id:0,state:9}]}]},chamber_temper:99999});
+    assert.equal(m.ams[0].slots.length,1);assert.equal(m.chamber,null);
+    monitor.offline('m');
+    assert.equal(m.ams,undefined);assert.equal(m.nozzleTarget,undefined);assert.equal(m.wifi,undefined);
+  }finally{monitor.db.close();}
+});
+
+test('Bambuddy admite solo lectura local y rechaza errores, redirecciones e ID cruzado',async()=>{
+  const m={name:'Prueba',printerId:3,port:8000,apiKeyEnv:'BAMBUDDY_TEST'};
+  checkSource(m,{BAMBUDDY_TEST:'ejemplo'});
+  assert.throws(()=>checkSource(m,{}));
+  assert.throws(()=>checkSource({...m,port:'8000/no'}, {BAMBUDDY_TEST:'ejemplo'}));
+  assert.throws(()=>statusReport({id:2,connected:true},3));
+  assert.equal(statusReport({id:3,connected:false},3),null);
+  const report=await readStatus(m,'ejemplo',async (url,opt)=>{
+    assert.equal(url,'http://127.0.0.1:8000/api/v1/printers/3/status');
+    assert.equal(opt.method,'GET');assert.equal(opt.redirect,'error');
+    assert.equal(opt.headers['X-API-Key'],'ejemplo');
+    return {ok:true,json:async()=>({id:3,connected:true,state:'PAUSE',progress:34,subtask_name:'Tapa',temperatures:{nozzle:200,bed:60},cooling_fan_speed:10,
+      ams:[{id:0,tray:[{id:2,tray_type:'PLA',exists:true,remain:47}]}],
+      hms_errors:[{code:'0001',severity:2},{code:'0012',severity:3}]})};
+  });
+  const monitor=new Monitor(':memory:',[{id:'m',name:'Test'}]);
+  try{
+    monitor.report('m',report);
+    const r=monitor.snapshot().machines[0];
+    assert.equal(r.state,'En pausa');assert.equal(r.nozzle,200);assert.equal(r.fan,10);
+    assert.equal(r.ams[0].slots[0].slot,3);assert.equal(r.problem,'HMS · 0001');
+    monitor.report('m',statusReport({id:3,connected:true,state:'IDLE'},3));
+    assert.equal(r.problem,undefined);assert.equal(r.ams.length,0);
+    await assert.rejects(readStatus(m,'ejemplo',async()=>({ok:false,status:401})),/401/);
+  }finally{monitor.db.close();}
+});

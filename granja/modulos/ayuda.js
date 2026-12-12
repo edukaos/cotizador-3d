@@ -1,7 +1,7 @@
 (() => {
   const {on,esc,icon,pref,remember,$,session}=Taller;
   const sections={
-    panel:['¿Qué está pasando en la granja?','Elegí un estado para filtrar las impresoras. Abrí una máquina para ver su trabajo, el avance y el motivo de una pausa.'],
+    panel:['¿Qué está pasando en la granja?','Elegí un estado para filtrar las impresoras. En Detallada elegí un sector para ver temperaturas, avance y bobinas AMS. Abrí la ficha de una máquina para ver la cámara o resolver una pausa.'],
     alertas:['¿Qué necesita atención?','Cada aviso indica la máquina y el problema. Tocá Revisar para abrir su ficha y comprobar qué pasó antes de reanudar.'],
     cola:['¿Qué imprimimos después?','En «Por asignar», cada fila es una tanda pendiente. «Asignar» permite elegir una impresora compatible. Si falta material o un equipo libre, abrí «Ver opciones». La pestaña «En máquinas» muestra los trabajos en curso o en pausa.'],
     flota:['¿Cómo manejo un sector completo?',session&&!session.manage?'Abrí las impresoras, los avisos o la cola de un sector sin cambiar el estado de las máquinas.':'Ver impresoras abre el panel filtrado. Pausar impresiones muestra qué equipos se van a pausar y pide confirmación. Reanudar grupo deja en pausa los que ya estaban detenidos por otro motivo.'],

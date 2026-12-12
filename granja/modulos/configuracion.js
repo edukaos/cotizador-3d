@@ -49,10 +49,10 @@
   });
   on('storageInfo',()=>modal('Almacenamiento','<p>Las preferencias, los archivos, las impresoras, los sectores y la configuración se guardan en este navegador. La cola y los resultados simulados se reinician al recargar. Guardá copias aparte.</p>'));
   function appearance(){
-    const mode=Taller.pref('density','list',['list','cards','dense']);
+    const mode=Taller.pref('density','list',['list','cards','dense','detail']);
     const buttons=(values,current,key)=>'<div class="segment">'+values.map(([k,v])=>btn(v,key+':'+k,current===k?'selected':'')).join('')+'</div>';
     modal('Apariencia','<div class="appearance"><h3>Tema</h3>'+buttons([['dark','Oscuro'],['light','Claro suave']],document.documentElement.classList.contains?.('light')?'light':'dark','setTheme')+
-      (Taller.flota?'<h3>Vista de la granja</h3>'+buttons([['list','Lista'],['cards','Tarjetas'],['dense','Compacta']],mode,'setDensity'):'')+
+      (Taller.flota?'<h3>Vista de la granja</h3>'+buttons([['list','Lista'],['cards','Tarjetas'],['dense','Compacta'],['detail','Detallada']],mode,'setDensity'):'')+
       '<h3>Menú lateral</h3>'+buttons([['open','Expandido'],['mini','Plegado']],document.documentElement.classList.contains?.('mini')?'mini':'open','setMenu')+
       '<p>Se recuerda la última vista que uses. Al recargar se limpian los filtros.</p></div>');
   }

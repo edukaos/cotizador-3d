@@ -123,7 +123,7 @@ window.Taller = (() => {
     };
     $('#collapse').innerHTML=icon('side')+'<span>Plegar menú</span>';
     $('#collapse').onclick=()=>remember('mini',root.classList.toggle('mini'));
-    const deepLink=()=>({'#cola':'cola','#flota':'flota','#filamento':'stock','#codigos':'codigos','#configuracion':'configuracion','#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
+    const deepLink=()=>({'#detallada':'panel','#cola':'cola','#flota':'flota','#filamento':'stock','#codigos':'codigos','#configuracion':'configuracion','#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
     if(!root.dataset.monitor)window.addEventListener('hashchange',()=>{if(deepLink())go(deepLink());});
     go(routes.has(deepLink())?deepLink():routes.has('panel')?'panel':routes.has('operaciones')?'operaciones':'herramientas');
   });

@@ -203,11 +203,12 @@
   on('lot',id=>modal(esc(rollLabel(spool(id))),field('Movimiento',['Ingreso','Consumo'])+num('Gramos','grams',100)+feedback+btn('Actualizar stock','changeLot:'+id,'primary')));
   on('changeLot',id=>{if(valid())commit(()=>model.move(id,val('grams')*($('#choice').selectedIndex?-1:1)),'Saldo actualizado');});
   let selected=6;
+  on('machineAMS',id=>{if(machine(+id)){selected=+id;go('ams');}});
   add('ams','Materiales y AMS','roll','Operación',()=>{
     if(!machines.length)return title('Materiales y AMS','Primero agregá una impresora.');
     if(!machine(selected))selected=machines[0].n;
     const m=machine(selected);
-    return title('Materiales y AMS','Simulación de cuatro ranuras por impresora',btn('Volver a la cola','go:cola','secondary','queue'))+
+    return title('Materiales y AMS','Simulación de cuatro ranuras por impresora',btn('Ver granja','go:panel','secondary','home')+btn('Ver cola','go:cola','secondary','queue'))+
       '<div class="panel"><label class="field">Impresora<select id="amsDevice">'+machines.map(x=>`<option value="${x.n}" ${x===m?'selected':''}>${esc(x.name+' · '+x.zone+' · '+x.model+(x.state==='ready'?' · Libre':''))}</option>`).join('')+'</select></label>'+
       '<p>Boquilla '+m.nozzleMm+' mm · Cama '+m.bedMm+' mm · '+(m.state==='ready'?'Podés cambiar las bobinas.':'Para cambiar bobinas, primero liberá la máquina.')+'</p>'+
       [1,2,3,4].map(slot=>{

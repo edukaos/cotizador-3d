@@ -359,3 +359,45 @@ test('acciones por sector separa consulta de confirmación y respeta pausas prev
   assert.equal(count(),before);assert.equal(p.machine(2).reason,'Filamento agotado');
   assert.equal(p.machine(2).state,'warn');
 });
+
+test('Detallada muestra un sector, la alerta de otros sectores y la bobina asignada',()=>{
+  const storage=new Map(),{el,p,click}=boot(false,storage);
+  const page=()=>el('#page').innerHTML;
+  click('density:detail');
+  assert.equal((page().match(/class="fd-card"/g)||[]).length,20);
+  assert.equal((page().match(/data-action="detailZone:/g)||[]).length,4);
+  assert.match(page(),/fd-alert/);
+  assert.match(page(),/Calentando · Guía de cable/);
+  assert.match(page(),/fd-nozzle/);
+  assert.match(page(),/Filamento agotado/);
+  assert.match(page(),/Ranura 1 · B-07/);
+  assert.match(page(),/Ranura 4 · .*amarillo/);
+  assert.doesNotMatch(page(),/<video|machineCamera|Bambu 21/);
+  click('detailZone:1');
+  assert.match(page(),/Bambu 21/);
+  assert.doesNotMatch(page(),/Bambu 01/);
+  click('machineAMS:21');
+  assert.match(page(),/value="21" selected>Bambu 21/);
+  click('go:panel');click('filter:attention');
+  assert.equal((page().match(/class="fd-card"/g)||[]).length,2);
+  assert.match(page(),/Pieza despegada/);
+  assert.match(page(),/AMS · Sin conexión/);
+  assert.match(boot(false,storage).el('#page').innerHTML,/class="machines detail"/);
+  p.machine(23).name='<img onerror=alert(1)>';
+  click('go:panel');
+  assert.match(page(),/&lt;img onerror/);
+  assert.doesNotMatch(page(),/<img onerror/);
+});
+
+test('Detallada conserva los controles de la ficha, sin reanudar una alerta al revisarla',()=>{
+  const {el,p,click}=boot();
+  click('density:detail');
+  click('switch:1');
+  assert.equal(p.machine(1).state,'warn');
+  assert.match(el('#page').innerHTML,/Pausa del operario/);
+  click('machine:2');
+  assert.equal(p.machine(2).state,'warn');
+  assert.match(el('#sheet').innerHTML,/Filamento agotado/);
+  click('close');click('density:list');
+  assert.match(el('#page').innerHTML,/class="machines list"/);
+});

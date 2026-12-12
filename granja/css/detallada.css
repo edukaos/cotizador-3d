@@ -1,0 +1,49 @@
+#cards.detail{display:block;container-type:inline-size}
+.fd-tabs,.fd-row,.fd-controls,.fd-material{display:flex;gap:8px;align-items:center}
+.fd-tabs,.fd-summary{flex-wrap:wrap}
+.fd-tabs button{flex:1 1 155px;background:var(--paper);border:1px solid var(--line);font-size:14px;justify-content:flex-start;min-height:46px;overflow-wrap:anywhere;text-align:left}
+.fd-tabs button:hover,.fd-tabs button[aria-pressed=true]{background:var(--active);border-color:var(--accent)}
+.fd-tabs b{margin-left:auto}
+.fd-alert{color:var(--warn);white-space:nowrap}
+.fd-alert .ico,.fd-material .ico,.fd-link .ico,.fd-meta .ico{width:16px;height:16px}
+.fd-row{justify-content:space-between}
+.fd-summary{font-size:13px;color:var(--muted);margin:10px 2px 12px}
+.fd-link{min-height:26px;font-size:13px;color:var(--accent);padding:3px 5px;gap:5px}
+.fd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,335px),1fr));align-items:stretch;gap:14px}
+.fd-card{display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px 16px;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 430px;font-size:13px}
+.fd-card:hover{border-color:color-mix(in srgb,var(--status) 50%,var(--line))}
+.fd-name{min-height:28px;padding:0;text-align:left;font-weight:720;font-size:18px;letter-spacing:-.4px;overflow-wrap:anywhere}
+.fd-name:hover{background:transparent;color:var(--accent)}
+.fd-top .fleet-state{flex:none;background:color-mix(in srgb,var(--status) 11%,transparent);padding:5px 8px;border-radius:20px}
+.fd-meta,.fd-print .fd-row:nth-child(3),.fd-material,.fd-ams .fd-row>span{font-size:12px;color:var(--muted)}
+.fd-meta span:first-child,.fd-material,.fd-print strong,.fd-slot b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fd-meta span+span{flex:none}
+.fd-print{margin-top:12px;background:var(--side);padding:10px 12px;border-radius:12px}
+.fd-print strong{font-size:14px}
+.fd-print b{font-size:16px;color:var(--status);flex:none}
+.fd-print .track{display:block;--tone:var(--status);margin:6px 0 7px}
+.fd-material{color:var(--status);margin-top:5px;gap:6px;white-space:normal;overflow-wrap:anywhere}
+.fd-sensors,.fd-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}
+.fd-sensors{margin:13px 0}
+.fd-sensor,.fd-slot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.fd-sensor .ico{color:var(--sensor);width:21px;height:21px}
+.fd-sensor span,.fd-slot small,.fd-sensor small{color:var(--muted);font-size:11.5px;font-weight:500}
+.fd-sensor b{font-size:13px}
+.fd-ams{border-top:1px solid var(--line);padding-top:7px;margin-bottom:12px}
+.fd-slots{margin-top:6px}
+.fd-slot{gap:1px;border-radius:10px;background:var(--side);padding:6px 2px}
+.fd-slot b{max-width:100%;font-size:12px}
+.fd-reel{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;font-size:11px;font-weight:700;background:radial-gradient(circle,var(--paper) 36%,var(--muted) 37% 40%,transparent 42%),conic-gradient(var(--fil) var(--fill),var(--line) 0);border:1px solid color-mix(in srgb,var(--muted) 55%,transparent)}
+.fd-empty{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
+.fd-slot:has(.fd-empty) b{color:var(--muted);font-weight:400}
+.fd-controls{margin-top:auto}
+.fd-controls button{flex:1;min-height:35px;font-size:13px;padding:6px;gap:6px}
+.fd-missing{padding:15px 0;color:var(--muted);text-align:center}
+@media(prefers-reduced-motion:no-preference){
+  .fd-nozzle svg,.fd-plate svg{animation:fd-heat 1.4s ease-in-out infinite alternate}
+  .fd-fan svg{animation:fd-spin 3s linear infinite}
+}
+@keyframes fd-heat{from{color:var(--muted)}to{color:var(--warn);filter:drop-shadow(0 0 4px var(--warn))}}
+@keyframes fd-spin{to{transform:rotate(360deg)}}
+@container(max-width:500px){.fd-tabs button{flex-basis:43%;padding:5px 8px;font-size:12px;gap:5px}.fd-card{padding:12px}.fd-meta,.fd-print .fd-row:nth-child(3){flex-wrap:wrap}.fd-name{font-size:16px}}
+@media(max-width:540px){.toolbar .segment{flex-wrap:wrap;width:100%}.toolbar .segment button{flex:1 1 40%}}

@@ -16,11 +16,16 @@
     const n=i+1,part=(n*5)%8;
     const state=[2,7,23].includes(n)?'warn':[32,76].includes(n)?'off':n%11===0?'done':n%6===0?'ready':'run';
     return {n,name:'Bambu '+String(n).padStart(2,'0'),model:['P1S','A1','X1 Carbon'][i%3],zone:'Sector '+['A','B','C','D'][Math.floor(i/20)],
-      state,part:names[part],color:colors[part%4],material:materials[part%4],progress:state==='done'?100:18+(n*37)%80,
+      state,part:names[part],color:colors[part%4],material:materials[part%4],progress:state==='done'?100:n===3?0:18+(n*37)%80,
       reason:state==='off'?'Revisar conexión':n===23?'Pieza despegada':'Filamento agotado'};
   });
-  let filter='all',view=Taller.pref('density','list',['cards','dense','list']),search='',area='Todos los sectores';
-  function setDensity(mode){view=mode;Taller.remember('density',mode);}
+  let filter='all',view=location.hash==='#detallada'?'detail':Taller.pref('density','list',['cards','dense','list','detail']),search='',area='Todos los sectores';
+  window.addEventListener('hashchange',()=>{if(location.hash==='#detallada')view='detail';});
+  function setDensity(mode){
+    if(!['list','dense','cards','detail'].includes(mode))return;
+    view=mode;Taller.remember('density',mode);
+    if(location.hash==='#detallada'&&mode!=='detail')window.history?.replaceState(null,'',location.pathname+location.search);
+  }
   const attention=m=>['warn','off','error'].includes(m.state)||!!m.problem;
   function notifyAlerts(available=true){
     document.dispatchEvent(new CustomEvent('granja:alertas',{detail:{
@@ -46,10 +51,12 @@
     const progress=idle||off?null:m.progress;
     const data=!live&&progress!=null;
     const eta=m.order?m.eta:data&&m.state==='run'?(100-progress)*2:m.eta;
-    const nozzle=data?215:m.nozzle,bed=data?60:m.bed;
+    const heating=data&&m.state==='run'&&progress===0;
+    const cold=!live&&(idle||m.state==='done');
+    const nozzle=cold?26:data?(heating?162:215):m.nozzle,bed=cold?24:data?(heating?53:60):m.bed;
     const cause=attention(m)?m.problem||m.reason||'':'';
     const detail=cause!==label?cause:'';
-    return {label,tone,glyph,detail,idle,off,progress,
+    return {label,tone,glyph,detail,idle,off,progress,eta,heating,
       piece:idle?'Cama libre':m.part||'—',material:idle||off?'—':m.material||'—',
       pct:progress==null?'—':Math.round(progress)+' %',
       time:idle||off||eta==null?'—':eta+' min',
@@ -93,6 +100,7 @@
     const list=machines.filter(m=>matches(m,filter)&&(area==='Todos los sectores'||m.zone===area)&&
         [m.name,m.asset,m.model,m.part,m.material,m.zone,states[m.state]?.[0],attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
     if(!list.length)return '<p>'+(machines.length?'Sin coincidencias. Probá otro filtro.':canAdd?'Agregá la primera Bambu para empezar.':live?'Esperando datos del servidor…':'Agregá una impresora para empezar.')+'</p>';
+    if(view==='detail'&&Taller.detalleFlota)return Taller.detalleFlota({list,zones:zones(),values,stateBadge,displayName,attention,live});
     if(view!=='list')return list.map(card).join('');
     const labels=['Impresora','Modelo','Estado','Trabajo','Material','Avance','Restan','Capa','Boq. / cama'];
     return zones().map((zone,i)=>{
@@ -111,7 +119,7 @@
       `<div class="stats">${stats.map(([k,label,ico,tone])=>`<button class="stat" style="--tone:var(--${tone})" data-action="filter:${k}" aria-pressed="${k===filter}"><span>${label}</span><b>${machines.filter(m=>matches(m,k)).length}</b>${symbol(ico,tone)}</button>`).join('')}</div>
       <div class="toolbar"><div class="row"><label class="search">${icon('search')}<input id="find" aria-label="Buscar impresora o pieza" placeholder="Buscar máquina o pieza" value="${Taller.esc(search)}"></label>
       <select id="area" aria-label="Sector">${['Todos los sectores',...zones()].map(v=>`<option ${area===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
-      <div class="segment">${btn('Tarjetas','density:cards',view==='cards'?'selected':'','home')}${btn('Compacta','density:dense',view==='dense'?'selected':'','compact')}${btn('Lista','density:list',view==='list'?'selected':'','queue')}</div></div>
+      <div class="segment">${btn('Tarjetas','density:cards',view==='cards'?'selected':'','home')}${btn('Compacta','density:dense',view==='dense'?'selected':'','compact')}${btn('Lista','density:list',view==='list'?'selected':'','queue')}${Taller.detalleFlota?btn('Detallada','density:detail',view==='detail'?'selected':'','printer'):''}</div></div>
       <div id="fleetFilters" aria-live="polite">${filterInfo()}</div><div id="cards" class="machines ${view}">${cards()}</div>`;
   },'Revisá avance, alertas y disponibilidad por sector.');
   document.addEventListener('input',e=>{

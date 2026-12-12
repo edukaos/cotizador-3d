@@ -126,9 +126,17 @@ const Inventario=(()=>{
       const at=now-(2+i%25)*day;
       s.received=at;s.lot||='L-2600';s.brand||='PrintaLot';s.place||='Rack A';
       const m=i>=6&&open.shift();
-      if(m){s.machine=m.n;s.slot=1;s.g=Math.max(50,s.capacity-i*347%s.capacity);m.material=s.material;m.color=s.color;}
+      if(m){s.machine=m.n;s.slot=1;s.g=Math.max(50,s.capacity-i*347%s.capacity);m.material=s.material;m.color=s.color;if(m.state==='warn'&&m.reason==='Filamento agotado')s.g=0;}
       d.movements.push({id:s.id,at,kind:'in',delta:s.capacity,balance:s.capacity,desc:'Ingreso de compra'});
       if(s.g<s.capacity)d.movements.push({id:s.id,at:at+day,kind:i%11?'use':'waste',delta:s.g-s.capacity,balance:s.g,desc:i%11?'Consumo de prueba':'Merma de prueba'});
+    }
+    // Completar algunos AMS de ejemplo con existencias del depósito, sin duplicar stock.
+    for(const [n,shades] of [[1,['azul','rojo','amarillo']],[3,['menta','azul']],[21,['rojo']],[41,['azul']],[61,['menta']]]){
+      if(!d.machines.some(m=>m.n===n))continue;
+      shades.forEach((shade,i)=>{
+        const spare=d.spools.find(s=>!s.machine&&s.material.toLowerCase()==='pla '+shade&&s.g);
+        if(spare){spare.machine=n;spare.slot=i+2;}
+      });
     }
     for(let i=0;i<7;i++)for(const [f,shade,count] of [['PLA','Negro',7],['PLA','Blanco',5],['PETG','Negro',4],['PLA','Azul',2],['ABS','Gris',i%3+1]]){
       const at=now-i*day;

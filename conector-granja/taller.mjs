@@ -22,7 +22,7 @@ const newPassword=async pass=>{
 };
 const json=JSON.stringify;
 const guideKeys=new Set('panel alertas cola flota stock codigos biblioteca informes estudio herramientas configuracion organizar usuarios operaciones empresas facturacion ams placas reglas auto movil vision nube orca bambu comparar asistente param sku serie tiendas qr api mcp'.split(' ').map(id=>'guide_'+id));
-const rolesFields={density:['cards','dense','list'],group:['machine','pedido'],sort:['id','failed','ok','minutes','lost','waste'],light:[true,false],mini:[true,false]};
+const rolesFields={density:['cards','dense','list','detail'],group:['machine','pedido'],sort:['id','failed','ok','minutes','lost','waste'],light:[true,false],mini:[true,false]};
 export function createFarm({file,origin,tls,bootstrap=random()}){
   const url=new URL(origin);
   if(url.origin!==origin||(!tls&&(url.hostname!=='127.0.0.1'||url.protocol!=='http:'))||(tls&&url.protocol!=='https:'))throw Error('Usá HTTPS para acceso desde la red.');
