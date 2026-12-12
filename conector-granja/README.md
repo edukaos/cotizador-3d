@@ -24,3 +24,11 @@ Referencia de protocolo: [mensajes MQTT de Bambu](https://github.com/Doridian/Op
 ## Máquinas con Moonraker u OctoPrint
 
 En el mismo archivo de configuración agregá entradas con id, name, type (moonraker u octoprint), url (dirección local completa del servidor) y, cuando corresponda, apiKeyEnv (nombre de la variable que contiene la clave). Usá la URL específica de la máquina. Estos conectores consultan el estado cada cinco segundos. Las funciones de pausa y reanudación utilizan la API del equipo. Hay pruebas de normalización con respuestas de ejemplo; queda pendiente validar la conexión a equipos físicos.
+
+## Vinculación de pedidos
+
+Desde el historial del monitor local, elegí **Guardar registro para el pedido** en una impresión terminada, fallida, cancelada o interrumpida por una desconexión. En el Cotizador entrá en **Modo Granja → Cola → Historial de la ficha → Vincular registro del monitor**. Seleccioná el archivo, verificá la máquina y la ficha y confirmá. Cada intento lleva un identificador propio. El registro se conserva en el respaldo y los ejemplos quedan fuera de los totales de la máquina. En **Estadísticas** las filas de Monitor muestran los minutos de impresión, pausa y preparación, además de los resultados e interrupciones. La sincronización continua queda pendiente.
+
+## Prototipo de interfaz
+
+En **Cola**, elegí **Explorar Granja · 80 máquinas de prueba**. El acceso directo desde la raíz del repositorio es granja/index.html. Para armar un HTML autónomo de demostración ejecutá desde la raíz `node granja/portatil.mjs Quiron-Granja-80.html`. La interfaz de prueba se ejecuta en memoria, sin conexión a los equipos.
