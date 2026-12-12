@@ -62,11 +62,14 @@
     const m=machines[id-1];
     const [state,tone]=states[m.state];
     const action={run:'Pausar',warn:'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
-    modal(m.name,`<span class="tag" style="--tone:var(--${tone})">${state}</span><p>${m.model} · ${m.zone}</p>`+
+    const information=`<span class="tag" style="--tone:var(--${tone})">${state}</span><p>${m.model} · ${m.zone}</p>`+
       (attention(m)?row('alert',m.reason,m.state==='off'?'Verificá la red del taller.':'Revisá el equipo antes de reanudar.','','warn'):'')+
       (m.state!=='ready'?row('box',m.part,m.material):'')+
       (!['ready','off'].includes(m.state)?row('stack',m.progress+' % completado','Capa '+Math.round(m.progress*3.6)+' de 360')+row('gear','Boquilla 215 °C · Cama 60 °C','Lecturas de ejemplo'):'')+
-      btn(action,'switch:'+id,'primary'));
+      btn(action,'switch:'+id,'primary');
+    if(!window.CamaraGranja)return modal(m.name,information);
+    modal(m.name,'<div class="viewer-grid"><div id="machineCamera"></div><div>'+information+'</div></div>');
+    window.CamaraGranja.mount($('#machineCamera'),m,true);
   });
   on('switch',id=>{
     const m=machines[id-1];
