@@ -40,7 +40,14 @@ function render(){
   }
   if(!shown.length)cards.append(create('p','Sin máquinas para este filtro.'));
   const names=new Map(shown.map(m=>[m.id,m.name])),events=get('events');events.replaceChildren();
-  for(const e of data.events.filter(e=>names.has(e.machine))) events.append(create('li',new Date(e.at).toLocaleString('es-AR')+' · '+names.get(e.machine)+' · '+e.state+(e.job?' · '+e.job:'')));
+  for(const e of data.events.filter(e=>names.has(e.machine))){
+    const item=create('li',new Date(e.at).toLocaleString('es-AR')+' · '+names.get(e.machine)+' · '+e.state+(e.job?' · '+e.job:''));
+    if(e.attempt && ['Terminada','Fallida','Cancelada','Sin conexión'].includes(e.state)){
+      const link=create('a','Guardar registro para el pedido');
+      link.href='/api/intento/'+encodeURIComponent(e.attempt);link.style.color='#dfbfff';item.append(' · ',link);
+    }
+    events.append(item);
+  }
   if(!events.childElementCount)events.append(create('li','Sin cambios registrados.'));
 }
 async function refresh(){
