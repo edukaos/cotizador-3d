@@ -24,6 +24,9 @@ for (const m of config) {
 const monitor=new Monitor(demo?':memory:':join(folder,'historial.sqlite'),config);
 const clients=new Map();
 if(demo) {
+  monitor.report('m3',{gcode_state:'RUNNING',subtask_name:'Placa de muestra'});
+  monitor.report('m3',{gcode_state:'FINISH',subtask_name:'Placa de muestra'});
+  monitor.offline('m3');
   monitor.report('m1',{gcode_state:'RUNNING',subtask_name:'Soporte',mc_percent:32,mc_remaining_time:47,layer_num:80,total_layer_num:250,nozzle_temper:215,bed_temper:60});
   monitor.report('m2',{gcode_state:'PAUSE',subtask_name:'Carcasa',mc_percent:61});
   setInterval(()=>{monitor.report('m1',{mc_percent:32});monitor.report('m2',{mc_percent:61});},20000).unref();
@@ -51,6 +54,13 @@ const server=http.createServer((req,res)=>{
   const send=(code,type,value)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(value);};
   if(req.headers.host!==address) return send(403,'text/plain','Origen desconocido');
   if(req.method==='GET' && req.url==='/api/estado') return send(200,'application/json',JSON.stringify({...monitor.snapshot(),demo}));
+  const exportId=/^\/api\/intento\/([0-9a-f-]{36})$/.exec(req.url);
+  if(req.method==='GET' && exportId){
+    const receipt=monitor.receipt(exportId[1]);
+    if(!receipt)return send(404,'text/plain','Registro no disponible.');
+    res.setHeader('Content-Disposition','attachment; filename="impresion-'+receipt.attempt+'.json"');
+    return send(200,'application/json',JSON.stringify({...receipt,demo}));
+  }
   const cmd=/^\/api\/accion\/(pause|resume)\/([^/]+)$/.exec(req.url);
   if(req.method==='POST' && cmd) {
     if(req.headers.origin!=='http://'+address || req.headers['x-quiron-action']!=='operario') return send(403,'text/plain','Origen desconocido');
