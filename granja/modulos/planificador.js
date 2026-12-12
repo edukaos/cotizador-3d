@@ -71,7 +71,7 @@ function crearPlanificador({machines,spools,jobs,history=[],rate=1200}){
       failed,reason:failed?reason:'',at:Date.now(),...(rate===null?{}:{sale:q.sale,materialCost:used*q.price/1000,timeCost:minutes*q.rate/60})};
     history.unshift(log);
     s.reserved=0;s.g-=used;
-    movements.unshift({id:s.id,delta:-used,balance:s.g,desc:'P-'+q.id+(failed?' · Fallo':' · Terminada')});
+    movements.unshift({id:s.id,delta:-used,balance:s.g,at:log.at,kind:failed?'waste':'use',desc:'P-'+q.id+(failed?' · Fallo':' · Terminada')});
     m.state=failed?'error':'done';m.progress=failed?m.progress:100;m.reason=failed?reason:'';m.eta=null;
     delete m.order;
     q.status=failed?'retry':'done';
@@ -82,16 +82,17 @@ function crearPlanificador({machines,spools,jobs,history=[],rate=1200}){
     if(q?.status!=='retry')throw Error('El pedido ya está en cola o terminado.');
     q.status='waiting';delete q.machine;delete q.spool;
   }
-  function move(id,delta){
+  function move(id,delta,kind=delta>0?'in':'use',note=''){
     const s=spool(id);
     if(!s||!Number.isInteger(delta)||!delta||s.g+delta>100000||available(s)+delta<0)throw Error('Revisá los gramos disponibles y las reservas.');
     s.g+=delta;
-    movements.unshift({id,delta,balance:s.g,desc:delta>0?'Ingreso manual':'Consumo manual'});
+    movements.unshift({id,delta,balance:s.g,kind,at:Date.now(),desc:({in:'Ingreso manual',waste:'Merma',adjust:'Ajuste de peso',use:'Consumo manual'})[kind]+(note?' · '+note:'')});
   }
   function load(id,n,slot){
     const m=machine(n),old=spools.find(s=>s.machine===n&&s.slot===slot),s=spool(id);
     if(!m||m.state!=='ready'||!Number.isInteger(slot)||slot<1||slot>4)throw Error('Elegí un equipo libre y una ranura válida.');
-    if(id&&(!s||s.reserved||s.machine&&machine(s.machine)?.state!=='ready'))throw Error('Esa bobina no está disponible.');
+    if(s?.diameter&&s.diameter!=='1.75')throw Error('El AMS de este piloto usa filamento de 1,75 mm.');
+    if(id&&(!s||!s.g||s.reserved||s.machine&&machine(s.machine)?.state!=='ready'))throw Error('Esa bobina no está disponible.');
     if(old){old.machine=null;old.slot=null;}
     if(s){s.machine=n;s.slot=slot;}
   }

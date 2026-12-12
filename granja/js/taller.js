@@ -70,7 +70,7 @@ window.Taller = (() => {
   }
   function directory(){
     const groups = new Set([...routes.values()].map(r=>r.group).filter(Boolean));
-    return title('Herramientas',session?'Herramientas habilitadas para tu cuenta.':'Elegí una función para probar su recorrido. Los cambios duran hasta que recargás la demo.')+
+    return title('Herramientas',session?'Herramientas habilitadas para tu cuenta.':'Elegí una función para probar su recorrido. El inventario se guarda en este navegador.')+
       [...groups].map(group=>`<h2 style="margin:22px 0 12px">${group}</h2><div class="tools">${[...routes.values()].filter(r=>r.group===group).map(r=>`<button class="item" data-action="go:${r.id}">${symbol(r.ico)}<h3>${r.title}</h3><p>${r.description}</p></button>`).join('')}</div>`).join('');
   }
   function draw(){
@@ -81,7 +81,7 @@ window.Taller = (() => {
     $('#nav').innerHTML=nav.map(id=>{
       const r=routes.get(id);
       const heading={panel:'Operación',stock:'Gestión',empresas:'Administración',estudio:'Preparación'}[id];
-      const active=id===current || (!nav.includes(current)&&!['usuarios','organizar','configuracion'].includes(current)&&id==='herramientas');
+      const active=id===current || id==='stock'&&current==='codigos' || (!nav.includes(current)&&!['codigos','usuarios','organizar','configuracion'].includes(current)&&id==='herramientas');
       return `${heading?'<small>'+heading+'</small>':''}<button title="${r.title}" aria-label="${r.title}" class="${active?'current ':''}${['panel','alertas','cola'].includes(id)?'mobile':''}" data-action="go:${id}">${icon(r.ico)}<span>${r.title}</span></button>`;
     }).join('');
     $('#page').innerHTML=route.draw();
@@ -117,7 +117,7 @@ window.Taller = (() => {
     };
     $('#collapse').innerHTML=icon('side')+'<span>Plegar menú</span>';
     $('#collapse').onclick=()=>remember('mini',root.classList.toggle('mini'));
-    const deepLink=()=>({'#configuracion':'configuracion','#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
+    const deepLink=()=>({'#filamento':'stock','#codigos':'codigos','#configuracion':'configuracion','#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
     if(!root.dataset.monitor)window.addEventListener('hashchange',()=>{if(deepLink())go(deepLink());});
     go(routes.has(deepLink())?deepLink():routes.has('panel')?'panel':routes.has('operaciones')?'operaciones':'herramientas');
   });

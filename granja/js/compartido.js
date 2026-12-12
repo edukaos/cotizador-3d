@@ -34,7 +34,7 @@
         for(const k of ['machines','jobs','spools','movements','history']){
           p[k].length=0;for(const item of f[k])p[k].push(item);
         }
-        Taller.organizar.replace(f);
+        p.catalog=f.catalog;Taller.organizar.replace(f);
         flota.notifyAlerts();
       }
       Object.assign(s,{version:next.version,company:next.company,connection:next.connection,orders:next.orders});
@@ -60,7 +60,7 @@
       saving=true;
       try{
         const next=await api('action',{version:s.version,request:crypto.randomUUID(),action});
-        sync(next);close();if(dest)go(dest);else draw();toast('Guardado en el servidor');
+        sync(next);close();if(dest)go(dest);else draw();toast('Guardado en el servidor');return true;
       }catch(e){
         if(e.status===409){
           close();try{sync(await api('state'));draw();}catch{offline=true;status();}

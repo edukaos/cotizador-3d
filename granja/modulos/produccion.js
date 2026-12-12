@@ -33,7 +33,7 @@
   const fail=e=>{const feedback=$('#feedback');if(feedback)feedback.textContent=e.message;else toast(e.message);};
   const feedback='<p id="feedback" role="status"></p>';
   function commit(fn,msg,dest){
-    try{fn();notifyAlerts();close();if(dest)go(dest);else draw();toast(msg);}
+    try{fn();model.persist?.();notifyAlerts();close();if(dest)go(dest);else draw();toast(msg);}
     catch(e){fail(e);}
   }
   const label=q=>'P-'+q.id+' · '+q.part;
@@ -62,7 +62,7 @@
   add('cola','Cola de impresión','queue','Operación',queuePage,'Elegí un equipo compatible, registrá resultados y repetí trabajos fallidos.');
   on('up',id=>{const q=findJob(id);if(q&&waiting(q)){jobs.splice(jobs.indexOf(q),1);jobs.unshift(q);draw();}});
   on('newJob',()=>modal('Nueva impresión','<div class="prod-grid">'+field('Pieza',parts,'part')+num('Unidades','qty',1,1,500)+
-    field('Material y color',materials,'material')+field('Sector',sectors,'dest')+num('Gramos por unidad','unit',24,1,10000)+num('Minutos por tanda','duration',90)+
+    field('Material y color',model.options?.()||materials,'material')+field('Sector',sectors,'dest')+num('Gramos por unidad','unit',24,1,10000)+num('Minutos por tanda','duration',90)+
     field('Boquilla (mm)',['0,4','0,6'],'nozzle')+num('Lado de placa (mm)','size',185,1,1000)+'</div>'+(admin?num('Importe acordado ($)','sale',17500,0,999999999):'')+
     btn('Agregar a la cola','saveJob','primary')));
   on('saveJob',()=>{
@@ -147,7 +147,7 @@
   },'Asigná cada bobina a una sola ranura de un equipo libre.');
   document.addEventListener('change',e=>{if(e.target.id==='amsDevice'){selected=Number(e.target.value);draw();}});
   on('tray',slot=>{
-    const options=spools.filter(s=>!s.reserved&&(!s.machine||machine(s.machine).state==='ready'));
+    const options=spools.filter(s=>(!s.diameter||s.diameter==='1.75')&&s.g&&!s.reserved&&(!s.machine||machine(s.machine).state==='ready'));
     modal(esc(machine(selected).name)+' · Ranura '+slot,'<label class="field">Bobina<select id="roll">'+options.map(s=>`<option value="${s.id}" ${s.machine===selected&&s.slot===+slot?'selected':''}>${esc(rollLabel(s))} · ${esc(machine(s.machine)?.name||'Depósito')}</option>`).join('')+
       '<option value="">Dejar vacía</option></select></label><p>Al mover una bobina se libera su ranura anterior. La que reemplaces vuelve al depósito.</p>'+feedback+btn('Asignar','saveTray:'+slot,'primary'));
   });

@@ -1,3 +1,4 @@
+import Inventario from '../granja/modulos/inventario.js';
 import crearPlanificador from '../granja/modulos/planificador.js';
 
 export function check(ok,status=400,message='Revisá los datos ingresados.'){
@@ -30,12 +31,14 @@ export function initial(){
 }
 // Nunca mezclar las cuentas comerciales con los eventos de la planta.
 export function view(data,u){
+  Inventario.prepare(data);
   const {company,connection,...factory}=data;
   return {company:admin(u)||finance(u)?company:{name:company.name,logo:company.logo},
     ...(manage(u)?{connection}:{}),...(operational(u)?{factory}:{}),
     ...(finance(u)?{orders:data.jobs.map(({id,part,status,qty})=>({id,part,status,qty}))}:{})};
 }
 export function apply(data,u,a){
+  const catalog=Inventario.prepare(data);
   const {machines,spools,zones,jobs}=data;
   const p=crearPlanificador({...data,rate:null});
   const {type,id,n}=a,m=p.machine(n),q=p.findJob(id);
@@ -88,7 +91,7 @@ export function apply(data,u,a){
       for(const s of spools)if(s.machine===m.n){s.machine=null;s.slot=null;}
       machines.splice(machines.indexOf(m),1);break;
     case 'saveJob':{
-      check(has(a.sector)&&materials.includes(a.material)&&nozzles.includes(a.nozzle));
+      check(has(a.sector)&&catalog.variants.some(v=>v.material===a.material)&&nozzles.includes(a.nozzle));
       const job={id:Math.max(103,...jobs.map(j=>j.id))+1,part:text(a.part,200),material:a.material,qty:integer(a.qty,1,500),unit:integer(a.unit),size:integer(a.size,1,2000),minutes:integer(a.minutes),nozzle:a.nozzle,sector:a.sector,status:'waiting'};
       if(a.printer)job.printer=name(a.printer);
       jobs.push(job);if(n)p.start(job.id,integer(n));break;
@@ -101,6 +104,9 @@ export function apply(data,u,a){
       check(typeof a.failed==='boolean');
       p.finish(id,{used:a.used,minutes:a.minutes,pause:a.pause,failed:a.failed,reason:a.failed?text(a.reason):''});break;
     case 'retry':p.retry(id);break;
+    case 'inventory':
+      if(['minimum','daily'].includes(a.kind))check(manage(u),403);
+      Inventario.add(data,a);break;
     case 'changeLot':p.move(id,integer(a.delta,-100000));break;
     case 'createRoll':{
       const i=materials.indexOf(a.material);check(i>=0);

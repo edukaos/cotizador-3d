@@ -84,7 +84,7 @@
     try{await run('readwrite',s=>s.delete(id));close();refresh();}catch{toast('No se pudo eliminar la copia.');}
   });
   const targets=()=>'<div class="prod-grid">'+field('Impresora',['P1S','A1','X1 Carbon'],'printer')+
-    field('Boquilla (mm)',['0,4','0,6'],'nozzle')+field('Material',['PLA negro','PETG naranja','PLA menta'],'material')+
+    field('Boquilla (mm)',['0,4','0,6'],'nozzle')+field('Material',Taller.produccion.options?.()||['PLA negro','PETG naranja','PLA menta'],'material')+
     field('Sector',Taller.organizar?.names()||['Sector A','Sector B','Sector C','Sector D'],'region')+'</div>';
   on('libraryPart',id=>{
     const f=find(id);if(!f)return;

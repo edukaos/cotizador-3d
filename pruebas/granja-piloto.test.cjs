@@ -224,3 +224,59 @@ test('la administración de cuentas queda en Configuración y no en la barra lat
   T.go('configuracion');
   assert.match(el('#page').innerHTML,/Usuarios y roles/);
 });
+
+test('etiquetas de PrintaLot y PLAST.AR, códigos alternativos y QR informativo',()=>{
+  const inv=require('../granja/modulos/inventario.js');
+  const d={spools:[],movements:[]},c=inv.prepare(d);
+  for(const id of ['0736684240417','736684240417','ZIJL61049','736684210427','FPLA17510122']){
+    assert.equal(inv.product(c,id).shade,'Tan');
+  }
+  assert.equal(inv.product(c,'OVLY14318').shade,'Rosa chicle');
+  assert.equal(inv.product(c,'7798049653723').family,'PETG');
+  assert.equal(inv.product(c,'6932704918821').brand,'ELEGOO');
+  assert.throws(()=>inv.code('https://t.ly/PLA'),/informativo/);
+  inv.add(d,{kind:'alias',target:'0736684240417',barcode:'TIENDA-001'});
+  assert.throws(()=>inv.add(d,{kind:'alias',target:'7798049653723',barcode:'TIENDA-001'}));
+  assert.equal(d.spools.length,0);
+  inv.add(d,{kind:'scan',items:[{code:'TIENDA-001',units:2}]});
+  assert.equal(d.spools[0].barcode,'0736684240417');
+  assert.equal(d.spools.length,2);
+});
+test('alta sin movimiento, ingreso por caja atómico, mínimos y reservas',()=>{
+  const inv=require('../granja/modulos/inventario.js'),d={spools:[],movements:[]};
+  const a={kind:'product',newFamily:true,newShade:true,hex:'#ccaa88',family:'PLA Silk',shade:'Cobre',brand:'Otra',weight:5000,pack:4,count:1,barcode:'00000011'};
+  inv.add(d,a);
+  assert.equal(d.spools.length,0);assert.equal(inv.grams('1,125'),1125);assert.equal(inv.grams(125,'g'),125);
+  assert.throws(()=>inv.grams('1.2222'));
+  const scan={kind:'scan',items:[{code:a.barcode,units:5}],lot:'H-001',place:'Rack B'};
+  assert.throws(()=>inv.add(d,{...scan,items:[...scan.items,{code:'desconocido',units:1}]}));
+  assert.equal(d.spools.length,0);assert.equal(d.movements.length,0);
+  inv.add(d,scan);assert.equal(d.spools.length,20);assert.equal(d.spools.reduce((n,s)=>n+s.g,0),100000);
+  const s=d.spools[0];s.reserved=100;
+  const move={kind:'movement',reason:'waste',id:s.id,g:4901};
+  assert.throws(()=>inv.add(d,move));inv.add(d,{...move,g:4900});assert.equal(s.g,100);
+  inv.add(d,{kind:'minimum',material:s.material,g:20000});
+  assert.equal(d.catalog.variants.at(-1).min,20000);
+});
+test('escáner en demo, completar formulario, descartar, confirmar y recargar',()=>{
+  const storage=new Map(),{click,p,el}=boot(false,storage),before=p.spools.length;
+  click('go:codigos');assert.match(el('#page').innerHTML,/PrintaLot/);
+  click('scanStock');click('tryTan');click('tryTan');click('transfer:0');
+  assert.equal(el('#inBrand').value,'PrintaLot');assert.equal(el('#inShade').value,'Tan');
+  assert.equal(+el('#inCount').value,2);assert.equal(p.spools.length,before);
+  click('close');click('scanStock');click('tryCode');click('acceptScan');
+  assert.equal(p.spools.length,before+1);assert.equal(p.spools.at(-1).g,5000);
+  assert.equal(boot(false,storage).p.spools.length,before+1);
+});
+test('el QR de producto y el de bobina se pueden volver a leer',()=>{
+  const qrcode=require('../granja/vendor/qrcode.js'),jsQR=require('../granja/vendor/jsQR.js');
+  for(const code of ['0736684240417','Q3D-BOBINA-B-01','QF-E80413619EBA4CDD']){
+    const qr=qrcode(0,'M');qr.addData(code,'Byte');qr.make();
+    const n=qr.getModuleCount(),size=(n+8)*6;
+    const pixels=new Uint8ClampedArray(size*size*4).fill(255);
+    for(let y=0;y<n*6;y++)for(let x=0;x<n*6;x++)if(qr.isDark(Math.floor(y/6),Math.floor(x/6))){
+      const i=((y+24)*size+x+24)*4;pixels[i]=pixels[i+1]=pixels[i+2]=0;
+    }
+    assert.equal(jsQR(pixels,size,size).data,code);
+  }
+});

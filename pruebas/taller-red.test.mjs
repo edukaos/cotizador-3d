@@ -116,3 +116,16 @@ test('edición de zonas, equipos y movimientos desde el modelo compartido',()=>{
   assert.equal(state.machines.at(-1).zone,'Sector A');
   edit({type:'dropDevice',n:81});assert.equal(state.spools.at(-1).machine,null);
 });
+
+test('catálogo compartido, recepción y permisos de inventario',()=>{
+  const data=initial(),operator={role:'Operario'},supervisor={role:'Supervisor'};
+  const scan={type:'inventory',kind:'scan',items:[{code:'ZIJL61049',units:3}],place:'Rack B'};
+  assert.throws(()=>apply(data,{role:'Comercial'},scan));
+  apply(data,operator,scan);
+  assert.equal(data.spools.length,7);
+  assert.equal(data.spools.at(-1).material,'PLA tan');
+  assert.equal(data.movements.length,3);
+  const daily={type:'inventory',kind:'daily',g:100000};
+  assert.throws(()=>apply(data,operator,daily));apply(data,supervisor,daily);
+  assert.equal(data.catalog.daily,100000);
+});
