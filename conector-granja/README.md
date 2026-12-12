@@ -32,3 +32,15 @@ Desde el historial del monitor local, elegí **Guardar registro para el pedido**
 ## Prototipo de interfaz
 
 En **Cola**, elegí **Explorar Granja · 80 máquinas de prueba**. El acceso directo desde la raíz del repositorio es granja/index.html. Para armar un HTML autónomo de demostración ejecutá desde la raíz `node granja/portatil.mjs Quiron-Granja-80.html`. La interfaz de prueba se ejecuta en memoria, sin conexión a los equipos.
+
+## Cámara al ampliar una máquina
+
+El monitor local abre la cámara cuando el operario pulsa **Ampliar máquina**. La grilla y los refrescos de estado no solicitan imágenes. El servidor reserva un único canal de video. Si otra pestaña lo ocupa, el visor ofrece reintentar. Cerrar el visor, la ficha o la pestaña libera el canal. Al ocultar la pestaña se detiene la reproducción. Volver a abrir la cámara exige una acción del operario.
+
+La configuración es opcional por impresora. Agregá una propiedad `camera` en el archivo privado de configuración del servidor. Elegí una fuente compatible.
+
+- Para una cámara Bambu con fotogramas JPEG sobre TLS en el puerto 6000, usá `"camera": {"type":"bambu-jpeg"}`. Reutiliza host, certificado y variable del código LAN de esa impresora. La compatibilidad depende del modelo y firmware. Verificar físicamente el equipo antes de habilitarlo en el taller.
+- Para un servidor de video MJPEG del taller, usá `"camera": {"type":"mjpeg","url":"http://192.168.1.50:8080/stream"}` con la dirección real del servicio. Si usa autorización Bearer, indicá el nombre de la variable de entorno en `tokenEnv` dentro de camera y usá HTTPS. Para cámaras RTSPS hace falta una fuente convertida a MJPEG o un adaptador adicional.
+- Con la propiedad omitida, la ficha muestra que la cámara está sin configurar. La demo presenta una animación local rotulada como simulación.
+
+Los archivos del visor se sirven desde la carpeta hermana granja. Conservá ambas carpetas al instalar. Las imágenes se procesan en memoria y se descartan al cerrar. Las pruebas de software cubren la lectura de mensajes JPEG fragmentados y la exclusividad y liberación del canal. La prueba con impresoras físicas sigue pendiente.
