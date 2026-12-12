@@ -67,3 +67,7 @@ Eduardo prevé destinar una computadora del taller al conector y al historial lo
 - Alta individual prevista desde la interfaz. Asignar nombre y sector, probar la conexión, verificar la identidad y la última lectura y guardar el resultado por equipo. Poder repetir la prueba de una máquina sin detener las demás.
 - Prueba de capacidad propuesta. Iniciar con una impresora, ampliar a un sector y después sumar los demás hasta llegar a 80. Observar demoras, desconexiones y uso de la PC por separado con telemetría y con cámaras. Comprobar recuperación tras reiniciar la PC.
 - El taller está dispuesto a sumar equipamiento según el resultado. Evaluar puntos de acceso si hay problemas de cobertura o capacidad inalámbrica, y un switch si faltan puertos de red. Para impresoras conectadas por Wi-Fi, el diseño prescinde de concentradores USB.
+
+## Decisión de cámara · vista por impresora
+
+Al ampliar una máquina se abre automáticamente su única vista de cámara. El panel general con 80 tarjetas consulta estados sin cargar video. El servidor local admite una sola transmisión simultánea para toda la granja. La cámara se puede cerrar de forma independiente. Cerrar la ficha u ocultar la pestaña libera el canal. Ante pérdida de señal se ofrece reintentar manualmente. Validar en el taller con dos impresoras y dos pestañas, comprobar que el cambio de equipo no mezcle imágenes ni multiplique conexiones.
