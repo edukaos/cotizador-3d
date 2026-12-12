@@ -47,7 +47,7 @@
     try{
       localStorage.setItem(key,JSON.stringify({zones,next,devices:machines.map(spec),dest:Object.fromEntries(p.jobs.filter(q=>q.id<=106).map(q=>[q.id,q.sector]))}));
     }catch{ok=false;}
-    flota.reset();notifyAlerts();close();if(dest)go(dest);else draw();
+    if(dest)flota.reset();notifyAlerts();close();if(dest)go(dest);else draw();
     toast(ok?message+' · Guardado en este navegador':'Solo en esta sesión. El navegador no permitió guardar.');
   }
   const error='<p class="form-error" role="status"></p>';

@@ -76,16 +76,16 @@ window.Taller = (() => {
   function draw(){
     const route=routes.get(current);
     if(!route)return;
-    const shortcuts=['panel','alertas','cola','flota','stock','biblioteca','informes','usuarios','operaciones','empresas','facturacion','estudio','herramientas'];
+    const shortcuts=['panel','alertas','cola','flota','stock','biblioteca','informes','operaciones','empresas','facturacion','estudio','herramientas'];
     const nav=shortcuts.filter(id=>routes.has(id));
     $('#nav').innerHTML=nav.map(id=>{
       const r=routes.get(id);
       const heading={panel:'Operación',stock:'Gestión',empresas:'Administración',estudio:'Preparación'}[id];
-      const active=id===current || (!nav.includes(current)&&current!=='configuracion'&&id==='herramientas');
+      const active=id===current || (!nav.includes(current)&&!['usuarios','organizar','configuracion'].includes(current)&&id==='herramientas');
       return `${heading?'<small>'+heading+'</small>':''}<button title="${r.title}" aria-label="${r.title}" class="${active?'current ':''}${['panel','alertas','cola'].includes(id)?'mobile':''}" data-action="go:${id}">${icon(r.ico)}<span>${r.title}</span></button>`;
     }).join('');
     $('#page').innerHTML=route.draw();
-    if($('#settings'))$('#settings').className=current==='configuracion'?'selected':'';
+    if($('#settings'))$('#settings').className=['configuracion','usuarios','organizar'].includes(current)?'selected':'';
     document.title=route.title+' · Quirón 3D';
   }
   function go(id){

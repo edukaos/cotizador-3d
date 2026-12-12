@@ -217,3 +217,10 @@ test('configuración, marca, acceso desde lista y edición rápida',()=>{
   click('appearance');click('setDensity:cards');T.go('panel');assert.match(el('#page').innerHTML,/machines cards/);
   assert.equal(boot(false,store).el('.brand b').textContent,'Taller Azul');
 });
+
+test('la administración de cuentas queda en Configuración y no en la barra lateral',()=>{
+  const {T,el}=boot();
+  assert.doesNotMatch(el('#nav').innerHTML,/Usuarios y roles/);
+  T.go('configuracion');
+  assert.match(el('#page').innerHTML,/Usuarios y roles/);
+});
