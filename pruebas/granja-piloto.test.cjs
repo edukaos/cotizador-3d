@@ -280,3 +280,29 @@ test('el QR de producto y el de bobina se pueden volver a leer',()=>{
     assert.equal(jsQR(pixels,size,size).data,code);
   }
 });
+
+test('la lista conserva el estado, el ícono y la causa al cambiar de vista',()=>{
+  const {T,click,el}=boot();
+  const page=()=>el('#page').innerHTML;
+  click('density:list');
+  assert.match(page(),/state-play[^>]* title="Imprimiendo"/);
+  assert.match(page(),/state-pause[^>]* title="En pausa · Filamento agotado"/);
+  assert.match(page(),/En pausa<small>Filamento agotado<\/small>/);
+  assert.match(page(),/state-available[^>]* title="Disponible"/);
+  assert.match(page(),/state-offline[^>]* title="Sin conexión/);
+  assert.match(page(),/state-unload[^>]* title="Retirar pieza"/);
+  click('machine:2');
+  assert.match(el('#sheet').innerHTML,/state-pause[^>]* title="En pausa"/);
+  assert.match(el('#sheet').innerHTML,/Filamento agotado/);
+  click('switch:2');
+  assert.equal((page().match(/En pausa<small>Filamento agotado/g)||[]).length,1);
+  click('switch:2');
+  assert.match(page(),/En pausa<small>Pausa del operario/);
+  Object.assign(T.flota.machines[1],{state:'error',reason:'Pieza despegada'});
+  for(const view of ['list','cards','dense']){
+    click('density:'+view);
+    assert.match(page(),/state-stop[^>]* title="Detenida/);
+    assert.match(page(),/Pieza despegada/);
+    assert.match(page(),/state-pause/);
+  }
+});

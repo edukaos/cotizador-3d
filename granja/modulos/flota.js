@@ -3,7 +3,13 @@
   const names=['Carcasa de sensor','Soporte angular','Engranaje 32T','Base hexagonal','Perilla de ajuste','Cubierta de motor','Adaptador de tubo','Guía de cable'];
   const materials=['PLA · Lila','PETG · Naranja','PLA · Menta','PETG · Azul'];
   const colors=['#ab91ff','#ff9f54','#64daae','#72adff'];
-  const states={run:['Imprimiendo','mint'],warn:['En pausa','warn'],off:['Sin conexión','red'],error:['Fallida','red'],prep:['Preparando','blue'],unknown:['Sin datos','warn'],ready:['Disponible','blue'],done:['Retirar pieza','accent']};
+  // El estado y su causa se muestran por separado en todas las vistas.
+  const states={
+    run:['Imprimiendo','mint','play'],warn:['En pausa','warn','pause'],
+    error:['Detenida','red','stop'],off:['Sin conexión','red','offline'],
+    ready:['Disponible','blue','available'],done:['Retirar pieza','accent','unload'],
+    prep:['Preparando','blue','sync'],unknown:['Sin datos','warn','unknown']
+  };
   const live=document.documentElement.dataset.monitor==='local';
   const {esc}=Taller;
   let machines=live?[]:Taller.session?.factory?.machines||Array.from({length:80},(_,i)=>{
@@ -36,35 +42,42 @@
   }
   let canAdd=false,serverDemo=false,remote=false,selected=null;
   function values(m){
-    const [label,tone]=states[m.state],idle=m.state==='ready',off=m.state==='off';
+    const [label,tone,glyph]=states[m.state]||states.unknown,idle=m.state==='ready',off=m.state==='off';
     const progress=idle||off?null:m.progress;
     const data=!live&&progress!=null;
     const eta=m.order?m.eta:data&&m.state==='run'?(100-progress)*2:m.eta;
     const nozzle=data?215:m.nozzle,bed=data?60:m.bed;
-    return {label:m.status||label,tone,idle,off,progress,
+    const cause=attention(m)?m.problem||m.reason||'':'';
+    const detail=cause!==label?cause:'';
+    return {label,tone,glyph,detail,idle,off,progress,
       piece:idle?'Cama libre':m.part||'—',material:idle||off?'—':m.material||'—',
       pct:progress==null?'—':Math.round(progress)+' %',
       time:idle||off||eta==null?'—':eta+' min',
       layer:m.order?'—':data?Math.round(progress*3.6)+'/360':m.layer!=null?m.layer+'/'+(m.layers??'—'):'—',
       nozzle:nozzle==null?'—':Math.round(nozzle)+'°',bed:bed==null?'—':Math.round(bed)+'°'};
   }
+  function stateBadge(v,showCause=false){
+    const cause=showCause&&v.detail;
+    const hint=[v.label,cause].filter(Boolean).join(' · ');
+    return `<span class="fleet-state state-${v.glyph}" style="--tone:var(--${v.tone})" title="${esc(hint)}">${icon(v.glyph)}<span>${esc(v.label)}${cause?'<small>'+esc(cause)+'</small>':''}</span></span>`;
+  }
   const bar=v=>`<span class="track"><i style="width:${v.progress??0}%"></i></span>`;
   const displayName=m=>esc(m.asset?'#'+m.asset+' · '+m.name:m.name);
   function card(m){
     const v=values(m);
     return `<button class="machine ${attention(m)?'attention':''}" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
-    <div class="between"><strong>${displayName(m)}</strong><span class="tag">${esc(v.label)}</span></div>
+    <div class="between"><strong>${displayName(m)}</strong>${stateBadge(v)}</div>
     <div class="model sub">${esc(m.model)} · ${Taller.organizar?.badge(m.zone)||esc(m.zone)}</div>
-    <div class="identity">${part(m)}<div><b style="color:${attention(m)?'var(--tone)':'inherit'}">${esc(attention(m)?m.reason:v.piece)}</b><div class="sub">${esc(v.idle?'Lista para asignar':v.off?'Revisá la red del taller':v.material)}</div></div></div>
+    <div class="identity">${part(m)}<div><b style="color:${attention(m)?'var(--tone)':'inherit'}">${esc(v.detail||v.piece)}</b><div class="sub">${esc(v.idle?'Lista para asignar':v.off?'Revisá la red del taller':v.material)}</div></div></div>
     <div class="between"><span>${v.pct}</span><span class="sub">${v.time==='—'?esc(v.label):v.time+' restantes'}</span></div>
     ${bar(v)}</button>`;
   }
   const editable=()=>Taller.organizar&&(!Taller.session||Taller.session.manage);
   function line(m){
-    const v=values(m),status=attention(m)?m.reason:v.label;
+    const v=values(m);
     const main=`<button class="fleet-line" style="--tone:var(--${v.tone})" data-action="machine:${m.n}">
       <strong title="${displayName(m)}">${displayName(m)}</strong><span>${esc(m.model)}</span>
-      <span class="tag" title="${esc(v.label+' · '+status)}">${esc(status)}</span>
+      ${stateBadge(v,true)}
       <span title="${esc(v.piece)}">${esc(v.piece)}</span>
       <span title="${esc(v.material)}">${!live&&v.material!=='—'?'<i class="swatch" style="background:'+m.color+'"></i>':''}${esc(v.material)}</span>
       <span class="pct">${bar(v)}${v.pct}</span><span>${v.time}</span><span>${v.layer}</span>
@@ -78,7 +91,7 @@
   on('clearPanel',()=>{filter='all';search='';area='Todos los sectores';draw();});
   function cards(){
     const list=machines.filter(m=>matches(m,filter)&&(area==='Todos los sectores'||m.zone===area)&&
-        [m.name,m.asset,m.model,m.part,m.material,m.zone,attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
+        [m.name,m.asset,m.model,m.part,m.material,m.zone,states[m.state]?.[0],attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
     if(!list.length)return '<p>'+(machines.length?'Sin coincidencias. Probá otro filtro.':canAdd?'Agregá la primera Bambu para empezar.':live?'Esperando datos del servidor…':'Agregá una impresora para empezar.')+'</p>';
     if(view!=='list')return list.map(card).join('');
     const labels=['Impresora','Modelo','Estado','Trabajo','Material','Avance','Restan','Capa','Boq. / cama'];
@@ -113,8 +126,8 @@
     const v=values(m);
     const action={error:'Confirmar retiro y liberar cama',run:'Pausar',warn:live?'Reanudar':'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
     const can=!live||(m.control&&['run','warn'].includes(m.state)&&!m.pending);
-    return `<span class="tag" style="--tone:var(--${v.tone})">${esc(v.label)}</span><p>${esc(m.model)} · ${esc(m.zone)}${live&&m.seen?' · Última lectura '+new Date(m.seen).toLocaleTimeString('es-AR'):''}</p>`+
-      (attention(m)?row('alert',esc(m.reason),v.off?'Verificá la red del taller.':'Revisá el equipo antes de continuar.','','red'):'')+
+    return `${stateBadge(v)}<p>${esc(m.model)} · ${esc(m.zone)}${live&&m.seen?' · Última lectura '+new Date(m.seen).toLocaleTimeString('es-AR'):''}</p>`+
+      (v.detail?row('alert',esc(v.detail),v.off?'Verificá la red del taller.':'Revisá el equipo antes de continuar.','','red'):'')+
       (!v.idle?row('box',esc(v.piece),esc(v.material)):'')+
       (!v.idle&&!v.off?row('stack',v.pct==='—'?'Sin avance informado':v.pct+' completado','Capa '+v.layer+' · Restan '+v.time,'','mint'):'')+
       (!v.off?row('thermometer','Boquilla '+v.nozzle+' · Cama '+v.bed,!live||serverDemo?'Lecturas de ejemplo':'Temperatura en °C','','blue'):'')+
@@ -205,9 +218,9 @@
         if(!res.ok)throw Error();
         const data=await res.json();
         remote=data.remote;serverDemo=data.demo;
-        const map={'Imprimiendo':'run','En pausa':'warn','Terminada':'done','Libre':'ready','Preparando':'prep','Fallida':'error','Cancelada':'error'};
+        const map={'Imprimiendo':'run','En pausa':'warn','Pausada':'warn','Detenida':'error','Terminada':'done','Libre':'ready','Disponible':'ready','Preparando':'prep','Fallida':'error','Cancelada':'error'};
         const next=data.machines.map((m,i)=>({...m,n:i+1,state:m.online?map[m.state]||'unknown':'off',
-          reason:m.problem||m.state,part:m.job,status:m.state,color:'var(--accent)'}));
+          reason:m.problem||(m.online?m.state:'Revisar conexión'),part:m.job,status:m.state,color:'var(--accent)'}));
         badge.textContent=(remote?'Cliente conectado · ': 'Servidor · ')+(serverDemo?'Prueba':'En línea')+(remote?' · Solo lectura':'');
         badge.style.color='var(--mint)';
         const available=!!data.canAdd;
