@@ -1,0 +1,11 @@
+.guide-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.guide-toggle{color:var(--accent);gap:5px;border-radius:18px;min-height:30px;padding:4px 10px;background:var(--active);font-size:13px}
+.guide-toggle svg.ico{width:16px;height:16px}
+.section-guide:not([hidden]){display:flex;align-items:flex-start;gap:13px;margin:0 0 16px;padding:13px 14px 13px 17px;background:color-mix(in srgb,var(--blue) 7%,var(--paper));border:1px solid color-mix(in srgb,var(--blue) 26%,var(--line));border-radius:15px}
+.section-guide>svg.ico{color:var(--blue);margin-top:2px;width:21px;height:21px}
+.section-guide h2{font-size:15px;letter-spacing:0;font-weight:650}
+.section-guide p{font-size:14px;line-height:1.45;max-width:110ch;margin-top:3px;color:color-mix(in srgb,var(--ink) 48%,var(--muted))}
+.section-guide button{margin-left:auto;min-width:32px;min-height:32px;padding:6px;color:var(--muted)}
+.section-guide button:hover{color:var(--ink)}
+@media(max-width:700px),(max-height:740px){.section-guide:not([hidden]){gap:9px;padding:10px 12px;margin-bottom:12px}.section-guide p{font-size:13px}}
+@media print{.guide-toggle,.section-guide:not([hidden]){display:none}}

@@ -43,7 +43,7 @@ export function apply(data,u,a){
   const p=crearPlanificador({...data,rate:null});
   const {type,id,n}=a,m=p.machine(n),q=p.findJob(id);
   const has=z=>zones.some(x=>x.name===z);
-  const setting=['saveZone','dropZone','saveDevice','dropDevice','connection','pauseGroup','routeJobs'];
+  const setting=['saveZone','dropZone','saveDevice','dropDevice','connection','pauseGroup','resumeGroup','routeJobs'];
   if(type==='company')check(admin(u),403);
   else if(setting.includes(type))check(manage(u),403);
   else check(operational(u),403);
@@ -125,7 +125,14 @@ export function apply(data,u,a){
       check(q&&['progress','offline','filament'].includes(a.event)&&p.active(q));
       check(p.report(id,{machine:q.machine,attempt:q.attempt,seq:q.seq+1,event:a.event,progress:Math.min(99,p.machine(q.machine).progress+25)}));break;
     case 'pauseGroup':
-      check(has(a.zone));for(const x of machines)if(x.zone===a.zone&&x.state==='run'){x.state='warn';x.reason='Pausa de grupo';}break;
+    case 'resumeGroup':{
+      check(has(a.zone));
+      const resume=type==='resumeGroup';
+      const list=machines.filter(x=>x.zone===a.zone&&!x.problem&&(resume?x.state==='warn'&&x.reason==='Pausa de grupo':x.state==='run'));
+      check(Array.isArray(a.ids)&&list.length>0&&list.length===a.ids.length&&list.every(x=>a.ids.includes(x.n)),409,'Cambió el grupo. Revisá la lista.');
+      for(const x of list){x.state=resume?'run':'warn';x.reason=resume?'':'Pausa de grupo';}
+      break;
+    }
     case 'routeJobs':
       check(has(a.sector));for(const job of jobs)if(p.waiting(job)&&job.material===materials[0])job.sector=a.sector;break;
     default:check(false,403);

@@ -51,6 +51,10 @@ test('dos puestos, cuatro roles y reinicio de la PC servidor',async t=>{
     }
     const users=await root.ok('/api/users');assert.equal(users.length,4);
     assert.doesNotMatch(JSON.stringify(users),/secret|salt|password/);
+    await op.ok('/api/preference',{key:'guide_cola',value:true});
+    assert.equal((await op.ok('/api/state')).preferences.guide_cola,true);
+    assert.equal((await sup.ok('/api/state')).preferences.guide_cola,undefined);
+    assert.equal((await op('/api/preference',{key:'guide_fake',value:true})).status,400);
     assert.equal((await op('/api/preference',{key:'light',value:true},{origin:'https://example.org'})).status,403);
     assert.equal((await op('/api/state',null,{'X-Cuenta':'1'})).status,401);
   });
@@ -128,4 +132,16 @@ test('catálogo compartido, recepción y permisos de inventario',()=>{
   const daily={type:'inventory',kind:'daily',g:100000};
   assert.throws(()=>apply(data,operator,daily));apply(data,supervisor,daily);
   assert.equal(data.catalog.daily,100000);
+});
+
+test('pausa por sector exige permisos y lista exacta, reanuda solo pausas del grupo',()=>{
+  const d=initial(),sup={role:'Supervisor'},op={role:'Operario'};
+  const action={type:'pauseGroup',zone:'Sector A',ids:[1,2]};
+  d.machines[0].state=d.machines[1].state='run';
+  Object.assign(d.machines[2],{state:'warn',reason:'Filamento agotado'});
+  assert.throws(()=>apply(d,op,action));assert.throws(()=>apply(d,sup,{...action,ids:[1]}));
+  apply(d,sup,action);assert.equal(d.machines[0].state,'warn');
+  assert.throws(()=>apply(d,op,{...action,type:'resumeGroup'}));
+  apply(d,sup,{...action,type:'resumeGroup'});assert.equal(d.machines[0].state,'run');
+  assert.equal(d.machines[2].state,'warn');
 });

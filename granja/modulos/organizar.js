@@ -33,7 +33,7 @@
     zones.splice(0,zones.length,...data.zones);namesSync();next=data.next;
     machines.splice(0,machines.length,...list);
     for(const s of p.spools)if(!ids.has(s.machine)){s.machine=null;s.slot=null;}
-    for(const q of p.jobs)q.sector=areas.includes(data.dest?.[q.id])?data.dest[q.id]:areas[0];
+    for(const q of p.jobs)q.sector=areas.includes(data.dest?.[q.id])?data.dest[q.id]:areas.includes(q.sector)?q.sector:areas[0];
     notifyAlerts();
   }
   try{if(!Taller.session)restore();}catch{}
@@ -45,7 +45,7 @@
   function save(message,dest){
     let ok=true;
     try{
-      localStorage.setItem(key,JSON.stringify({zones,next,devices:machines.map(spec),dest:Object.fromEntries(p.jobs.filter(q=>q.id<=106).map(q=>[q.id,q.sector]))}));
+      localStorage.setItem(key,JSON.stringify({zones,next,devices:machines.map(spec),dest:Object.fromEntries(p.jobs.filter(q=>q.demo).map(q=>[q.id,q.sector]))}));
     }catch{ok=false;}
     if(dest)flota.reset();notifyAlerts();close();if(dest)go(dest);else draw();
     toast(ok?message+' · Guardado en este navegador':'Solo en esta sesión. El navegador no permitió guardar.');

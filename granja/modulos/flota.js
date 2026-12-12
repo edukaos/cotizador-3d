@@ -86,7 +86,7 @@
   }
   const zones=()=>Taller.organizar?.names()||[...new Set(machines.map(m=>m.zone))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
   function filterInfo(){
-    return Taller.filters([{run:'Imprimiendo',attention:'Con alertas',available:'Libres o por retirar'}[filter],area==='Todos los sectores'?'':area,search&&'“'+search+'”'],'clearPanel');
+    return Taller.filters([{run:'Imprimiendo',attention:'Con alertas',ready:'Disponibles',done:'Por retirar',available:'Libres o por retirar'}[filter],area==='Todos los sectores'?'':area,search&&'“'+search+'”'],'clearPanel');
   }
   on('clearPanel',()=>{filter='all';search='';area='Todos los sectores';draw();});
   function cards(){
@@ -161,7 +161,7 @@
     if(m.order&&m.state==='off'){
       Taller.simular?.(m.order,'restore');return;
     }
-    if(m.state==='ready')return go('cola');
+    if(m.state==='ready'){Taller.produccion?.resetQueue?.('waiting',m.zone);return go('cola');}
     if(m.state==='run')m.reason='Pausa del operario';
     m.state={error:'ready',run:'warn',warn:'run',off:'ready',done:'ready'}[m.state];
     if(m.state==='ready'){m.part='';m.reason='';m.progress=null;}
@@ -254,17 +254,47 @@
     window.addEventListener('DOMContentLoaded',refresh);
     return;
   }
-  add('flota','Control de flota','printer','Operación',()=>title('Control de flota','Acciones por grupo',editable()?btn('Gestionar sectores','go:organizar','secondary','gear'):'')+`<div class="panel">${zones().map((zone,a)=>{
-    const group=machines.filter(m=>m.zone===zones()[a]);
-    return row('printer',Taller.organizar?.badge(zone)||esc(zone),group.filter(m=>m.state==='run').length+' imprimiendo · '+group.filter(attention).length+' alertas',editable()?btn('Revisar grupo','batch:'+a):'');
-  }).join('')}</div>`,'Revisá qué equipos recibirían cada acción.');
-  on('batch',a=>{
-    const list=machines.filter(m=>m.zone===zones()[a]&&m.state==='run');
-    modal(esc(zones()[a]),`<p>Se pausarán ${list.length} trabajos de ejemplo.</p><p>${list.map(m=>esc(m.name)).join(', ')}</p>`+(list.length?btn('Confirmar pausa','pauseGroup:'+a,'primary'):''));
+  const sectorMachines=i=>machines.filter(m=>m.zone===zones()[i]);
+  const eligible=(m,resume)=>!m.problem&&(resume?m.state==='warn'&&m.reason==='Pausa de grupo':m.state==='run');
+  function zoneCard(zone,i){
+    const group=sectorMachines(i);
+    const count=k=>group.filter(m=>matches(m,k)).length;
+    const paused=group.filter(m=>eligible(m,true)).length;
+    const metric=(state,label,glyph,tone)=>`<button style="--tone:var(--${tone})" data-action="viewZone:${i}:${state}">${icon(glyph)}<b>${count(state)}</b> ${label}</button>`;
+    const pending=Taller.produccion?.jobs.filter(q=>q.sector===zone&&q.status==='waiting').length||0;
+    return `<section class="panel sector-actions" style="--zone:${Taller.organizar?.color(zone)||'var(--accent)'}">
+      <div class="between"><h2>${Taller.organizar?.badge(zone)||esc(zone)}</h2>${btn('Ver impresoras ('+group.length+')','viewZone:'+i+':all','plain','arrow')}</div>
+      <div class="sector-counts">${metric('run','Imprimiendo','play','mint')+metric('ready','Disponibles','available','blue')+metric('done','Por retirar','unload','accent')+metric('attention','Con alertas','alert','warn')}</div>
+      <div class="job-actions">${Taller.produccion?btn('Ver cola ('+pending+')','zoneQueue:'+i,'secondary','queue'):''}
+      ${editable()&&group.some(m=>eligible(m,false))?btn('Pausar impresiones…','batch:'+i+':pause','sector-pause','pause'):''}
+      ${editable()&&paused?btn('Reanudar grupo ('+paused+')…','batch:'+i+':resume','sector-resume','play'):''}</div></section>`;
+  }
+  add('flota','Acciones por sector','stack','Operación',()=>title('Acciones por sector','Elegí un estado para ver las impresoras de ese sector.',editable()?btn('Editar impresoras y sectores','go:organizar','secondary','gear'):'')+
+    '<div class="sector-grid">'+zones().map(zoneCard).join('')+'</div>',
+    'Consultá las impresoras y la cola de cada sector. Las pausas grupales requieren confirmación.');
+  on('viewZone',(i,k)=>{area=zones()[i];search='';filter=k;go('panel');});
+  let batch=null;
+  on('batch',(i,action)=>{
+    if(!editable()||!['pause','resume'].includes(action))return;
+    const resume=action==='resume',zone=zones()[i],group=sectorMachines(i),list=group.filter(m=>eligible(m,resume));
+    if(!list.length)return toast('No hay impresoras para esta acción.');
+    batch={zone,action,ids:list.map(m=>m.n)};
+    const verb=resume?'Reanudar':'Pausar';
+    modal(verb+' impresiones · '+esc(zone),`<p><b>Simulación · ${list.length} de ${group.length} impresoras</b></p>
+      <p>${resume?'Solo se reanudan las que pausaste en grupo. Las pausas individuales y las fallas quedan sin cambios.':'Solo se pausarán estas impresiones en curso. Los trabajos pendientes conservan su lugar en la cola.'}</p>
+      <div class="batch-list">${list.map(m=>'<span>'+esc(m.name)+'</span>').join('')}</div>
+      <div class="job-actions">${btn('Cancelar','close')+btn(verb+' '+list.length+(list.length===1?' impresora':' impresoras'),'confirmZoneBatch','primary '+(resume?'':'pause-action'),resume?'play':'pause')}</div>`);
   });
-  on('pauseGroup',a=>{
-    for(const m of machines)if(m.zone===zones()[a]&&m.state==='run'){m.state='warn';m.reason='Pausa de grupo';}
-    notifyAlerts();close();draw();toast('Grupo pausado en la demo');
+  on('confirmZoneBatch',()=>{
+    if(!editable()||!batch)return;
+    const {zone,action,ids}=batch,resume=action==='resume';
+    const list=machines.filter(m=>m.zone===zone&&eligible(m,resume));
+    if(!list.length||list.length!==ids.length||list.some(m=>!ids.includes(m.n))){
+      batch=null;close();draw();return toast('El sector cambió. Revisá de nuevo la lista.');
+    }
+    if(Taller.session)return Taller.session.command({type:resume?'resumeGroup':'pauseGroup',zone,ids});
+    for(const m of list){m.state=resume?'run':'warn';m.reason=resume?'':'Pausa de grupo';}
+    batch=null;notifyAlerts();close();draw();toast(zone+' · '+ids.length+(resume?' impresoras reanudadas':' impresoras pausadas'));
   });
   add('movil','Vista móvil','phone','Operación',()=>title('Vista móvil','Accesos rápidos del operario')+`<div class="panel" style="max-width:410px;margin:auto">${row('alert','Alertas',machines.filter(attention).length+' por revisar',btn('Abrir','go:alertas'),'warn')}${row('queue','Cola','Consultar pendientes',btn('Abrir','go:cola'))}${machines.length?card(machines[0]):''}</div>`,'Consultá máquinas, avisos y trabajos pendientes.');
   add('vision','Detección de fallas','camera','Operación',()=>title('Detección de fallas','Escenario de revisión visual')+'<div class="panel">'+(machines.length?row('camera',esc((machines.find(m=>m.n===23)||machines[0]).name)+' · Posible desprendimiento','Ejemplo de aviso pendiente de revisión',btn('Revisar','machine:'+(machines.find(m=>m.n===23)||machines[0]).n),'warn'):'Sin impresoras')+field('Ante una detección',['Notificar al operario','Pausar y pedir revisión'])+btn('Probar aviso','example','primary')+'</div>','Probá el flujo de revisión de una alerta visual.');

@@ -7,10 +7,31 @@
   const sectors=shared?.zones.map(z=>z.name)||['Sector A','Sector B','Sector C','Sector D'];
   const materials=['PLA negro','PETG naranja','PLA menta'];
   const colors=['#969bae','#ff9f54','#64daae'];
-  const parts=['Soporte angular','Carcasa de sensor','Guía de cable','Base hexagonal'];
-  const jobs=shared?.jobs||[['Soporte angular',24,0,0,42000],['Carcasa de sensor',10,1,2,24900],['Guía de cable',32,2,1,54000]].map(([part,qty,i,j,sale],k)=>({
-    part,qty,material:materials[i],id:k+104,sector:sectors[j],unit:24,nozzle:0.4,size:185,minutes:qty*8,sale,status:'waiting'
-  }));
+  // Tandas de ejemplo independientes de los trabajos leídos en las máquinas.
+  function demoJobs(){
+    return [
+      ['Soporte angular',24,'PLA negro',0,24,192,42000],
+      ['Carcasa de sensor',10,'PETG naranja',2,24,80,24900],
+      ['Guía de cable',32,'PLA menta',1,24,256,54000],
+      ['Tapa de gabinete',6,'PLA negro',3,67,284,48100],
+      ['Separador para bandeja',36,'PLA blanco',0,8,146,32100],
+      ['Clip para cableado',48,'PLA negro',1,6,120,36000],
+      ['Pata antivibración',16,'TPU natural',2,29,320,56500],
+      ['Soporte para lector',8,'PLA azul',3,49,219,45100],
+      ['Perilla de ajuste',20,'PLA negro',0,12,105,25100],
+      ['Guía de montaje',12,'PETG negro',1,31,236,42600],
+      ['Protector de esquina',30,'PLA negro',2,14,164,33000],
+      ['Marco para pantalla',4,'ABS gris',3,121,378,68200],
+      ['Bandeja de conectores',5,'PETG azul',0,95,340,52900],
+      ['Tapa de inspección',9,'PLA menta',1,42,186,38900],
+      ['Base hexagonal',15,'PLA negro',2,17,129,29400],
+      ['Adaptador de tubo',12,'PLA negro',3,35,198,44600]
+    ].map(([part,qty,material,z,unit,minutes,sale],i)=>({
+      id:104+i,part,qty,material,sector:sectors[z],unit,minutes,nozzle:0.4,size:185,status:'waiting',demo:true,...(admin?{sale}:{})
+    }));
+  }
+  const jobs=shared?.jobs||demoJobs();
+  const parts=[...new Set(jobs.map(q=>q.part))];
   const spools=shared?.spools||[[0,1000,6],[0,1000,24],[0,1000,48],[0,750,72],[1,175,42],[2,920,30]].map(([i,g,machine],k)=>({
     id:'B-0'+(k+1),material:materials[i],color:colors[i],cost:[18900,21600,19750][i],g,machine,slot:1
   }));
@@ -41,35 +62,84 @@
   const spec=q=>q.qty+' u. · '+q.material+' · '+grams(q)+' g · '+q.sector;
   const tag=(txt,color)=>`<span class="tag" style="--tone:var(--${color})">${esc(txt)}</span>`;
   const rollLabel=s=>s.id+' · '+s.material+' · '+available(s)+' g libres';
-  function jobCard(q,i){
-    const run=active(q),retry=q.status==='retry',best=waiting(q)?candidates(q)[0]:null,ready=best&&!best.issues.length;
-    const m=machine(q.machine);
-    const info=run?m.name+' · '+(m.state==='off'?'Sin señal':m.state==='warn'?'En pausa':'En curso'):retry?'Falló en '+(m?.name||'equipo retirado'):ready?'Sugerida · '+best.m.name:best?.issues[0]||'No hay máquinas';
-    const actions=run?btn('Abrir ficha','machine:'+m.n)+(m.state==='off'?'':btn('Registrar resultado','result:'+q.id,'primary')):
-      retry?btn(admin?'Ver costos':'Ver intentos','cost:'+q.id)+btn('Reimprimir','retry:'+q.id,'primary','sync'):
-      (i?btn('Priorizar','up:'+q.id,'plain'):'')+btn(ready?'Asignar':'Revisar','job:'+q.id,ready?'primary':'secondary');
+  let queueTab='waiting',queueZone='',onlyReady=false;
+  const duration=min=>[min>=60?Math.floor(min/60)+' h':'',min%60?min%60+' min':''].filter(Boolean).join(' ')||'0 min';
+  function resetQueue(tab='waiting',zone=''){queueTab=tab;queueZone=zone;onlyReady=false;}
+  model.resetQueue=resetQueue;
+  function waitingRow({q,best,ready,rank}){
+    const m=best?.m;
+    const reason=ready?'Lista para asignar':!best?'Sin impresoras en el sector':m.state!=='ready'?'Sin impresoras libres':best.issues[0];
+    const hint=m?(ready?'Sugerida · ':'Revisar · ')+m.name:'Cambiá el destino';
+    return `<article class="job-row queue-row">
+      <div class="queue-item"><span class="queue-rank">${rank}</span><div><h3>${esc(q.part)} <small>P-${q.id}</small></h3>
+      <p>${q.qty} unidades · ${esc(q.material)} · ${grams(q)} g</p></div></div>
+      <div class="queue-data">${Taller.organizar?.badge(q.sector)||esc(q.sector)}<p>${duration(q.minutes)} por tanda</p></div>
+      <div>${tag(reason,ready?'mint':'warn')}<p>${esc(hint)}</p></div>
+      <div class="job-actions">${rank>1?btn('Priorizar','up:'+q.id,'plain'):''}${btn(ready?'Asignar':'Ver opciones','job:'+q.id,ready?'primary':'secondary')}</div></article>`;
+  }
+  function progressRow({m,q}){
+    const status={off:'Sin conexión',warn:'En pausa',run:'Imprimiendo'}[m.state]||'En máquina';
+    const info=q?q.qty+' unidades · '+q.material+' · P-'+q.id:m.material||'Sin material informado';
+    const detail=m.state==='run'?(m.progress??0)+' % completado':m.reason||'Revisá la impresora';
+    return `<article class="job-row"><div><h3>${esc(q?.part||m.part||'Impresión')}</h3><p>${esc(info)}</p></div>
+      <div><b>${esc(m.name)}</b> · ${esc(m.zone)}<p>${tag(status,m.state==='off'?'red':m.state==='warn'?'warn':'mint')} · ${esc(detail)}</p></div>
+      <div class="job-actions">${btn('Ver impresora','machine:'+m.n)}${q&&m.state!=='off'?btn('Registrar resultado','result:'+q.id,'primary'):''}</div></article>`;
+  }
+  function retryRow(q){
+    const failure=model.history.find(log=>log.id===q.id&&log.failed);
     return `<article class="job-row"><div><h3>${esc(label(q))}</h3><p>${esc(spec(q))}</p></div>
-      <div>${tag(info,retry||run&&m.state==='off'?'red':run&&m.state==='warn'?'warn':ready||run?'mint':'warn')}</div><div class="job-actions">${actions}</div></article>`;
+      <div>${tag(failure?.reason||'Falló la impresión','red')}<p>${esc(machine(q.machine)?.name||'Equipo retirado')}</p></div>
+      <div class="job-actions">${btn(admin?'Ver costos':'Ver intentos','cost:'+q.id)+btn('Volver a la cola','retry:'+q.id,'primary','sync')}</div></article>`;
   }
   function queuePage(){
-    const list=jobs.filter(waiting),running=jobs.filter(active),redo=jobs.filter(q=>q.status==='retry');
-    return title('Cola de impresión',shared?'Cola compartida · Impresión simulada':'Tandas de prueba · Los cambios duran hasta recargar.',btn('Nueva impresión','newJob','primary','plus'))+
-      [[redo,'Para reimprimir'],[running,'En producción'],[list,'Pendientes']].map(([group,name])=>group.length?
-      `<section class="panel jobs"><h2>${name} <small>${group.length}</small></h2>${group.map(jobCard).join('')}</section>`:'').join('')+
-      (redo.length+running.length+list.length?'':'<p>La cola está al día.</p>')+
+    if(!sectors.includes(queueZone))queueZone='';
+    const inZone=z=>!queueZone||z===queueZone;
+    const list=jobs.filter(waiting).map((q,i)=>({q,rank:i+1})).filter(({q})=>inZone(q.sector)).map(({q,rank})=>{
+      const best=candidates(q).find(x=>x.m.zone===q.sector);
+      return {q,rank,best,ready:!!best&&!best.issues.length};
+    });
+    const ready=list.filter(x=>x.ready);
+    const running=machines.filter(m=>inZone(m.zone)&&(m.order||['run','warn'].includes(m.state)))
+      .map(m=>({m,q:m.order?findJob(m.order):null})).sort((a,b)=>Number(!a.q)-Number(!b.q)||a.m.n-b.m.n);
+    const redo=jobs.filter(q=>q.status==='retry'&&inZone(q.sector));
+    const groups=[
+      ['waiting','Por asignar',list,'queue'],['active','En máquinas',running,'printer'],['retry','Para reimprimir',redo,'sync']
+    ];
+    const tabs=groups.map(([id,name,items,ico])=>`<button data-action="queueTab:${id}" aria-pressed="${queueTab===id}">${icon(ico)}${name} <b>${items.length}</b></button>`).join('');
+    const pending=onlyReady?ready:list;
+    const items=queueTab==='waiting'?pending:queueTab==='active'?running:redo;
+    const render=queueTab==='waiting'?waitingRow:queueTab==='active'?progressRow:retryRow;
+    const empty=queueTab==='waiting'?(onlyReady?'Ninguna tanda tiene una impresora compatible libre.':'No hay tandas pendientes.'):queueTab==='active'?'No hay impresiones en curso.':'No hay impresiones fallidas pendientes de revisión.';
+    const hint=queueTab==='waiting'?'Cada fila es una tanda. Podés asignarla a una impresora libre o revisar qué falta.':queueTab==='active'?'Impresiones en curso y en pausa, incluidas las que ya estaban en las máquinas.':'Revisá la causa del fallo antes de volver a poner la tanda en cola.';
+    return title('Cola de impresión',shared?'Cola compartida · Impresión simulada':'Simulación · Los trabajos se reinician al recargar.',btn('Nueva impresión','newJob','primary','plus'))+
+      `<div class="queue-tools"><div class="queue-tabs">${tabs}</div>
+      <select id="queueZone" aria-label="Filtrar cola por sector"><option value="">Todos los sectores</option>${sectors.map(z=>'<option '+(z===queueZone?'selected':'')+'>'+esc(z)+'</option>').join('')}</select></div>
+      <p class="queue-hint">${hint}</p>
+      ${Taller.filters([queueZone,onlyReady?'Listas para asignar':''],'clearQueue')}
+      <section class="panel jobs queue-jobs">
+      ${queueTab==='waiting'?`<div class="between queue-overview"><b>${pending.reduce((n,x)=>n+x.q.qty,0)} unidades · ${duration(pending.reduce((n,x)=>n+x.q.minutes,0))} de máquina</b>
+      <button data-action="onlyReady" aria-pressed="${onlyReady}">${icon('check')}${onlyReady?'Ver todas':('Solo listas para asignar · '+ready.length)}</button></div>`:''}
+      ${items.map(render).join('')||'<p class="queue-empty">'+empty+'</p>'}</section>`+
       '<div class="job-links">'+btn('Materiales y AMS','go:ams','secondary','roll')+btn('Ver estadísticas','go:informes','secondary','report')+'</div>';
   }
+  on('queueTab',key=>{queueTab=key;onlyReady=false;draw();});
+  on('clearQueue',()=>{resetQueue(queueTab);draw();});
+  on('onlyReady',()=>{onlyReady=!onlyReady;draw();});
+  on('zoneQueue',i=>{resetQueue('waiting',sectors[i]);go('cola');});
+  document.addEventListener('change',e=>{if(e.target.id==='queueZone'){queueZone=e.target.value;draw();}});
   add('cola','Cola de impresión','queue','Operación',queuePage,'Elegí un equipo compatible, registrá resultados y repetí trabajos fallidos.');
   on('up',id=>{const q=findJob(id);if(q&&waiting(q)){jobs.splice(jobs.indexOf(q),1);jobs.unshift(q);draw();}});
-  on('newJob',()=>modal('Nueva impresión','<div class="prod-grid">'+field('Pieza',parts,'part')+num('Unidades','qty',1,1,500)+
-    field('Material y color',model.options?.()||materials,'material')+field('Sector',sectors,'dest')+num('Gramos por unidad','unit',24,1,10000)+num('Minutos por tanda','duration',90)+
+  on('newJob',()=>modal('Nueva impresión','<div class="prod-grid">'+'<label class="field">Pieza<input id="part" list="knownParts" required maxlength="44" placeholder="Nombre de la pieza"></label><datalist id="knownParts">'+parts.map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist>'+num('Unidades','qty',1,1,500)+
+    field('Material y color',model.options?.()||materials,'material')+field('Sector',queueZone?[queueZone,...sectors.filter(n=>n!==queueZone)]:sectors,'dest')+num('Gramos por unidad','unit',24,1,10000)+num('Minutos por tanda','duration',90)+
     field('Boquilla (mm)',['0,4','0,6'],'nozzle')+num('Lado de placa (mm)','size',185,1,1000)+'</div>'+(admin?num('Importe acordado ($)','sale',17500,0,999999999):'')+
     btn('Agregar a la cola','saveJob','primary')));
   on('saveJob',()=>{
     if(!valid())return;
-    const q={id:Math.max(103,...jobs.map(q=>q.id))+1,part:$('#part').value,qty:val('qty'),material:$('#material').value,sector:$('#dest').value,
+    const part=$('#part').value.trim();
+    if(!part||/[<>]/.test(part))return toast('Revisá el nombre de la pieza.');
+    const q={id:Math.max(103,...jobs.map(q=>q.id))+1,part,qty:val('qty'),material:$('#material').value,sector:$('#dest').value,
       unit:val('unit'),minutes:val('duration'),size:val('size'),...(admin?{sale:val('sale')}:{}),nozzle:Number($('#nozzle').value.replace(',','.')),status:'waiting'};
-    jobs.push(q);go('cola');toast('P-'+q.id+' agregado a la cola');
+    jobs.push(q);resetQueue();go('cola');toast('P-'+q.id+' agregado a la cola');
   });
   function choices(q){
     const group=candidates(q).filter(r=>r.m.zone===q.sector);
@@ -79,17 +149,17 @@
   }
   on('job',id=>{
     const q=findJob(id);if(!q||!waiting(q))return;
-    modal(esc(label(q)),`<p>${q.qty} u. · ${q.printer?esc(q.printer)+' · ':''}${esc(q.material)} · ${grams(q)} g · Boquilla ${q.nozzle} mm · Placa ${q.size} mm</p>
+    modal(esc(label(q)),`<p>${duration(q.minutes)} por tanda · ${esc(q.sector)}</p><p>${q.qty} u. · ${q.printer?esc(q.printer)+' · ':''}${esc(q.material)} · ${grams(q)} g · Boquilla ${q.nozzle} mm · Placa ${q.size} mm</p>
       ${q.profile?'<p>'+esc(q.profile.mode+' · '+q.profile.layer+' · '+(q.profile.external?'Archivo externo de prueba':'Perfil recomendado de prueba'))+'</p>':''}
       <div class="job-actions">${destination(q)}${btn('Guardar destino','destination:'+id)}</div>
       <div class="job-links">${btn('Ver bobinas','go:stock','secondary','roll')}${btn('Cambiar AMS','go:ams')}</div>
-      ${feedback}<div id="choices">${choices(q)}</div>`);
+      <h3>Impresoras del sector</h3><p>Las compatibles aparecen primero. Solo «Iniciar prueba» reserva material y simula la impresión.</p>${feedback}<div id="choices">${choices(q)}</div>`);
     $('#destination').onchange=()=>{$('#choices').innerHTML=choices({...q,sector:$('#destination').value});};
   });
   on('destination',id=>{findJob(id).sector=$('#destination').value;close();draw();});
   on('start',(id,n)=>commit(()=>{
     const q=findJob(id),old=q.sector;q.sector=$('#destination').value;
-    try{model.start(id,+n);}catch(e){q.sector=old;throw e;}
+    try{model.start(id,+n);resetQueue('active');}catch(e){q.sector=old;throw e;}
   },'Tanda simulada en '+machine(n).name+' · Material reservado','cola'));
   Taller.simular=(id,event)=>{
     const q=findJob(id);if(!q||!active(q))return;
@@ -111,10 +181,10 @@
   on('finish',id=>{
     if(!valid())return;
     const failed=!!$('#outcome').selectedIndex;
-    commit(()=>model.finish(id,{used:val('used'),minutes:val('duration'),pause:val('pauseMin'),failed,reason:$('#cause').value}),
+    commit(()=>{model.finish(id,{used:val('used'),minutes:val('duration'),pause:val('pauseMin'),failed,reason:$('#cause').value});resetQueue(failed?'retry':'waiting');},
       failed?'Fallo registrado · Revisá la campana antes de reimprimir':'Tanda terminada · Confirmá el retiro en la máquina','cola');
   });
-  on('retry',id=>commit(()=>model.retry(id),'Pedido nuevamente en cola · Se conserva el intento anterior','cola'));
+  on('retry',id=>commit(()=>{model.retry(id);resetQueue();},'Pedido nuevamente en cola · Se conserva el intento anterior','cola'));
   function stock(){
     return title('Filamento','Saldo físico, reservas y consumo por bobina',btn('Nueva bobina','newRoll','primary','plus'))+
       '<div class="panel">'+spools.map(s=>row('roll',esc(s.id+' · '+s.material+' · '+s.g+' g'),esc((machine(s.machine)?.name||'En depósito')+(s.machine?' · AMS '+s.slot:'')+

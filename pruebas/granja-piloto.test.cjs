@@ -82,12 +82,13 @@ test('fallo, costos históricos, liberación de cama y reimpresión',()=>{
 });
 test('biblioteca, perfil recomendado y asignación en una sola confirmación',()=>{
   const {el,click,p}=boot();
+  const next=Math.max(...p.jobs.map(q=>q.id))+1;
   click('libraryPart:ej0');assert.match(el('#sheet').innerHTML,/Perfil recomendado/);
   for(const [id,v] of Object.entries({printer:'P1S',nozzle:'0,4',material:'PLA negro',region:'Sector A'}))el('#'+id).value=v;
   click('preparePart:ej0');assert.match(el('#sheet').innerHTML,/Iniciar prueba en Bambu 06/);
   el('#sheet [data-action="autoStart"]').onclick();
-  assert.equal(p.findJob(107).machine,6);assert.equal(p.spools[0].reserved,22);
-  assert.equal(p.findJob(107).profile.mode,'Bambu Studio');
+  assert.equal(p.findJob(next).machine,6);assert.equal(p.spools[0].reserved,22);
+  assert.equal(p.findJob(next).profile.mode,'Bambu Studio');
 });
 test('un cheque solo suma dinero tras la acreditación',()=>{
   const {T,p,click,el}=boot(true),{account,paid}=T.comercial;
@@ -305,4 +306,56 @@ test('la lista conserva el estado, el ícono y la causa al cambiar de vista',()=
     assert.match(page(),/Pieza despegada/);
     assert.match(page(),/state-pause/);
   }
+});
+
+test('cada sección presenta ayuda en la primera visita y permite volver a abrirla',()=>{
+  for(const admin of [false,true]){
+    const storage=new Map(),{T,el,click}=boot(admin,storage);
+    const page=()=>el('#page').innerHTML;
+    for(const id of T.routes.keys()){
+      T.go(id);
+      assert.match(page(),/id="guideToggle" aria-expanded="true"/,id);
+      assert.match(page(),/id="guideTitle">[^<]+<\/h2><p>[^<]+/,id);
+      click('hideGuide');assert.equal(el('#sectionGuide').hidden,true);
+      T.draw();assert.match(page(),/id="guideToggle" aria-expanded="false"/);
+      click('toggleGuide');assert.equal(el('#sectionGuide').hidden,false);
+      T.draw();assert.match(page(),/id="guideToggle" aria-expanded="true"/);
+    }
+    const again=boot(admin,storage);
+    for(const id of again.T.routes.keys()){
+      again.T.go(id);
+      assert.match(again.el('#page').innerHTML,/id="guideToggle" aria-expanded="false"/,id);
+    }
+  }
+});
+test('la cola separa tandas y máquinas sin duplicar la asignación',()=>{
+  const {T,click,el,p}=boot();
+  const page=()=>el('#page').innerHTML;
+  T.go('cola');assert.equal(p.jobs.filter(p.waiting).length,16);
+  assert.match(page(),/Por asignar <b>16/);assert.match(page(),/En máquinas <b>59/);
+  assert.match(page(),/Faltan 65 g/);
+  click('onlyReady');assert.doesNotMatch(page(),/Faltan 65 g/);
+  click('zoneQueue:3');
+  assert.equal((page().match(/class="job-row queue-row"/g)||[]).length,4);
+  click('clearQueue');click('job:104');el('#destination').value='Sector A';click('start:104:6');
+  assert.equal(p.findJob(104).status,'active');
+  assert.match(page(),/En máquinas <b>60/);
+  assert.equal((page().match(/data-action="result:104"/g)||[]).length,1);
+  assert.match(page(),/Por asignar <b>15/);
+});
+test('acciones por sector separa consulta de confirmación y respeta pausas previas',()=>{
+  const {T,click,el,p}=boot();
+  const count=()=>p.machines.filter(m=>m.state==='run').length;
+  const before=count();
+  click('go:flota');click('viewZone:0:attention');
+  assert.equal(T.current,'panel');assert.match(el('#page').innerHTML,/Bambu 02/);
+  assert.doesNotMatch(el('#page').innerHTML,/Bambu 23/);
+  click('go:flota');click('batch:0:pause');assert.equal(count(),before);
+  assert.match(el('#sheet').innerHTML,/Bambu 01/);assert.doesNotMatch(el('#sheet').innerHTML,/Bambu 02/);
+  click('close');assert.equal(count(),before);
+  click('batch:0:pause');click('confirmZoneBatch');
+  assert.equal(p.machine(1).state,'warn');assert.equal(p.machine(21).state,'run');
+  click('batch:0:resume');click('confirmZoneBatch');
+  assert.equal(count(),before);assert.equal(p.machine(2).reason,'Filamento agotado');
+  assert.equal(p.machine(2).state,'warn');
 });

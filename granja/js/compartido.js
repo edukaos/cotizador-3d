@@ -60,7 +60,9 @@
       saving=true;
       try{
         const next=await api('action',{version:s.version,request:crypto.randomUUID(),action});
-        sync(next);close();if(dest)go(dest);else draw();toast('Guardado en el servidor');return true;
+        sync(next);
+        if(dest==='cola')p?.resetQueue?.(action.type==='start'||action.type==='saveJob'&&action.n?'active':action.type==='finish'&&action.failed?'retry':'waiting');
+        close();if(dest)go(dest);else draw();toast('Guardado en el servidor');return true;
       }catch(e){
         if(e.status===409){
           close();try{sync(await api('state'));draw();}catch{offline=true;status();}
@@ -84,7 +86,7 @@
       changeLot:id=>({id,delta:num('grams')*($('#choice').selectedIndex?-1:1)}),
       createRoll:()=>({material:v('material'),g:num('grams')}),
       saveTray:slot=>({id:v('roll'),n:p.selected(),slot:+slot}),
-      routeJobs:()=>({sector:v('choice')}),pauseGroup:i=>({zone:p.sectors[i]}),
+      routeJobs:()=>({sector:v('choice')}),
       saveZone:i=>({index:i==='new'?-1:+i,name:v('zoneName'),tone:$('input[name=tone]:checked').value,glyph:$('input[name=glyph]:checked').value}),
       dropZone:i=>({index:+i,to:v('transfer')}),
       saveDevice:n=>({n:+n,name:v('deviceName'),asset:v('deviceNumber'),model:v('deviceModel'),zone:v('deviceZone'),nozzleMm:decimal('deviceNozzle'),bedMm:num('deviceBed')}),
@@ -94,7 +96,7 @@
       if($('#sheet').open&&![...document.querySelectorAll('#sheet input')].every(x=>x.reportValidity()))return;
       return s.command({type,...collect(...args)},['saveJob','start','finish','retry','routeJobs'].includes(type)?'cola':null);
     });
-    on('switch',n=>p.machine(+n)?.state==='ready'?go('cola'):s.command({type:'switch',n:+n}));
+    on('switch',n=>{const m=p.machine(+n);if(m?.state==='ready'){p.resetQueue?.('waiting',m.zone);return go('cola');}return s.command({type:'switch',n:+n});});
   });
 
   function commercial(){

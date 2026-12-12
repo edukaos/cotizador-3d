@@ -148,7 +148,7 @@
         try{model.start(q.id,best.m.n);}
         catch(e){model.jobs.pop();close();return toast(e.message);}
       }
-      go('cola');toast('P-'+q.id+(start?' · Simulación en '+best.m.name:' · En cola'));
+      model.resetQueue?.(start?'active':'waiting');go('cola');toast('P-'+q.id+(start?' · Simulación en '+best.m.name:' · En cola'));
     }
     for(const key of ['autoStart','enqueuePart']){
       const b=$('#sheet [data-action="'+key+'"]');

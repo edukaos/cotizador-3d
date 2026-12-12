@@ -57,7 +57,7 @@ window.Taller = (() => {
   const add = (id,title,ico,group,draw,description='') => routes.set(id,{id,title,ico,group,draw,description});
   const on = (name,handler) => actions.set(name,handler);
   const btn = (label,action,cls='secondary',ico='') => `<button class="${cls}" data-action="${action}">${ico?icon(ico):''}${label}</button>`;
-  const title = (heading,subtitle='',action='') => `<div class="title"><div><h1>${heading}</h1>${subtitle?`<p>${subtitle}</p>`:''}</div>${action}</div>`;
+  const title = (heading,subtitle='',action='') => `<div class="title"><div><h1>${heading}</h1>${subtitle?`<p>${subtitle}</p>`:''}</div>${action}</div><!--guia-->`;
   const field = (label,values,id='choice') => `<label class="field">${label}<select id="${id}">${values.map(v=>`<option>${v}</option>`).join('')}</select></label>`;
   const row = (ico,label,desc,action='',tone='accent') => `<div class="listrow"><div class="identity">${symbol(ico,tone)}<div><b>${label}</b><p>${desc}</p></div></div>${action}</div>`;
   const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -89,7 +89,8 @@ window.Taller = (() => {
       const active=id===current || id==='stock'&&current==='codigos' || (!nav.includes(current)&&!['codigos','usuarios','organizar','configuracion'].includes(current)&&id==='herramientas');
       return `${heading?'<small>'+heading+'</small>':''}<button title="${r.title}" aria-label="${r.title}" class="${active?'current ':''}${['panel','alertas','cola'].includes(id)?'mobile':''}" data-action="go:${id}">${icon(r.ico)}<span>${r.title}</span></button>`;
     }).join('');
-    $('#page').innerHTML=route.draw();
+    const html=route.draw();
+    $('#page').innerHTML=Taller.guide?Taller.guide(route,html):html;
     if($('#settings'))$('#settings').className=['configuracion','usuarios','organizar'].includes(current)?'selected':'';
     document.title=route.title+' · Quirón 3D';
   }
@@ -122,7 +123,7 @@ window.Taller = (() => {
     };
     $('#collapse').innerHTML=icon('side')+'<span>Plegar menú</span>';
     $('#collapse').onclick=()=>remember('mini',root.classList.toggle('mini'));
-    const deepLink=()=>({'#filamento':'stock','#codigos':'codigos','#configuracion':'configuracion','#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
+    const deepLink=()=>({'#cola':'cola','#flota':'flota','#filamento':'stock','#codigos':'codigos','#configuracion':'configuracion','#estadisticas':'informes','#sectores':'organizar','#biblioteca':'biblioteca'})[location.hash];
     if(!root.dataset.monitor)window.addEventListener('hashchange',()=>{if(deepLink())go(deepLink());});
     go(routes.has(deepLink())?deepLink():routes.has('panel')?'panel':routes.has('operaciones')?'operaciones':'herramientas');
   });

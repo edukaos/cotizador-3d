@@ -21,6 +21,7 @@ const newPassword=async pass=>{
   const salt=random();return [salt,(await derive(pass,salt)).toString('hex')];
 };
 const json=JSON.stringify;
+const guideKeys=new Set('panel alertas cola flota stock codigos biblioteca informes estudio herramientas configuracion organizar usuarios operaciones empresas facturacion ams placas reglas auto movil vision nube orca bambu comparar asistente param sku serie tiendas qr api mcp'.split(' ').map(id=>'guide_'+id));
 const rolesFields={density:['cards','dense','list'],group:['machine','pedido'],sort:['id','failed','ok','minutes','lost','waste'],light:[true,false],mini:[true,false]};
 export function createFarm({file,origin,tls,bootstrap=random()}){
   const url=new URL(origin);
@@ -46,7 +47,7 @@ export function createFarm({file,origin,tls,bootstrap=random()}){
   const files=new Set([...read('index.html').matchAll(/(?:src|href)="([^"]+)"/g)].map(v=>v[1]));
   for(const f of ['modulos/empresas.js','modulos/facturacion.js','modulos/equipo.js','modulos/catalogo.js'])files.delete(f);
   files.add('js/compartido.js');files.add('js/acceso.js');files.add('css/acceso.css');
-  const page=u=>read('index.html').replace(/<script defer src="([^"]+)"><\/script>/g,(tag,f)=>files.has(f)&&(u.role!=='Comercial'||['js/taller.js','modulos/configuracion.js'].includes(f))?tag:'')
+  const page=u=>read('index.html').replace(/<script defer src="([^"]+)"><\/script>/g,(tag,f)=>files.has(f)&&(u.role!=='Comercial'||['js/taller.js','modulos/ayuda.js','modulos/configuracion.js'].includes(f))?tag:'')
     .replace('<head>',()=>'<head><script id="state" type="application/json">'+json(snapshot(u)).replaceAll('<','\\u003c')+'</script><script defer src="js/compartido.js"></script>');
   const attempts=new Map();let deriving=0;
   const handler=async(req,res)=>{
@@ -109,7 +110,7 @@ export function createFarm({file,origin,tls,bootstrap=random()}){
       if(!post&&path==='/api/version')return send(200,one('SELECT version FROM farm WHERE id=1'));
       if(post&&path==='/api/preference'){
         const {key,value}=body;
-        check(Object.hasOwn(rolesFields,key)&&rolesFields[key].includes(value));
+        check(Object.hasOwn(rolesFields,key)&&rolesFields[key].includes(value)||guideKeys.has(key)&&value===true);
         run('UPDATE users SET prefs=? WHERE id=?',json({...JSON.parse(u.prefs),[key]:value}),u.id);return send(200,{ok:true});
       }
       if(post&&path==='/api/password'){
