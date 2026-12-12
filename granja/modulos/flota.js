@@ -15,6 +15,14 @@
   });
   let filter='all',view='cards',search='',area='Todos los sectores';
   const attention=m=>['warn','off','error'].includes(m.state)||!!m.problem;
+  function notifyAlerts(available=true){
+    document.dispatchEvent(new CustomEvent('granja:alertas',{detail:{
+      available,
+      machines:machines.map(m=>({key:m.id??m.n,n:m.n,name:m.name,zone:m.zone,
+        state:m.state,reason:attention(m)?m.reason||states[m.state][0]:null}))
+    }}));
+  }
+  if(!live){Taller.flota={machines,notifyAlerts};notifyAlerts();}
   const matches=(m,k)=>k==='all'||(k==='attention'?attention(m):k==='available'?['ready','done'].includes(m.state):m.state===k);
   function part(m){
     if(m.state==='ready'||attention(m))return `<span class="part">${icon(m.state==='ready'?'check':'alert')}</span>`;
@@ -30,13 +38,13 @@
     const [label,tone]=states[m.state],idle=m.state==='ready',off=m.state==='off';
     const progress=idle||off?null:m.progress;
     const data=!live&&progress!=null;
-    const eta=data&&m.state==='run'?(100-progress)*2:m.eta;
+    const eta=m.order?m.eta:data&&m.state==='run'?(100-progress)*2:m.eta;
     const nozzle=data?215:m.nozzle,bed=data?60:m.bed;
     return {label:m.status||label,tone,idle,off,progress,
       piece:idle?'Cama libre':m.part||'—',material:idle||off?'—':m.material||'—',
       pct:progress==null?'—':Math.round(progress)+' %',
       time:idle||off||eta==null?'—':eta+' min',
-      layer:data?Math.round(progress*3.6)+'/360':m.layer!=null?m.layer+'/'+(m.layers??'—'):'—',
+      layer:m.order?'—':data?Math.round(progress*3.6)+'/360':m.layer!=null?m.layer+'/'+(m.layers??'—'):'—',
       nozzle:nozzle==null?'—':Math.round(nozzle)+'°',bed:bed==null?'—':Math.round(bed)+'°'};
   }
   const bar=v=>`<span class="track"><i style="width:${v.progress??0}%"></i></span>`;
@@ -94,13 +102,15 @@
   on('density',mode=>{view=mode;draw();});
   function information(m){
     const v=values(m);
-    const action={run:'Pausar',warn:live?'Reanudar':'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
+    const action={error:'Confirmar retiro y liberar cama',run:'Pausar',warn:live?'Reanudar':'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
     const can=!live||(m.control&&['run','warn'].includes(m.state)&&!m.pending);
     return `<span class="tag" style="--tone:var(--${v.tone})">${esc(v.label)}</span><p>${esc(m.model)} · ${esc(m.zone)}${live&&m.seen?' · Última lectura '+new Date(m.seen).toLocaleTimeString('es-AR'):''}</p>`+
       (attention(m)?row('alert',esc(m.reason),v.off?'Verificá la red del taller.':'Revisá el equipo antes de continuar.','','red'):'')+
       (!v.idle?row('box',esc(v.piece),esc(v.material)):'')+
       (!v.idle&&!v.off?row('stack',v.pct==='—'?'Sin avance informado':v.pct+' completado','Capa '+v.layer+' · Restan '+v.time,'','mint'):'')+
       (!v.off?row('thermometer','Boquilla '+v.nozzle+' · Cama '+v.bed,!live||serverDemo?'Lecturas de ejemplo':'Temperatura en °C','','blue'):'')+
+      (m.order&&m.state!=='off'?btn('P-'+m.order+' · Registrar resultado','result:'+m.order,'secondary order-result','report'):'')+
+      (m.order&&m.state==='run'?'<div class="job-links">'+btn('Simular avance','telemetry:'+m.order+':progress')+btn('Sin filamento','telemetry:'+m.order+':filament')+btn('Simular corte de red','telemetry:'+m.order+':offline')+'</div>':'')+
       (can?btn(action,'switch:'+m.n,'primary '+(m.state==='run'?'pause-action':''),m.state==='run'?'pause':m.state==='warn'?'play':''):
         '<p>'+(m.pending?'Esperando confirmación de la impresora…':m.control?'':'Solo lectura')+'</p>');
   }
@@ -124,10 +134,14 @@
       }catch{toast('Orden sin confirmar. Revisá la máquina antes de repetir.');}
       return;
     }
+    if(m.order&&m.state==='off'){
+      Taller.simular?.(m.order,'restore');return;
+    }
     if(m.state==='ready')return go('cola');
     if(m.state==='run')m.reason='Pausa del operario';
-    m.state={run:'warn',warn:'run',off:'ready',done:'ready'}[m.state];
-    close();draw();toast(m.name+' · '+states[m.state][0]+' en la demo');
+    m.state={error:'ready',run:'warn',warn:'run',off:'ready',done:'ready'}[m.state];
+    if(m.state==='ready'){m.part='';m.reason='';m.progress=null;}
+    notifyAlerts();close();draw();toast(m.name+' · '+states[m.state][0]+' en la demo');
   });
   add('alertas','Alertas','alert','',()=>title('Alertas','Máquinas que necesitan atención')+'<div class="panel">'+
     (machines.filter(attention).map(m=>row('alert',esc(m.reason),esc(m.name+' · '+m.zone),btn('Revisar','machine:'+m.n),states[m.state][1])).join('')||(machines.length?'Todo en orden.':'Sin datos del servidor.'))+'</div>');
@@ -186,9 +200,10 @@
         badge.textContent=(remote?'Cliente conectado · ': 'Servidor · ')+(serverDemo?'Prueba':'En línea')+(remote?' · Solo lectura':'');
         badge.style.color='var(--mint)';
         const available=!!data.canAdd;
+        if(!machines.length&&!next.length)notifyAlerts();
         if(canAdd===available&&JSON.stringify(next)===JSON.stringify(machines))return;
         canAdd=available;
-        machines=next;
+        machines=next;notifyAlerts();
         const sheet=$('#sheet');
         if(sheet.open&&$('#readings')){
           const m=machines.find(m=>m.id===selected);
@@ -200,6 +215,7 @@
         }
       }catch{
         badge.textContent='Sin conexión al servidor';badge.style.color='var(--red)';
+        notifyAlerts(false);
         if(!machines.length&&!canAdd)return;
         canAdd=false;machines=[];window.CamaraGranja?.stop();close();
       }finally{setTimeout(refresh,2500);}
@@ -209,7 +225,7 @@
       if(field==='find'||field==='area'){
         $('#'+field)?.focus({preventScroll:true});
         if(field==='find')$('#find')?.setSelectionRange(caret,caret);
-      }else if(action)$('[data-action="'+CSS.escape(action)+'"]')?.focus({preventScroll:true});
+      }else if(action&&!active.closest('#avisos'))$('[data-action="'+CSS.escape(action)+'"]')?.focus({preventScroll:true});
     }
     window.addEventListener('DOMContentLoaded',refresh);
     return;
@@ -224,7 +240,7 @@
   });
   on('pauseGroup',a=>{
     for(const m of machines)if(m.zone==='Sector '+a&&m.state==='run'){m.state='warn';m.reason='Pausa de grupo';}
-    close();draw();toast('Grupo pausado en la demo');
+    notifyAlerts();close();draw();toast('Grupo pausado en la demo');
   });
   add('movil','Vista móvil','phone','Operación',()=>title('Vista móvil','Accesos rápidos del operario')+`<div class="panel" style="max-width:410px;margin:auto">${row('alert','Alertas',machines.filter(attention).length+' por revisar',btn('Abrir','go:alertas'),'warn')}${row('queue','Cola','Consultar pendientes',btn('Abrir','go:cola'))}${card(machines[0])}</div>`,'Consultá máquinas, avisos y trabajos pendientes.');
   add('vision','Detección de fallas','camera','Operación',()=>title('Detección de fallas','Escenario de revisión visual')+'<div class="panel">'+row('camera','Bambu 23 · Posible desprendimiento','Ejemplo de aviso pendiente de revisión',btn('Revisar','machine:23'),'warn')+field('Ante una detección',['Notificar al operario','Pausar y pedir revisión'])+btn('Probar aviso','example','primary')+'</div>','Probá el flujo de revisión de una alerta visual.');

@@ -1,0 +1,158 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const read=name=>fs.readFileSync(path.join(__dirname,'..','granja',name),'utf8');
+function boot(admin=false){
+  const elements=new Map(),events={},modes=[{},{}];
+  const el=id=>{
+    if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',dataset:{},classList:{toggle(){}},
+      reportValidity:()=>true,showModal(){},close(){},removeAttribute(){},setAttribute(){},contains:()=>false,
+      querySelector:el,querySelectorAll:()=>modes,focus(){}});
+    return elements.get(id);
+  };
+  for(const m of modes)m.setAttribute=()=>{};
+  const listen=(k,f)=>(events[k]??=[]).push(f);
+  const fire=e=>events[e.type]?.forEach(f=>f(e));
+  const doc={documentElement:el('html'),getElementById:id=>el('#'+id),querySelector:el,querySelectorAll:()=>[],
+    dispatchEvent:fire,addEventListener:listen};
+  const g={document:doc,console,CustomEvent,location:{hash:admin?'#demo-administracion':''},
+    innerWidth:1280,addEventListener:listen,scrollTo(){},setTimeout(){},clearTimeout(){}};
+  g.window=g;
+  vm.createContext(g);
+  for(const [,name] of read('index.html').matchAll(/script defer src="([^"]+)"/g)){
+    vm.runInContext(read(name),g,{filename:name});
+  }
+  g.CamaraGranja={mount(){}}; // Sin video en estas pruebas de flujo.
+  el('#bandeja').hidden=true;
+  fire({type:'DOMContentLoaded'});
+  const click=action=>fire({type:'click',target:{closest:()=>({dataset:{action}})}});
+  return {T:g.Taller,p:g.Taller.produccion,click,el,modes};
+}
+const success={used:510,minutes:90,pause:4,failed:false};
+test('80 impresoras, alertas independientes de filtros, salto a ficha e historial',()=>{
+  const {T,el,click,modes}=boot();
+  assert.equal(T.flota.machines.length,80);
+  click('filter:ready');assert.equal(el('#totalAlertas').textContent,'5');
+  el('#campana').onclick();assert.match(el('#alertItems').innerHTML,/machine:23/);
+  click('machine:23');assert.match(el('#sheet').innerHTML,/Pieza despegada/);
+  click('switch:23');assert.equal(el('#totalAlertas').textContent,'4');
+  modes[1].onclick();assert.match(el('#alertItems').innerHTML,/Bambu 23/);
+});
+test('render de todas las secciones, separación de las vistas de demostración',()=>{
+  for(const admin of [false,true]){
+    const {T,p}=boot(admin);
+    for(const r of T.routes.values())assert.ok(r.draw().length>10,r.id);
+    for(const id of ['facturacion','empresas'])assert.equal(T.routes.has(id),admin);
+    assert.equal('sale' in p.jobs[0],admin);assert.equal('cost' in p.spools[0],admin);
+    p.start(104,6);
+    assert.equal('timeCost' in p.finish(104,success),admin);
+  }
+});
+test('compatibilidad, incompatibilidad y reserva única del filamento',()=>{
+  const {p}=boot();
+  const best=id=>p.candidates(p.findJob(id))[0];
+  assert.equal(best(104).m.n,6);assert.equal(best(106).m.n,30);
+  assert.ok(best(105).issues.includes('Faltan 65 g'));
+  assert.throws(()=>p.start(105,42));p.start(104,6);assert.throws(()=>p.start(104,6));
+  assert.equal(p.spools[0].reserved,576);
+  assert.throws(()=>p.move('B-01',-425));assert.throws(()=>p.load('B-01',12,1));
+});
+test('corte, recuperación sin duplicados y descarte de lecturas antiguas',()=>{
+  const {p,click,el}=boot();
+  p.start(104,6);click('telemetry:104:progress');click('telemetry:104:offline');
+  assert.equal(el('#totalAlertas').textContent,'6');
+  assert.match(el('#page').innerHTML,/Sin señal/);
+  assert.throws(()=>p.finish(104,success));assert.equal(p.spools[0].reserved,576);
+  click('switch:6');assert.equal(p.machine(6).state,'run');assert.equal(p.machine(6).progress,25);
+  assert.equal(p.report(104,{machine:6,attempt:1,event:'offline',seq:1}),false);
+  assert.equal(p.findJob(104).attempt,1);assert.equal(el('#totalAlertas').textContent,'5');
+  click('telemetry:104:filament');assert.equal(p.machine(6).state,'warn');
+});
+test('fallo, costos históricos, liberación de cama y reimpresión',()=>{
+  const {p,click}=boot(true);
+  p.start(104,6);p.spools[0].cost=1;
+  assert.throws(()=>p.finish(104,{...success,used:1200}));
+  const log=p.finish(104,{...success,used:100,failed:true,reason:'Atasco'});
+  assert.equal(log.materialCost,1890);assert.equal(log.timeCost,1800);
+  assert.equal(p.spools[0].g,900);assert.equal(p.spools[0].reserved,0);
+  assert.throws(()=>p.finish(104,success));p.retry(104);assert.throws(()=>p.start(104,6));
+  click('switch:6');p.start(104,6);
+  assert.equal(p.report(104,{machine:6,attempt:1,event:'offline',seq:999}),false);
+  p.finish(104,success);assert.equal(p.spools[0].g,390);assert.equal(p.machine(6).state,'done');
+  assert.equal(p.history.filter(h=>h.id===104).length,2);
+});
+test('biblioteca, perfil recomendado y asignación en una sola confirmación',()=>{
+  const {el,click,p}=boot();
+  click('libraryPart:ej0');assert.match(el('#sheet').innerHTML,/Perfil recomendado/);
+  for(const [id,v] of Object.entries({printer:'P1S',nozzle:'0,4',material:'PLA negro',region:'Sector A'}))el('#'+id).value=v;
+  click('preparePart:ej0');assert.match(el('#sheet').innerHTML,/Iniciar prueba en Bambu 06/);
+  el('#sheet [data-action="autoStart"]').onclick();
+  assert.equal(p.findJob(107).machine,6);assert.equal(p.spools[0].reserved,22);
+  assert.equal(p.findJob(107).profile.mode,'Bambu Studio');
+});
+test('un cheque solo suma dinero tras la acreditación',()=>{
+  const {T,p,click,el}=boot(true),{account,paid}=T.comercial;
+  const a=account(p.jobs[0]);
+  for(const [status,sum] of [['Acreditado',0],['Depositado',0],['Acreditado',15000],['Rechazado',15000]]){
+    el('#next').value=status;el('#comment').value='Ejemplo';click('updateCheck:0:104');
+    assert.equal(paid(a),sum);
+  }
+});
+
+function zip(name){
+  const filename=Buffer.from(name),local=Buffer.alloc(30),central=Buffer.alloc(46),end=Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50);local.writeUInt16LE(filename.length,26);
+  central.writeUInt32LE(0x02014b50);central.writeUInt16LE(filename.length,28);
+  for(const [buf,i] of [[local,14],[central,16]]){
+    buf.writeUInt32LE(0xd3d99e8b,i);buf.writeUInt32LE(1,i+4);buf.writeUInt32LE(1,i+8);
+  }
+  end.writeUInt32LE(0x06054b50);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);
+  end.writeUInt32LE(46+filename.length,12);end.writeUInt32LE(31+filename.length,16);
+  return Buffer.concat([local,filename,Buffer.from('A'),central,filename,end]);
+}
+test('clasificación de modelos, placas y archivos inválidos',async()=>{
+  const inspect=require('../granja/modulos/archivo3mf.js');
+  assert.deepEqual(await inspect(new Blob([zip('3D/3dmodel.model')])),{models:1,plates:0});
+  assert.deepEqual(await inspect(new Blob([zip('Metadata/plate_1.gcode')])),{models:0,plates:1});
+  await assert.rejects(inspect(new Blob(['3D/file.model'])));
+});
+test('adaptador CLI, motor simulado, perfiles y limpieza de trabajos',async t=>{
+  const {laminar}=await import('../conector-granja/laminador.mjs');
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'prueba-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const archivo=path.join(dir,'pieza de prueba.stl'),p=path.join(dir,'perfil.json');
+  fs.writeFileSync(archivo,'solid ejemplo');fs.writeFileSync(p,'{}');
+  const params={motor:'Bambu Studio',programa:path.join(dir,'Bambu Studio'),archivo,perfiles:{impresora:p,material:p,proceso:p}};
+  await assert.rejects(laminar({...params,perfiles:{}}),/perfiles/);
+  let temp;
+  for(const motor of ['Bambu Studio','OrcaSlicer']){
+    const job=await laminar({...params,motor},async(cmd,args,opts)=>{
+      assert.equal(cmd,params.programa);assert.equal(opts.shell,false);
+      assert.ok(args.includes('--slice')&&args.includes('--load-filaments'));assert.equal(args.at(-1),'pieza.stl');
+      fs.writeFileSync(path.join(opts.cwd,'placa.3mf'),zip('Metadata/plate_1.gcode'));
+    });
+    assert.equal(job.estado,'requiere_revision');await job.limpiar();assert.ok(!fs.existsSync(job.salida));
+  }
+  await assert.rejects(laminar(params,async(cmd,args,{cwd})=>{
+    temp=cwd;fs.writeFileSync(path.join(cwd,'placa.3mf'),zip('3D/3dmodel.model'));
+  }),/G-code/);
+  assert.ok(!fs.existsSync(temp));
+});
+
+test('historial completo, totales y filtros de granja, sector e impresora',()=>{
+  const {T,p,el,click}=boot();
+  const {select}=T.metricas;
+  const d=select(30);
+  assert.equal(d.fleet.length,80);assert.equal(d.series.length,30);
+  assert.ok(d.fleet.every(s=>s.ok>0&&s.idle>=0&&s.on===s.minutes+s.pause+s.idle));
+  for(const key of ['count','ok','failed','minutes','pause','on','lost','off','waste','used','repeat']){
+    assert.equal(d.totals[key],d.fleet.reduce((n,m)=>n+m[key],0),key);
+    assert.equal(d.totals[key],d.series.reduce((n,m)=>n+m[key],0),key);
+  }
+  assert.equal(select(7,'Sector A').fleet.length,20);
+  assert.equal(select(1,'Sector A',6).fleet.length,1);
+  const before=select(7).totals.ok;p.start(104,6);p.finish(104,success);
+  assert.equal(select(7).totals.ok,before+24);
+  T.go('informes');click('period:30');click('group:pedido');
+  assert.match(el('#page').innerHTML,/Piezas fallidas/);
+  assert.doesNotMatch(el('#page').innerHTML,/Costo de impresión|NaN|undefined/);
+});

@@ -1,0 +1,40 @@
+.job-actions,.job-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.job-links{margin:14px 0}
+.job-actions .field{flex:1;min-width:125px;margin:0}
+.job-actions button{font-size:14px}
+.jobs h2{font-size:17px;margin:0 0 4px}
+.job-row{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(225px,1.55fr) minmax(150px,1fr) auto;padding:16px 0}
+.job-row:last-child{padding-bottom:3px}
+.job-row+.job-row{border-top:1px solid var(--line)}
+.job-row p{font-size:14px;margin-top:3px}
+.job-row h3{font-weight:600}
+.job-row .tag{font-size:14px;white-space:normal}
+.job-row .tag:before{flex:none}
+.prod-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.prod-grid .field{margin:3px 0;min-width:0}
+.field input,.field select{width:100%}
+#feedback,.form-error{color:var(--red)}
+#choices .primary{width:auto;margin:0}
+#sheet:has(#choices),#sheet:has(.prod-grid){width:min(625px,95vw)}
+#readings .order-result{width:100%;margin-top:10px}
+#choices .listrow{padding:10px 0}
+#choices .listrow p{margin:2px 0}
+@media(max-width:1000px){.job-row{grid-template-columns:1fr 1fr}.job-row .job-actions{grid-column:1/-1}}
+@media(max-width:580px){.job-row,.prod-grid{grid-template-columns:1fr}.job-actions{gap:6px}}
+
+#sheet:has(.business){width:min(700px,95vw)}
+.business,.business-log{overflow-wrap:anywhere}
+.business h3:not(:first-child){margin-top:20px}
+.business .listrow{padding:8px 0}
+.business-log{border-left:3px solid var(--accent);padding:2px 12px;margin:13px 0;font-size:14px}
+.business-log p{white-space:pre-line;margin:4px 0}
+.financial .stat{display:block}
+.financial b{display:block;margin-top:9px;font-size:clamp(18px,2vw,29px)}
+.field textarea{background:var(--base);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;resize:vertical;max-width:100%}
+#sheet .job-actions .primary{margin-top:0;flex:1;width:auto}
+.work-note{margin-top:16px;font-size:14px}
+.issue{font-size:14px;color:var(--warn)}
+@media(max-height:720px) and (min-width:701px){nav button{min-height:33px;padding-block:5px}nav small{margin-block:7px 3px}}
+.part-card .between{width:100%}.part-card strong,#heading,.job-row h3{overflow-wrap:anywhere;min-width:0}.part-card strong{font-size:17px}.library-note{display:flex;gap:14px;margin-bottom:22px;align-items:center}.library-note svg{color:var(--accent)}.library-note p{font-size:14px;margin-top:3px}.library{margin:12px 0 22px}.delete-copy{color:var(--red)}
+
+#sheet .expert-link{width:100%;margin-top:8px}#sheet .field input[type=number]{min-width:0}#sheet .prod-grid{margin:14px 0}#sheet .listrow .identity{min-width:0;overflow-wrap:anywhere}.job-row>*{min-width:0}#readings .job-links button{font-size:13px;padding:7px}

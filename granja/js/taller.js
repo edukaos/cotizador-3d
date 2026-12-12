@@ -1,7 +1,10 @@
 'use strict';
 window.Taller = (() => {
   const $ = selector => document.querySelector(selector);
+  // Dos escenarios con datos ficticios. No confieren permisos en el servidor.
+  const demoAdmin=!document.documentElement.dataset.monitor&&location.hash==='#demo-administracion';
   const paths = {
+    bill:'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 7h6M9 11h6M9 15h3',
     home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     queue:'M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1',
     alert:'M10.4 4a1.9 1.9 0 0 1 3.2 0l8 14a2 2 0 0 1-1.6 3H4a2 2 0 0 1-1.6-3zM12 9v5M12 17h.1',
@@ -36,7 +39,7 @@ window.Taller = (() => {
   const field = (label,values,id='choice') => `<label class="field">${label}<select id="${id}">${values.map(v=>`<option>${v}</option>`).join('')}</select></label>`;
   const row = (ico,label,desc,action='',tone='accent') => `<div class="listrow"><div class="identity">${symbol(ico,tone)}<div><b>${label}</b><p>${desc}</p></div></div>${action}</div>`;
   const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  const cash = n => '$ '+Math.round(n).toLocaleString('es-AR');
+  const cash = n => '$ '+n.toLocaleString('es-AR',{maximumFractionDigits:2});
   let current='',timer;
   function toast(text){
     const box=$('#notice'); box.hidden=false;box.textContent=text;
@@ -45,6 +48,7 @@ window.Taller = (() => {
   const close=()=>$('#sheet').close();
   function modal(label,content){
     $('#sheet').innerHTML=`<div class="between"><h2 id="heading">${label}</h2>${btn('Cerrar','close','','close')}</div>${content}`;
+    $('#sheet').scrollTop=0;
     if(!$('#sheet').open)$('#sheet').showModal();
   }
   function directory(){
@@ -55,11 +59,11 @@ window.Taller = (() => {
   function draw(){
     const route=routes.get(current);
     if(!route)return;
-    const shortcuts=['panel','alertas','cola','flota','stock','biblioteca','informes','estudio','herramientas'];
+    const shortcuts=['panel','alertas','cola','flota','stock','biblioteca','informes','empresas','facturacion','estudio','herramientas'];
     const nav=shortcuts.filter(id=>routes.has(id));
     $('#nav').innerHTML=nav.map(id=>{
       const r=routes.get(id);
-      const heading={panel:'Operación',stock:'Gestión',estudio:'Preparación'}[id];
+      const heading={panel:'Operación',stock:'Gestión',empresas:'Administración',estudio:'Preparación'}[id];
       const active=id===current || (!nav.includes(current)&&id==='herramientas');
       return `${heading?'<small>'+heading+'</small>':''}<button title="${r.title}" aria-label="${r.title}" class="${active?'current ':''}${['panel','alertas','cola'].includes(id)?'mobile':''}" data-action="go:${id}">${icon(r.ico)}<span>${r.title}</span></button>`;
     }).join('');
@@ -82,6 +86,10 @@ window.Taller = (() => {
   window.addEventListener('DOMContentLoaded',()=>{
     if(!document.documentElement.dataset.monitor)add('herramientas','Herramientas','gear','',directory);
     const root=document.documentElement;
+    if(!root.dataset.monitor)$('.trial').textContent=demoAdmin?'Demo · Administración':'Demo · Operación';
+    if(!root.dataset.monitor)window.addEventListener('hashchange',()=>{
+      if((location.hash==='#demo-administracion')!==demoAdmin)location.reload();
+    });
     root.classList.toggle('mini',innerWidth<=1140);
     $('#theme').innerHTML=icon('theme');$('#theme').onclick=()=>root.classList.toggle('light');
     $('#full').innerHTML=icon('full');$('#full').onclick=async()=>{
@@ -92,5 +100,5 @@ window.Taller = (() => {
     $('#collapse').onclick=()=>root.classList.toggle('mini');
     go(routes.has('panel')?'panel':'herramientas');
   });
-  return {$,add,on,btn,icon,symbol,row,title,modal,close,draw,go,field,cash,esc,toast,confirmDemo,routes};
+  return {demoAdmin,$,add,on,btn,icon,symbol,row,title,modal,close,draw,go,field,cash,esc,toast,confirmDemo,routes};
 })();
