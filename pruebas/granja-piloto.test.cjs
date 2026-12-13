@@ -435,3 +435,13 @@ test('mantenimiento excluye equipos de la cola y requiere confirmación al volve
   assert.equal(p.machine(6).state,'ready');p.start(104,6);
   assert.throws(()=>p.maintenance(6,true,'Trabajo asignado'));
 });
+test('lector móvil evita duplicar PrintaLot con varias etiquetas y descarta enlaces',()=>{
+  const {T,p,click,el}=boot();
+  click('scanStock');
+  assert.match(el('#sheet').innerHTML,/Usar cámara/);
+  const read=(...raw)=>T.lector.choose(raw.map(rawValue=>({rawValue})),code=>p.catalog.products.find(x=>x.code===code||x.aliases?.includes(code)));
+  assert.equal(read('https://t.ly/PLA'),'');
+  assert.equal(read('https://t.ly/PLA','0736684240417','736684210427'),'736684210427');
+  assert.equal(read('0736684240417','7798049653723'),null);
+  assert.equal(read('NUEVO-100'),'NUEVO-100');
+});

@@ -85,6 +85,7 @@
     basket.clear();receipt(undefined,x.code,false,count,lot,place);lot='';place='';
   });
   function scanInput(raw){
+    Taller.lector?.stop();
     const info=$('#scanHint');
     info.textContent='';unknown='';$('#unregistered').hidden=true;
     const code=Inventario.code(raw);
@@ -104,7 +105,8 @@
   }
   function reader(){
     modal('Escanear filamento',`<div class="fil-reader">
-      <p>Una lectura por envase. Usá la pistola en modo teclado con Enter o escribí el código. Revisá las cantidades antes de confirmar.</p>
+      <p>Escaneá una vez por envase con cámara o pistola, o escribí el código. Revisá la cantidad antes de confirmar.</p>
+      ${Taller.lector?.html()||''}
       <div class="fil-read">${input('readCode','Código de barras o QR','','autocomplete="off" placeholder="Esperando lectura…"')}${btn('Leer','readNow','secondary','qr')}</div>
       <input id="scanFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
       <div class="job-actions">${btn('Leer foto de QR','photoCode')+(!Taller.session?btn('Probar PrintaLot Tan','tryTan')+btn('Probar 5 kg','tryCode'):'')}</div>
@@ -124,12 +126,13 @@
         canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
         const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
         const result=jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
-        if(!result)throw Error('No se encontró un QR. Para barras usá la pistola o escribí el número.');
+        if(!result)throw Error('No se encontró un QR. Para barras elegí Usar cámara o escribí el número.');
         if(file.isConnected&&$('#sheet').open)scanInput(result.data);
       }catch(e){if(file.isConnected)$('#scanHint').textContent=e.message;}
       if(control.isConnected)control.focus();
     };
-    render();control.focus();
+    Taller.lector?.attach(scanInput,raw=>Inventario.product(p.catalog,raw));
+    render();if(!window.matchMedia?.('(pointer: coarse)').matches)control.focus();
   }
   function readNow(){
     const control=$('#readCode');

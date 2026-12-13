@@ -63,3 +63,14 @@
 .fil-brands>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;padding:12px 0}
 .fil-brands button{justify-content:flex-start;font-size:14px}
 .fil-brands button .fil-logo{width:68px;height:32px}
+
+#scanStart,#scanPreview button{width:100%}
+#scanVideo{display:block;width:100%;height:clamp(135px,29dvh,290px);object-fit:contain;background:#101115;border-radius:14px;margin-bottom:6px}
+.fil-reader #scanHint{color:var(--accent);font-weight:600;overflow-wrap:anywhere}
+@media(max-width:560px){
+  #sheet:has(.fil-reader){padding:14px}
+  .fil-reader .prod-grid{grid-template-columns:1fr}
+  .fil-reader .listrow{flex-wrap:wrap}
+  .fil-reader input{font-size:16px}
+  .fil-reader>*{min-width:0}
+}
