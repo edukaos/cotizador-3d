@@ -31,24 +31,27 @@
       ${sensor('fan','Ventilador','mint',Number.isFinite(fan)?fan+' %':'—',null,run&&fan>0)}
     </div>`;
   }
-  function reel(slot,index){
+  function reel(slot,index,n,active){
     const color=/^#[a-f0-9]{6}$/i.test(slot?.color)?slot.color:'var(--muted)';
     const weight=Number.isFinite(slot?.g)?slot.g+' g':Number.isFinite(slot?.remain)?slot.remain+' %':'—';
     const title=slot?[slot.id,slot.brand,slot.material,weight,slot.reserved?slot.reserved+' g reservados':''].filter(Boolean).join(' · '):'Vacía';
     const fill=slot?.capacity?Math.round(slot.g/slot.capacity*100):slot?.remain;
-    return `<div class="fd-slot" title="Ranura ${index} · ${esc(title)}">
+    const action=n&&Taller.inspeccion?' data-action="inspectSlot:'+n+':'+index+'" aria-label="Ranura '+index+' · '+esc(title)+(active?' · En uso':'')+'"':'';
+    const tag=action?'button':'div';
+    return `<${tag} class="fd-slot${active?' fd-current':''}"${action} title="Ranura ${index} · ${esc(title)}">
       <span class="fd-reel ${slot?'':'fd-empty'}" style="--fil:${color};--fill:${Number.isFinite(fill)?Math.max(0,Math.min(100,fill)):100}%">${index}</span>
-      <b>${esc(slot?.material?.split(' ')[0]||'Libre')}</b><small>${weight}</small></div>`;
+      <b>${esc(slot?.material?.split(' ')[0]||(slot?'Sin identificar':'Libre'))}</b><small>${active?'En uso · ':''}${weight}</small></${tag}>`;
   }
   function rolls(m,v,live,stock){
     if(v.off)return '<p class="fd-missing">AMS · Sin conexión</p>';
     if((live&&!m.ams?.length)||(!live&&!stock))return '<p class="fd-missing">AMS · Sin datos</p>';
     const units=live?m.ams:[{name:'AMS',humidity:21+m.n%13,temp:25+m.n%5,slots:stock}];
+    const used=!live&&m.state==='run'?(m.order?Taller.produccion?.findJob(m.order)?.spool:stock.find(s=>s.slot===1)?.id):null;
     return units.map(u=>{
       const ambient=[Number.isFinite(u.humidity)?u.humidity+' % HR':'',Number.isFinite(u.temp)?Math.round(u.temp)+' °C':''].filter(Boolean).join(' · ');
       return `<div class="fd-ams"><div class="fd-row"><strong>${esc(u.name)}</strong><span>${ambient}</span>
         ${live?'':btn('Ver bobinas','machineAMS:'+m.n,'fd-link','roll')}</div>
-        <div class="fd-slots">${[1,2,3,4].map(i=>reel(u.slots.find(s=>s.slot===i),i)).join('')}</div></div>`;
+        <div class="fd-slots">${[1,2,3,4].map(i=>reel(u.slots.find(s=>s.slot===i),i,live?null:m.n,!!used&&u.slots.some(s=>s.slot===i&&s.id===used))).join('')}</div></div>`;
     }).join('');
   }
   function panel(m,ctx,stock){
@@ -56,6 +59,7 @@
     const filament=!live&&stock?.length&&!m.order?stock.find(s=>s.slot===1)?.material:null;
     const wifi=v.off?null:live?m.wifi:-42-m.n*7%28;
     const eta=run&&Number.isFinite(v.eta)?new Date(Date.now()+v.eta*60000).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
+    const service=m.state==='service';
     const job=v.off?'Sin lectura':v.heating?'Calentando · '+v.piece:v.piece;
     const spec=[m.model,m.nozzleMm?String(m.nozzleMm).replace('.',',')+' mm':''].filter(Boolean).join(' · ');
     return `<article class="fd-card" style="--status:var(--${v.tone})">
@@ -64,12 +68,13 @@
       <div class="fd-print">
         <div class="fd-row"><strong>${esc(job)}</strong><b>${v.pct}</b></div>
         <span class="track"><i style="width:${Math.min(100,Math.max(0,Number(v.progress)||0))}%"></i></span>
-        <div class="fd-row"><span>${v.off||v.idle?'—':'Capa '+esc(v.layer)}</span><span>${eta?'Restan '+v.time+' · Fin '+eta:v.idle?'Lista para cargar':v.label}</span></div>
-        <div class="fd-material">${v.detail?icon('alert')+esc(v.detail):icon('roll')+esc(v.idle?'Cama libre':filament||v.material)}</div>
+        <div class="fd-row"><span>${v.off||v.idle||service?'—':'Capa '+esc(v.layer)}</span><span>${eta?'Restan '+v.time+' · Fin '+eta:v.idle?'Lista para cargar':v.label}</span></div>
+        <div class="fd-material">${service?icon('gear')+'Fuera de producción':v.detail?icon('alert')+esc(v.detail):icon('roll')+esc(v.idle?'Cama libre':filament||v.material)}</div>
       </div>
       ${v.off?'<p class="fd-missing">Temperaturas sin actualizar</p>':telemetry(m,v,live)}
       ${rolls(m,v,live,stock)}
       <div class="fd-controls">
+        ${!live&&Taller.inspeccion?btn(service?'Revisión':'Diagnóstico','inspect:'+m.n,'secondary','gear'):''}
         ${btn(v.detail?'Revisar':'Ver ficha','machine:'+m.n,'secondary','printer')}
         ${!live&&run?btn('Pausar','switch:'+m.n,'primary pause-action','pause'):!live&&v.idle&&Taller.produccion?btn('Elegir trabajo','switch:'+m.n,'primary','plus'):''}
       </div></article>`;
@@ -89,10 +94,11 @@
       if(!stock.has(s.machine))stock.set(s.machine,[]);
       stock.get(s.machine).push(s);
     }
+    const maintenance=group.filter(m=>m.state==='service').length;
     const queue=p?.jobs.filter(q=>p.waiting(q)&&q.sector===current);
     const next=group.filter(m=>m.state==='run'&&Number.isFinite(ctx.values(m).eta)).sort((a,b)=>ctx.values(a).eta-ctx.values(b).eta)[0];
     return `<div class="fd-tabs" role="group" aria-label="Sectores">${tabs}</div>
-      <div class="fd-row fd-summary"><span>${next?'Próxima en terminar · '+ctx.displayName(next)+' · '+ctx.values(next).time:'Sin finalizaciones previstas'}</span>
+      <div class="fd-row fd-summary"><span>${next?'Próxima en terminar · '+ctx.displayName(next)+' · '+ctx.values(next).time:'Sin finalizaciones previstas'}${maintenance?' · '+maintenance+' en mantenimiento':''}</span>
         ${queue?btn(queue.length+' en cola · '+esc(current),'zoneQueue:'+zones.indexOf(current),'fd-link','queue'):''}</div>
       <div class="fd-grid">${group.map(m=>panel(m,ctx,p?stock.get(m.n)||[]:null)).join('')}</div>`;
   };

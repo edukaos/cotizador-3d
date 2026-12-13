@@ -14,7 +14,7 @@ function crearPlanificador({machines,spools,jobs,history=[],rate=1200}){
     const loaded=spools.filter(s=>s.machine===m.n&&s.material===q.material);
     const best=loaded.sort((a,b)=>available(b)-available(a))[0];
     const issues=[];
-    if(m.state!=='ready'||m.order)issues.push(({off:'Sin conexión',warn:'En pausa',done:'Retirá la pieza',error:'Revisá el fallo'})[m.state]||'En uso');
+    if(m.state!=='ready'||m.order)issues.push(({service:'En mantenimiento',off:'Sin conexión',warn:'En pausa',done:'Retirá la pieza',error:'Revisá el fallo'})[m.state]||'En uso');
     if(q.printer&&m.model!==q.printer)issues.push('Requiere '+q.printer);
     if(m.zone!==q.sector)issues.push('Otro sector');
     if(m.nozzleMm!==q.nozzle)issues.push('Boquilla de '+m.nozzleMm+' mm');
@@ -91,11 +91,22 @@ function crearPlanificador({machines,spools,jobs,history=[],rate=1200}){
   function load(id,n,slot){
     const m=machine(n),old=spools.find(s=>s.machine===n&&s.slot===slot),s=spool(id);
     if(!m||m.state!=='ready'||!Number.isInteger(slot)||slot<1||slot>4)throw Error('Elegí un equipo libre y una ranura válida.');
+    if(m.order||old?.reserved)throw Error('Hay una reserva activa en esta impresora.');
     if(s?.diameter&&s.diameter!=='1.75')throw Error('El AMS de este piloto usa filamento de 1,75 mm.');
-    if(id&&(!s||!s.g||s.reserved||s.machine&&machine(s.machine)?.state!=='ready'))throw Error('Esa bobina no está disponible.');
+    if(id&&(!s||!s.g||s.reserved||s.machine&&(machine(s.machine)?.state!=='ready'||machine(s.machine)?.order)))throw Error('Esa bobina no está disponible.');
     if(old){old.machine=null;old.slot=null;}
     if(s){s.machine=n;s.slot=slot;}
   }
-  return {jobs,machines,spools,history,movements,findJob,machine,spool,grams,available,active,waiting,explain,candidates,start,report,finish,retry,move,load};
+  function maintenance(n,start,note=''){
+    const m=machine(n);
+    if(!m||m.state!==(start?'ready':'service')||m.order||m.problem||spools.some(s=>s.machine===m.n&&s.reserved))
+      throw Error('Revisá el estado de la máquina y las reservas antes de continuar.');
+    if(start){
+      if(typeof note!=='string'||!note.trim()||note.trim().length>100||/[<>\x00-\x1f]/.test(note))throw Error('Indicá un motivo válido de hasta 100 caracteres.');
+      m.serviceNote=note.trim();
+    }else delete m.serviceNote;
+    m.state=start?'service':'ready';
+  }
+  return {maintenance,jobs,machines,spools,history,movements,findJob,machine,spool,grams,available,active,waiting,explain,candidates,start,report,finish,retry,move,load};
 }
 if(typeof module!=='undefined')module.exports=crearPlanificador;

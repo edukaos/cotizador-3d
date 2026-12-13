@@ -43,7 +43,7 @@ export function apply(data,u,a){
   const p=crearPlanificador({...data,rate:null});
   const {type,id,n}=a,m=p.machine(n),q=p.findJob(id);
   const has=z=>zones.some(x=>x.name===z);
-  const setting=['saveZone','dropZone','saveDevice','dropDevice','connection','pauseGroup','resumeGroup','routeJobs'];
+  const setting=['saveZone','dropZone','saveDevice','dropDevice','connection','maintenance','pauseGroup','resumeGroup','routeJobs'];
   if(type==='company')check(admin(u),403);
   else if(setting.includes(type))check(manage(u),403);
   else check(operational(u),403);
@@ -113,6 +113,11 @@ export function apply(data,u,a){
       const s={id:'B-'+String(spools.length+1).padStart(2,'0'),material:a.material,color:colors[i],g:0};
       spools.push(s);p.move(s.id,integer(a.g));break;
     }
+    case 'maintenance':
+      check(typeof a.start==='boolean'&&m,400);
+      check(m.state===(a.start?'ready':'service')&&!m.order,409,'Cambió la disponibilidad de la impresora.');
+      p.maintenance(integer(n),a.start,a.start?text(a.note,100):'');
+      break;
     case 'saveTray':check(typeof id==='string');p.load(id,integer(n),integer(a.slot,1,4));break;
     case 'switch':
       check(m);if(m.state==='off'&&m.order){

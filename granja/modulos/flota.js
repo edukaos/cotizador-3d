@@ -8,7 +8,7 @@
     run:['Imprimiendo','mint','play'],warn:['En pausa','warn','pause'],
     error:['Detenida','red','stop'],off:['Sin conexión','red','offline'],
     ready:['Disponible','blue','available'],done:['Retirar pieza','accent','unload'],
-    prep:['Preparando','blue','sync'],unknown:['Sin datos','warn','unknown']
+    service:['Mantenimiento','warn','gear'],prep:['Preparando','blue','sync'],unknown:['Sin datos','warn','unknown']
   };
   const live=document.documentElement.dataset.monitor==='local';
   const {esc}=Taller;
@@ -52,12 +52,12 @@
     const data=!live&&progress!=null;
     const eta=m.order?m.eta:data&&m.state==='run'?(100-progress)*2:m.eta;
     const heating=data&&m.state==='run'&&progress===0;
-    const cold=!live&&(idle||m.state==='done');
+    const cold=!live&&(m.state==='service'||idle||m.state==='done');
     const nozzle=cold?26:data?(heating?162:215):m.nozzle,bed=cold?24:data?(heating?53:60):m.bed;
     const cause=attention(m)?m.problem||m.reason||'':'';
     const detail=cause!==label?cause:'';
     return {label,tone,glyph,detail,idle,off,progress,eta,heating,
-      piece:idle?'Cama libre':m.part||'—',material:idle||off?'—':m.material||'—',
+      piece:m.state==='service'?m.serviceNote||'En revisión':idle?'Cama libre':m.part||'—',material:idle||off||m.state==='service'?'—':m.material||'—',
       pct:progress==null?'—':Math.round(progress)+' %',
       time:idle||off||eta==null?'—':eta+' min',
       layer:m.order?'—':data?Math.round(progress*3.6)+'/360':m.layer!=null?m.layer+'/'+(m.layers??'—'):'—',
@@ -98,7 +98,7 @@
   on('clearPanel',()=>{filter='all';search='';area='Todos los sectores';draw();});
   function cards(){
     const list=machines.filter(m=>matches(m,filter)&&(area==='Todos los sectores'||m.zone===area)&&
-        [m.name,m.asset,m.model,m.part,m.material,m.zone,states[m.state]?.[0],attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
+        [m.name,m.asset,m.model,m.part,m.material,m.zone,m.serviceNote,states[m.state]?.[0],attention(m)?m.reason:''].join(' ').toLowerCase().includes(search.toLowerCase()));
     if(!list.length)return '<p>'+(machines.length?'Sin coincidencias. Probá otro filtro.':canAdd?'Agregá la primera Bambu para empezar.':live?'Esperando datos del servidor…':'Agregá una impresora para empezar.')+'</p>';
     if(view==='detail'&&Taller.detalleFlota)return Taller.detalleFlota({list,zones:zones(),values,stateBadge,displayName,attention,live});
     if(view!=='list')return list.map(card).join('');
@@ -133,7 +133,7 @@
   function information(m){
     const v=values(m);
     const action={error:'Confirmar retiro y liberar cama',run:'Pausar',warn:live?'Reanudar':'Resolver y reanudar',done:'Confirmar retiro',off:'Reintentar conexión',ready:'Elegir trabajo'}[m.state];
-    const can=!live||(m.control&&['run','warn'].includes(m.state)&&!m.pending);
+    const can=!!action&&(!live||(m.control&&['run','warn'].includes(m.state)&&!m.pending));
     return `${stateBadge(v)}<p>${esc(m.model)} · ${esc(m.zone)}${live&&m.seen?' · Última lectura '+new Date(m.seen).toLocaleTimeString('es-AR'):''}</p>`+
       (v.detail?row('alert',esc(v.detail),v.off?'Verificá la red del taller.':'Revisá el equipo antes de continuar.','','red'):'')+
       (!v.idle?row('box',esc(v.piece),esc(v.material)):'')+
@@ -142,7 +142,7 @@
       (editable()?btn('Editar impresora','editDevice:'+m.n,'secondary order-result','gear'):'')+
       (m.order&&m.state!=='off'?btn('P-'+m.order+' · Registrar resultado','result:'+m.order,'secondary order-result','report'):'')+
       (m.order&&m.state==='run'?'<div class="job-links">'+btn('Simular avance','telemetry:'+m.order+':progress')+btn('Sin filamento','telemetry:'+m.order+':filament')+btn('Simular corte de red','telemetry:'+m.order+':offline')+'</div>':'')+
-      (can?btn(action,'switch:'+m.n,'primary '+(m.state==='run'?'pause-action':''),m.state==='run'?'pause':m.state==='warn'?'play':''):
+      (m.state==='service'?(Taller.inspeccion?btn('Ver mantenimiento','inspect:'+m.n,'secondary','gear'):''):can?btn(action,'switch:'+m.n,'primary '+(m.state==='run'?'pause-action':''),m.state==='run'?'pause':m.state==='warn'?'play':''):
         '<p>'+(m.pending?'Esperando confirmación de la impresora…':m.control?'':'Solo lectura')+'</p>');
   }
   on('machine',id=>{
@@ -166,6 +166,7 @@
       }catch{toast('Orden sin confirmar. Revisá la máquina antes de repetir.');}
       return;
     }
+    if(m.state==='service')return;
     if(m.order&&m.state==='off'){
       Taller.simular?.(m.order,'restore');return;
     }

@@ -31,6 +31,8 @@ function render(){
     const card=create('article','');card.dataset.tone=category(m);
     card.append(create('h3',m.name),create('div',(category(m)==='attention'?'⚠ ':'')+m.state,'state'));
     if(m.readOnly&&!data.demo)card.append(create('small','Bambuddy · Solo lectura'));
+    if(m.doorOpen)card.append(create('p','Puerta abierta'));
+    if(m.expectedTray)card.append(create('strong','Revisá el filamento · '+m.expectedTray));
     if(m.problem)card.append(create('p',m.problem));
     if(m.job)card.append(create('p',m.job));
     if(m.online && Number.isFinite(m.progress)){
@@ -42,6 +44,13 @@ function render(){
     d.append(create('summary','Temperaturas y controles'));
     for(const [label,key,unit] of [['Boquilla','nozzle',' °C'],['Objetivo de boquilla','nozzleTarget',' °C'],['Cama','bed',' °C'],['Objetivo de cama','bedTarget',' °C'],['Recinto','chamber',' °C'],['Ventilador','fan',' %'],['Wi-Fi','wifi',' dBm'],['Capa','layer',''],['Total de capas','layers','']]){
       if(Number.isFinite(m[key])) d.append(create('p',label+' · '+m[key]+unit,'meta'));
+    }
+    if(m.wired)d.append(create('p','Conexión por cable','meta'));
+    if(m.chamberLight!=null)d.append(create('p','Luz del recinto · '+(m.chamberLight?'Encendida':'Apagada'),'meta'));
+    if(m.activeTray)d.append(create('strong','Selección actual · '+m.activeTray));
+    if(m.previousTray)d.append(create('p','Antes de la pausa · '+m.previousTray,'meta'));
+    for(const s of m.external||[]){
+      d.append(create('p',s.name+' · '+(s.material||'Sin identificar')+(s.remain!=null?' · '+s.remain+' %':''),'meta'));
     }
     for(const unit of m.ams||[]){
       const climate=[unit.name];

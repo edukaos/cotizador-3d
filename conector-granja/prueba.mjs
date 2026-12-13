@@ -83,3 +83,33 @@ test('Bambuddy admite solo lectura local y rechaza errores, redirecciones e ID c
     await assert.rejects(readStatus(m,'ejemplo',async()=>({ok:false,status:401})),/401/);
   }finally{monitor.db.close();}
 });
+
+test('selección de AMS, indicación de cambio, bobina externa y limpieza al desconectar',()=>{
+  const monitor=new Monitor(':memory:',[{id:'m',name:'Prueba'}]);
+  const report=fields=>monitor.report('m',statusReport({id:1,connected:true,state:'PAUSE',...fields},1));
+  try{
+    report({tray_now:4,expected_tray:6,previous_tray:254,door_open:true,chamber_light:true,wired_network:true,
+      vt_tray:[{id:254,tray_type:'PLA',remain:51,tag_uid:'privado'}]});
+    const m=monitor.snapshot().machines[0];
+    assert.equal(m.activeTray,'AMS 2 · Ranura 1');assert.equal(m.expectedTray,'AMS 2 · Ranura 3');
+    assert.equal(m.previousTray,'Bobina externa');assert.equal(m.external[0].remain,51);
+    assert.equal(m.doorOpen,true);assert.equal(m.wired,true);assert.equal(m.chamberLight,true);
+    assert.doesNotMatch(JSON.stringify(m),/privado/);
+    report({state:'RUNNING',tray_now:255,expected_tray:3});
+    assert.equal(m.expectedTray,null);assert.equal(m.activeTray,null);assert.equal(m.external.length,0);
+    report({expected_tray:128});assert.equal(m.expectedTray,'AMS HT 1');
+    monitor.offline('m');assert.equal(m.expectedTray,undefined);assert.equal(m.external,undefined);
+  }finally{monitor.db.close();}
+});
+import {apply as changeFactory,initial as newFactory} from './operaciones.mjs';
+test('solo gestión puede bloquear equipos y se rechaza una orden duplicada',()=>{
+  const data=newFactory(),supervisor={role:'Supervisor'},op={role:'Operario'};
+  const a={type:'maintenance',n:6,start:true,note:'Limpieza'};
+  assert.throws(()=>changeFactory(data,op,a),e=>e.status===403);
+  changeFactory(data,supervisor,a);
+  assert.throws(()=>changeFactory(data,supervisor,a),e=>e.status===409);
+  assert.throws(()=>changeFactory(data,op,{type:'start',id:104,n:6,sector:'Sector A'}));
+  changeFactory(data,supervisor,{...a,start:false});
+  changeFactory(data,op,{type:'start',id:104,n:6,sector:'Sector A'});
+  assert.throws(()=>changeFactory(data,supervisor,a),e=>e.status===409);
+});

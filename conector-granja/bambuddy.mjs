@@ -17,7 +17,10 @@ export function statusReport(raw,id){
     bed_temper:t.bed,bed_target_temper:t.bed_target,nozzle_temper:t.nozzle,
     nozzle_target_temper:t.nozzle_target,chamber_temper:t.chamber,wifi_signal:raw.wifi_signal,
     coolingPercent:raw.cooling_fan_speed,
-    ams:{ams:Array.isArray(raw.ams)?raw.ams:[]},
+    ams:{ams:Array.isArray(raw.ams)?raw.ams:[],tray_now:raw.tray_now},
+    expectedTray:raw.expected_tray,previousTray:raw.previous_tray,
+    vt_tray:Array.isArray(raw.vt_tray)?raw.vt_tray:[],
+    chamberLight:raw.chamber_light,doorOpen:raw.door_open,wired:raw.wired_network,
     faults:(Array.isArray(raw.hms_errors)?raw.hms_errors:[]).filter(e=>[1,2].includes(e?.severity))
       .map(e=>e.full_code||e.code).filter(s=>typeof s==='string'&&/^[a-f0-9_-]{1,32}$/i.test(s)).slice(0,16)
   };

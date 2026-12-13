@@ -47,3 +47,23 @@
 @keyframes fd-spin{to{transform:rotate(360deg)}}
 @container(max-width:500px){.fd-tabs button{flex-basis:43%;padding:5px 8px;font-size:12px;gap:5px}.fd-card{padding:12px}.fd-meta,.fd-print .fd-row:nth-child(3){flex-wrap:wrap}.fd-name{font-size:16px}}
 @media(max-width:540px){.toolbar .segment{flex-wrap:wrap;width:100%}.toolbar .segment button{flex:1 1 40%}}
+
+button.fd-slot{font-weight:400;box-shadow:inset 0 0 0 1px transparent}
+button.fd-current{box-shadow:inset 0 0 0 1px var(--mint)}
+.fd-current small{color:var(--mint);font-weight:650}
+.fd-slot small{overflow-wrap:anywhere}
+button.fd-slot:is(:hover,:focus-visible){background:var(--active);box-shadow:inset 0 0 0 1px var(--accent)}
+.fd-controls{flex-wrap:wrap;gap:6px}
+.fd-controls button{flex:1 1 auto;font-size:12.5px;padding-inline:5px;gap:4px}
+.fd-controls .ico{height:16px;width:16px}
+.fd-hint{color:var(--muted);font-size:14px;margin:14px 0}
+.fd-actions,.fd-sample,.fd-balance{display:flex;align-items:center;gap:12px}
+.fd-actions{justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.fd-sample{margin:18px 0 8px;padding:14px;background:var(--side);border-radius:14px;overflow-wrap:anywhere}
+.fd-sample b{font-size:18px}
+.fd-sample::before{content:"";flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--muted);background:radial-gradient(circle,var(--side) 22%,var(--muted) 23% 26%,transparent 28%),var(--fil)}
+.fd-sample p,.fd-balance{font-size:13px;color:var(--muted)}
+.fd-balance progress{flex:1;min-width:0;accent-color:var(--mint)}
+.fd-service{padding:14px 0;border-block:1px solid var(--line);overflow-wrap:anywhere}
+.fd-service button{color:var(--warn)}
+#serviceError{color:var(--red)}

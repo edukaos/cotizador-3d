@@ -217,10 +217,15 @@
       }).join('')+btn('Ir a filamento','go:stock','secondary','roll')+'</div>';
   },'Asigná cada bobina a una sola ranura de un equipo libre.');
   document.addEventListener('change',e=>{if(e.target.id==='amsDevice'){selected=Number(e.target.value);draw();}});
-  on('tray',slot=>{
-    const options=spools.filter(s=>(!s.diameter||s.diameter==='1.75')&&s.g&&!s.reserved&&(!s.machine||machine(s.machine).state==='ready'));
-    modal(esc(machine(selected).name)+' · Ranura '+slot,'<label class="field">Bobina<select id="roll">'+options.map(s=>`<option value="${s.id}" ${s.machine===selected&&s.slot===+slot?'selected':''}>${esc(rollLabel(s))} · ${esc(machine(s.machine)?.name||'Depósito')}</option>`).join('')+
-      '<option value="">Dejar vacía</option></select></label><p>Al mover una bobina se libera su ranura anterior. La que reemplaces vuelve al depósito.</p>'+feedback+btn('Asignar','saveTray:'+slot,'primary'));
+  on('tray',(slot,n)=>{
+    const target=machine(n?+n:selected);
+    if(!target||target.state!=='ready'||target.order||![1,2,3,4].includes(+slot))return toast('Revisá la disponibilidad de la impresora.');
+    selected=target.n;
+    const current=spools.find(s=>s.machine===selected&&s.slot===+slot);
+    if(current?.reserved)return toast('La bobina está reservada.');
+    const options=spools.filter(s=>(!s.diameter||s.diameter==='1.75')&&s.g&&!s.reserved&&(!s.machine||machine(s.machine)?.state==='ready'&&!machine(s.machine)?.order)).sort((a,b)=>Number(!!a.machine)-Number(!!b.machine));
+    modal(esc(machine(selected).name)+' · Ranura '+slot,'<label class="field">Bobina<select id="roll">'+options.map(s=>`<option value="${esc(s.id)}" ${s.machine===selected&&s.slot===+slot?'selected':''}>${esc(rollLabel(s))} · ${esc(s.brand||"")} ${esc(machine(s.machine)?.name||'Depósito')}</option>`).join('')+
+      '<option value="" '+(!current||!options.includes(current)?'selected':'')+'>Dejar vacía</option></select></label><p>Al mover una bobina se libera su ranura anterior. La que reemplaces vuelve al depósito.</p>'+feedback+btn('Asignar','saveTray:'+slot,'primary'));
   });
   on('saveTray',slot=>commit(()=>model.load($('#roll').value,selected,+slot),'Ranura actualizada'));
   add('placas','Combinar placas','stack','Operación',()=>{

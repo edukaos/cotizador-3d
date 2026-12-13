@@ -126,12 +126,13 @@
   });
   on('removeDevice',n=>{
     const m=p.machine(n);if(!m)return;
+    if(m.state==='service')return modal('En mantenimiento','<p>Finalizá la revisión antes de borrar la impresora.</p>'+btn('Ver revisión','inspect:'+m.n,'primary'));
     if(m.order)return modal('Pedido en curso','<p>Terminá o registrá el fallo del pedido P-'+m.order+' antes de borrar esta máquina.</p>'+btn('Ver pedido','go:cola','primary'));
     modal('Borrar '+esc(m.name),'<p>Se quitará de la flota de prueba y de sus informes activos. Las bobinas quedarán en depósito. No se envía ninguna orden a la máquina física.</p>'+
       btn('Confirmar y borrar impresora','dropDevice:'+n,'remove-button'));
   });
   on('dropDevice',n=>{
-    const m=p.machine(n);if(!m||m.order)return;
+    const m=p.machine(n);if(!m||m.order||m.state==='service')return;
     for(const s of p.spools)if(s.machine===m.n){s.machine=null;s.slot=null;}
     machines.splice(machines.indexOf(m),1);save('Impresora eliminada');
   });

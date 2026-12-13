@@ -401,3 +401,37 @@ test('Detallada conserva los controles de la ficha, sin reanudar una alerta al r
   click('close');click('density:list');
   assert.match(el('#page').innerHTML,/class="machines list"/);
 });
+
+test('ranuras interactivas de la tarjeta sin abrir la cámara y con reserva protegida',()=>{
+  const {p,click,el,T}=boot();
+  const sheet=()=>el('#sheet').innerHTML;
+  click('density:detail');
+  assert.match(el('#page').innerHTML,/inspectSlot:1:1/);
+  click('inspectSlot:1:1');
+  assert.match(sheet(),/B-07/);assert.doesNotMatch(sheet(),/machineCamera|data-action="tray:/);
+  click('inspectSlot:6:2');assert.match(sheet(),/tray:2:6/);
+  click('tray:2:6');assert.match(sheet(),/Bambu 06/);
+  const spare=p.spools.find(s=>!s.machine&&s.g&&!s.reserved);
+  el('#roll').value=spare.id;click('saveTray:2');
+  assert.equal(spare.machine,6);assert.equal(spare.slot,2);assert.equal(T.current,'panel');
+  spare.reserved=1;assert.throws(()=>p.load('',6,2));
+  click('inspectSlot:6:2');assert.doesNotMatch(sheet(),/data-action="tray:/);
+  assert.throws(()=>p.maintenance(6,true,'Reserva'));
+});
+test('mantenimiento excluye equipos de la cola y requiere confirmación al volver',()=>{
+  const storage=new Map(),{p,click,el}=boot(false,storage);
+  assert.throws(()=>p.maintenance(1,true,'Ocupada'));
+  click('density:detail');click('inspect:6');
+  assert.match(el('#sheet').innerHTML,/serviceAsk:6/);
+  click('serviceAsk:6');click('serviceSave:6:in');
+  assert.equal(p.machine(6).state,'ready');
+  el('#serviceNote').value='Revisar rodillo';click('serviceSave:6:in');
+  assert.equal(p.machine(6).state,'service');
+  assert.match(el('#page').innerHTML,/Revisar rodillo/);
+  assert.throws(()=>p.start(104,6));assert.throws(()=>p.load('',6,1));
+  assert.equal(boot(false,storage).p.machine(6).state,'service');
+  click('switch:6');assert.equal(p.machine(6).state,'service');
+  click('serviceAsk:6');click('serviceSave:6:out');
+  assert.equal(p.machine(6).state,'ready');p.start(104,6);
+  assert.throws(()=>p.maintenance(6,true,'Trabajo asignado'));
+});

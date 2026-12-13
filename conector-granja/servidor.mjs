@@ -30,8 +30,8 @@ if(demo) {
   monitor.report('m3',{gcode_state:'RUNNING',subtask_name:'Placa de muestra'});
   monitor.report('m3',{gcode_state:'FINISH',subtask_name:'Placa de muestra'});
   monitor.offline('m3');
-  monitor.report('m1',{gcode_state:'RUNNING',subtask_name:'Soporte',mc_percent:32,mc_remaining_time:47,layer_num:80,total_layer_num:250,nozzle_temper:215,bed_temper:60,nozzle_target_temper:215,bed_target_temper:60,wifi_signal:'-52dBm',cooling_fan_speed:12,ams:{ams:[{id:'0',temp:'26.5',humidity_raw:'31',tray:[{id:'0',tray_type:'PLA',tray_color:'6BA6F4FF',remain:54}]}]}});
-  monitor.report('m2',{gcode_state:'PAUSE',subtask_name:'Carcasa',mc_percent:61});
+  monitor.report('m1',{gcode_state:'RUNNING',subtask_name:'Soporte',mc_percent:32,mc_remaining_time:47,layer_num:80,total_layer_num:250,nozzle_temper:215,bed_temper:60,nozzle_target_temper:215,bed_target_temper:60,wifi_signal:'-52dBm',cooling_fan_speed:12,ams:{tray_now:0,ams:[{id:'0',temp:'26.5',humidity_raw:'31',tray:[{id:'0',tray_type:'PLA',tray_color:'6BA6F4FF',remain:54}]}]}});
+  monitor.report('m2',{gcode_state:'PAUSE',subtask_name:'Carcasa',mc_percent:61,fullSnapshot:true,previousTray:0,expectedTray:2,chamberLight:true,vt_tray:[{id:254,tray_type:'PETG',remain:32}]});
   setInterval(()=>{monitor.report('m1',{mc_percent:32});monitor.report('m2',{mc_percent:61});},20000).unref();
 } else {
   const observers=config.filter(m=>m.type==='bambuddy');

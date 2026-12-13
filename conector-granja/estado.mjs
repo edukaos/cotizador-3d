@@ -39,6 +39,22 @@ function units(raw,previous=[]){
   }
   return [...all.values()];
 }
+// La API informa índices globales. No adivinar una ranura si falta el dato.
+function trayLabel(raw){
+  const id=number(raw,254);
+  if(!Number.isInteger(id))return null;
+  if(id===254)return 'Bobina externa';
+  if(id>=128&&id<=135)return 'AMS HT '+(id-127);
+  return id<16?'AMS '+(1+Math.floor(id/4))+' · Ranura '+(id%4+1):null;
+}
+function external(raw){
+  return (Array.isArray(raw)?raw:raw?[raw]:[]).slice(0,2).flatMap(t=>{
+    if(!t||t.exists===false||t.state===9||(!t.tray_type&&t.exists!==true))return [];
+    const id=number(t.id,255);
+    const slots=units([{id:0,tray:[{...t,id:0}]}])[0].slots;
+    return slots.length?[{...slots[0],name:id===254?'Externa':id===253?'Externa 2':'Externa sin identificar'}]:[];
+  });
+}
 export class Monitor {
   constructor(file, machines, clock = Date.now) {
     this.clock = clock;
@@ -62,13 +78,13 @@ export class Monitor {
     const m=this.machines.get(id);
     if (!m?.online) return;
     m.online=false; m.state='Sin conexión'; this.event(m,m.seen); delete m.attempt;
-    for (const key of ['job','progress','eta','bed','nozzle','layer','layers','nozzleTarget','bedTarget','chamber','wifi','fan','ams','problem']) delete m[key];
+    for (const key of ['job','progress','eta','bed','nozzle','layer','layers','nozzleTarget','bedTarget','chamber','wifi','fan','ams','problem','activeTray','expectedTray','previousTray','external','chamberLight','doorOpen','wired']) delete m[key];
   }
   report(id, data) {
     const m=this.machines.get(id);
     if (!m || !data || typeof data!=='object') return;
     const fields = {mc_percent:['progress',100],mc_remaining_time:['eta',100000],nozzle_temper:['nozzle',600],bed_temper:['bed',250],bed_target_temper:['bedTarget',250],nozzle_target_temper:['nozzleTarget',600],chamber_temper:['chamber',150],coolingPercent:['fan',100],layer_num:['layer',1000000],total_layer_num:['layers',1000000]};
-    if (!['gcode_state','subtask_name','wifi_signal','cooling_fan_speed','ams',...Object.keys(fields)].some(k=>Object.hasOwn(data,k))) return;
+    if (!['gcode_state','subtask_name','wifi_signal','cooling_fan_speed','ams','vt_tray',...Object.keys(fields)].some(k=>Object.hasOwn(data,k))) return;
     const now=this.clock();
     if(m.online && now-m.seen>staleMs) this.offline(id);
     const before=m.state, previousJob=m.job, wasOnline=m.online;
@@ -90,6 +106,13 @@ export class Monitor {
       m.fan=speed==null?null:Math.round(speed*100/(speed<=15?15:255));
     }
     if(Array.isArray(data.ams?.ams))m.ams=units(data.ams.ams,data.fullSnapshot===true?[]:m.ams);
+    if(data.ams && Object.hasOwn(data.ams,'tray_now'))m.activeTray=trayLabel(data.ams.tray_now);
+    if('vt_tray' in data)m.external=external(data.vt_tray);
+    if(data.fullSnapshot===true){
+      for(const key of ['chamberLight','doorOpen','wired'])m[key]=typeof data[key]==='boolean'?data[key]:null;
+      m.expectedTray=m.state==='En pausa'?trayLabel(data.expectedTray):null;
+      m.previousTray=m.state==='En pausa'?trayLabel(data.previousTray):null;
+    }
     if(Array.isArray(data.faults)){
       const codes=data.faults.filter(s=>typeof s==='string'&&/^[a-f0-9_-]{1,32}$/i.test(s)).slice(0,16);
       if(codes.length)m.problem='HMS · '+codes.join(', ');

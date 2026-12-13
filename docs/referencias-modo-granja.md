@@ -226,3 +226,11 @@ Revisión del 12 de diciembre de 2026. Mantener Quirón como punto de entrada de
 - **070 a 075 · Pedidos.** Separar pendientes de intervención, producción, preparación de bultos y despachos. Explorar una lista consolidada de piezas para el armado de pedidos.
 - **076 · Bobinas.** Comparar inventario activo y archivado, filtros por marca y ubicación, proveedor, etiquetas, QR, mínimos y movimientos por bobina. Los porcentajes del AMS requieren conciliación antes de cambiar gramos de stock.
 - **077 a 081 · Historial, perfiles y mantenimiento.** Revisar trazabilidad por intento, perfiles del laminador y mantenimiento por horas. Excluir el gestor de archivos de esta propuesta.
+
+
+### Recorrido de Bambuddy en Video Project 2.mp4
+
+- **00:21 a 00:42 · Filamento.** En Detallada, tocar una ranura de Bambu 01 para ver identificación, lote, diámetro, peso y reservas. Usar la segunda ranura de Bambu 06 para probar una asignación con la máquina libre. El inventario simulado se guarda en el navegador o en el servidor compartido según la instalación. No acciona motores.
+- **01:16 a 01:30 · Mantenimiento.** En Diagnóstico de Bambu 06, indicar un motivo y retirar de producción. Verificar que la cola rechace esa máquina, recargar y volver desde Revisión. Solo administración y supervisión pueden hacerlo en el servidor. La demostración pública permite recorrer ambas acciones.
+- **01:40 · Diagnóstico.** La tarjeta de prueba resume datos simulados. El monitor local lee el [estado publicado por la API](https://github.com/maziggy/bambuddy/blob/main/backend/app/schemas/printer.py). Muestra la selección del AMS, bobinas externas, luz, puerta y, durante una pausa, las ranuras previa y esperada cuando se informan. Probar con una impresora real antes de operar. No modificar el stock con porcentajes de telemetría.
+- **Pendiente.** Confirmar capacidades por modelo para controles de luz, ejes, carga física, RFID y alimentación. Verificar desconexión y cambios de bobina en una impresora antes de escalar. Conservar la cámara bajo demanda. El código de Quirón es independiente y el adaptador opcional consulta Bambuddy sin modificarlo.
