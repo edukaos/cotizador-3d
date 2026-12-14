@@ -95,3 +95,9 @@ También hay que comprobar las sesiones reales de Google, las reglas desplegadas
 El propietario aprobó el boceto el 4 de diciembre de 2026 y se implementó en las pantallas reales. Ver [Diseño implementado](DISENO.md) para navegación, orden de precios, colores, cuenta/copias, carga de archivos, dependencias, compatibilidad y pruebas. [La lista original](PENDIENTES.md) conserva los pedidos del propietario y [la referencia visual](../design/README.md) conserva el boceto.
 
 La lectura de archivos usa `js/file-worker.js` y `js/file-parser.js`; `css/design.css` se carga después de los estilos anteriores. La caché pasa a v21. Después se agregó `css/aurora.css` (estilo Aurora: fondo fijo, vidrio y sombras; ver `docs/DISENO.md`) y la caché pasa a v22. No se modificó el servidor privado de Apps Script ni Firebase. Consultar el registro de Git y el despliegue antes de afirmar que una versión está publicada.
+
+## Recuperación y simplificación del guardado
+
+La página independiente `/recuperar` examina y descarga copias locales sin escribir, autenticar ni sincronizar. Ver [Recuperación segura](RECUPERACION.md) antes de intervenir ante una pérdida aparente. La copia hacia una planilla se pausa si la fuente remota tiene registros faltantes o más recientes; no se vuelven a inferir borrados por ausencia y los pedidos usan la condición de versión del servidor. Caché v34.
+
+El propietario pidió eliminar Apps Script y claves del flujo normal y evitar autorizaciones repetidas. [Simplificar el guardado](SIMPLIFICAR_GUARDADO.md) registra el alcance, la separación de fases y las condiciones de aceptación. La renovación OAuth del lado del servidor y la conexión directa a Sheets son trabajo pendiente; no afirmar que esta entrega ya las implementa. No migrar la identidad ni las fuentes durante una recuperación.
