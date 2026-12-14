@@ -2,6 +2,21 @@
 
 Requisito explícito del propietario: iniciar sesión con Google y trabajar. Ningún comprador debe instalar Apps Script, copiar claves, crear proyectos o autorizar de nuevo en cada visita.
 
+## Primera etapa implementada: cuenta sin permisos adicionales
+
+La cuenta existente ya guarda clientes, pedidos, pagos, piezas, imágenes pequeñas, costos y stock en Firestore por UID. No necesita la planilla ni un servicio OAuth nuevo para ese guardado. Se conserva el proyecto y todos los espacios/identificadores existentes.
+
+- Entrar con Google ya no abre la introducción ni el consentimiento de Drive/Calendar.
+- Guardar piezas, clientes, pagos, pedidos y confirmar diálogos ya no renueva permisos opcionales en un listener global de clics.
+- Las funciones de Drive/Calendar se activan expresamente dentro de un desplegable en Mi cuenta. Una función nunca activada no genera avisos en la pantalla principal.
+- Si un permiso concedido venció, el aviso explica que los registros de la cuenta siguen guardándose; permite reconectar expresamente o posponerlo.
+- La planilla anterior queda en una sección avanzada y la copia en archivo es adicional. Se conserva toda conexión existente.
+- No se cambia el código de persistencia, el UID, el proyecto Firebase ni la cola pendiente. No hay migración de datos.
+
+Las pruebas ejecutan el adaptador real con Auth/red simulados: entrada sin segunda autorización, guardado y recarga con la sesión recordada; acceso explícito a Drive/Calendar, comprobante y agenda, expiración del token sin interrumpir guardado, posposición y reconexión explícita.
+
+**Pendiente:** conexión a Sheets sin Apps Script, broker OAuth con renovación segura, y comprobar las sesiones reales antes de declarar cumplidos todos los criterios de aceptación. Esta etapa no promete que los originales de impresión se guarden en Firestore ni que un token opcional nunca venza.
+
 ## Orden de trabajo
 
 1. Resolver la recuperación actual con copia local y fuentes conservadas. No migrar la cuenta ni los identificadores durante el incidente.

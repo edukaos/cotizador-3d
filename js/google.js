@@ -1,7 +1,7 @@
-/* Permisos de Google para guardar en Drive y agendar en Calendar, sin script.
-   Se piden al iniciar sesión con Google (o después, desde «Mi cuenta»). El permiso de Drive es «drive.file»:
-   el cotizador solo ve los archivos que él mismo crea, nunca el resto del Drive. El de Calendar («calendar.app.created») solo maneja el calendario «Cotizador 3D» que crea la app, nunca los demás.
-   El acceso dura una hora; se renueva solo en el próximo clic (Google abre y cierra una ventanita). */
+/* Funciones opcionales de Drive y Calendar. Se activan desde Mi cuenta.
+   drive.file solo permite los archivos autorizados a la app y calendar.app.created
+   solo sus calendarios. El token dura una hora; la reconexión se ofrece mediante
+   un botón explícito, nunca al guardar pedidos o iniciar sesión. */
 (function(){
   'use strict';
   var SCOPE={drive:'https://www.googleapis.com/auth/drive.file',calendar:'https://www.googleapis.com/auth/calendar.app.created'};
