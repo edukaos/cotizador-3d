@@ -26,7 +26,8 @@ Google ya está habilitado y el dominio oficial está autorizado. La base y sus 
 - Cada registro se sincroniza por separado. Las transacciones detectan si el mismo registro cambió también desde otro dispositivo y piden elegir una versión.
 - Las modificaciones pendientes se conservan en IndexedDB y se reintentan al volver la conexión. Cerrar sesión conserva esa cola para la misma cuenta.
 - Se sincronizan costos, materiales, impresoras, piezas guardadas y miniaturas, pedidos, clientes, gastos y stock. Los borradores y archivos originales de impresión permanecen en el dispositivo; la copia JSON incluye el borrador y sus valores, sin los archivos originales.
-- Drive, Calendar y seguimiento público de pedidos siguen perteneciendo al modo Apps Script. La cuenta nueva no promete esas funciones sin su servidor.
+- La cuenta guarda automáticamente estos registros sin pedir permisos adicionales de Drive/Calendar ni una clave de Apps Script. Los permisos opcionales solo se solicitan desde su control explícito en Mi cuenta; un permiso vencido no abre OAuth al guardar un pedido.
+- Drive y Calendar pueden funcionar directamente con permisos opcionales de Google. El seguimiento público también puede publicarse desde la cuenta. La planilla anterior conserva su integración avanzada con Apps Script. Ver [Simplificar el guardado](SIMPLIFICAR_GUARDADO.md) para los límites de la renovación de permisos y la conexión directa a Sheets, aún pendientes.
 
 ## Validación antes de habilitarla a todos
 

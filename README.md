@@ -52,9 +52,13 @@ La cuenta opcional usa Firebase en **quiron3d-tienda**. Google y el dominio ofic
 
 La cuenta sincroniza los registros por usuario y conserva una cola pendiente en el dispositivo. Se comprueba la separación de datos y borradores entre cuentas; el acceso real a Firebase requiere además validar el proyecto y sus reglas. El guardado local y la integración existente no dependen de esta opción.
 
-## Guardar en tu Google (Sheet + Drive + Calendar)
+El recorrido recomendado es **Mis datos → Iniciar sesión con Google → trabajar**. Los cambios se guardan automáticamente y se sincronizan con la misma cuenta en los demás dispositivos. No se necesita instalar Apps Script, copiar claves ni elegir un archivo de PC para este guardado. Si no hay conexión, los cambios quedan pendientes en el dispositivo y el estado de cuenta lo indica.
 
-Con un script gratuito en tu cuenta de Google, la lista y los pedidos van a una **Google Sheet**, los archivos a una carpeta de **Drive** y las entregas a tu **Calendar**.
+**Drive y Calendar son opcionales**, desde **Mi cuenta → Archivos en Drive y agenda**. No se piden permisos al iniciar sesión ni se abren autorizaciones al guardar piezas, clientes, pagos o pedidos. Si vence el permiso de una función opcional, se ofrece **Reconectar** sin interrumpir el guardado de la cuenta. El token actual sigue siendo corto: la renovación segura sin interacción y la conexión directa a Sheets todavía requieren trabajo de servidor.
+
+## Planilla anterior: integración avanzada con Apps Script
+
+Esta integración se conserva para quienes ya usan una planilla. Es independiente del guardado automático de la cuenta y no forma parte del alta recomendada para usuarios nuevos. Con el script, la lista y los pedidos van a una **Google Sheet**, los archivos a una carpeta de **Drive** y las entregas a tu **Calendar**.
 
 1. Creá una **Google Sheet** nueva (por ejemplo «Cotizador 3D»).
 2. En la planilla: **Extensiones › Apps Script**.

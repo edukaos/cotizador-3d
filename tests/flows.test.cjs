@@ -430,13 +430,31 @@ test('with only the Google account, the client link is published in the account 
   }finally{await desktop.context.close();}
 });
 
-test('with the account, Drive and Calendar work directly with Google permissions and say what is missing',async()=>{
+test('Google sign-in saves to the account without a second consent or script setup and retains the session',async()=>{
+  const cloud={records:await accountRecords(withOrders(1))},device=await accountDevice(cloud,emptyDevice());let permissionRequests=0;
+  const {page,context}=device;
+  try{
+    await context.addInitScript(()=>{window.COTIZADOR_GOOGLE_CLIENT_ID='test-client.apps.googleusercontent.com';});
+    await page.route('https://accounts.google.com/gsi/client',route=>{permissionRequests++;return route.fulfill({contentType:'text/javascript',body:''});});
+    await loginDevice(page);await readyOrders(page,1);await page.waitForTimeout(1100);
+    assert.equal(await page.locator('#genDlg').isVisible(),false);
+    assert.equal(await page.locator('#gNotice').isHidden(),true);
+    assert.equal(await page.locator('#cloudDlg').isVisible(),false);
+    await add(page,'Guardado con mi cuenta');await page.waitForFunction(()=>CotizadorAccount.pending===0);
+    await expectEventually(()=>Object.values(cloud.records).some(r=>r.group==='list'&&r.value?.name==='Guardado con mi cuenta'));
+    await page.reload();await readyOrders(page,1);
+    await page.locator('#nav-prices').click();await page.getByText('Guardado con mi cuenta',{exact:true}).waitFor();
+    assert.equal(permissionRequests,0);assert.deepEqual(device.errors,[]);
+  }finally{await context.close();}
+});
+
+test('optional Drive and Calendar only request access from their controls and expired access does not interrupt account saving',async()=>{
   const remote=withOrders(2);remote.orders[1].status='Entregado';remote.clients=[{id:'cli-0',name:'Cliente 0'}];remote.orders[0].clientId='cli-0';
   const cloud={records:await accountRecords(remote)},desktop=await accountDevice(cloud,emptyDevice(),undefined,true);
-  const g={events:{},uploads:[],folders:0,calendars:[],grant:'https://www.googleapis.com/auth/drive.file'};
+  const g={events:{},uploads:[],folders:0,calendars:[],requests:0,grant:'https://www.googleapis.com/auth/drive.file'};
   try{
     await desktop.context.addInitScript(()=>{window.COTIZADOR_GOOGLE_CLIENT_ID='test-client.apps.googleusercontent.com';});
-    await desktop.context.exposeFunction('testGrant',()=>g.grant);
+    await desktop.context.exposeFunction('testGrant',()=>{g.requests++;return g.grant;});
     await desktop.page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(o){return {requestAccessToken(){window.testGrant().then(scope=>setTimeout(()=>o.callback({access_token:'tok-'+Date.now(),expires_in:3600,scope}),10));}};}}}};`}));
     await desktop.page.route('https://www.googleapis.com/**',async route=>{const r=route.request(),u=new URL(r.url());
       if(u.pathname==='/calendar/v3/calendars'&&r.method()==='POST'){const c=JSON.parse(r.postData());g.calendars.push(c);return route.fulfill({json:{id:'cal'+g.calendars.length+'@group.calendar.google.com',summary:c.summary}});}
@@ -451,13 +469,17 @@ test('with the account, Drive and Calendar work directly with Google permissions
       if(u.pathname==='/upload/drive/v3/files'){g.uploads.push(r.postDataBuffer().toString('latin1'));return route.fulfill({json:{id:'file1',webViewLink:'https://drive.google.com/file/d/file1/view'}});}
       return route.fulfill({status:404,json:{}});});
     await desktop.page.reload();await readyOrders(desktop.page,2);
-    // sin permisos: avisa qué no funciona
-    await desktop.page.locator('#gNotice').waitFor({state:'visible'});
-    assert.match(await desktop.page.locator('#gNoticeText').textContent(),/Drive.*Calendar/);
-    // da solo Drive: sigue avisando que falta Calendar
-    await desktop.page.locator('#gNoticeBtn').click();
-    await desktop.page.waitForFunction(()=>/Calendar/.test(document.getElementById('gNoticeText').textContent)&&!/Drive/.test(document.getElementById('gNoticeText').textContent));
+    // La cuenta funciona sin permisos adicionales ni avisos de funciones sin activar.
+    assert.equal(await desktop.page.locator('#gNotice').isHidden(),true);assert.equal(g.requests,0);
+    await desktop.page.locator('#openAccount').click();
+    assert.equal(await desktop.page.locator('#accountPerms').evaluate(el=>el.open),false);
+    await desktop.page.locator('#accountPerms summary').click();
+    await desktop.page.locator('#permBtn').click();
+    await desktop.page.waitForFunction(()=>CotizadorGoogle.status().connected&&CotizadorGoogle.status().drive);
+    assert.match(await desktop.page.locator('#permCal').textContent(),/✗.*Calendar/);
+    assert.equal(await desktop.page.locator('#gNotice').isHidden(),true);
     assert.equal(Object.keys(g.events).length,0);
+    await desktop.page.locator('#accountDlg [data-close]').click();
     // comprobante a Drive
     await desktop.page.locator('#nav-orders').click();await desktop.page.locator('#oq').fill('Cliente 0');
     await desktop.page.locator('#cfPay').click();await desktop.page.locator('#cp-a').fill('1000');
@@ -467,8 +489,10 @@ test('with the account, Drive and Calendar work directly with Google permissions
     await expectEventually(()=>JSON.stringify(cloud.records['orders:order-0'].value.payments).includes('drive.google.com/file/d/file1'));
     // da también Calendar: agenda solo el pedido activo y guarda el id del evento
     g.grant='https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.app.created';
-    await desktop.page.locator('#gNoticeBtn').click();
-    await desktop.page.locator('#gNotice').waitFor({state:'hidden'});
+    await desktop.page.locator('#openAccount').click();
+    await desktop.page.locator('#permBtn').click();
+    await desktop.page.waitForFunction(()=>CotizadorGoogle.status().calendar);
+    await desktop.page.locator('#accountDlg [data-close]').click();
     await expectEventually(()=>Object.keys(g.events).length===1);
     const ev=Object.values(g.events)[0];assert.equal(ev.start.date,today);assert.match(ev.summary,/Cliente 0/);
     assert.equal(g.calendars.length,1);assert.equal(g.calendars[0].summary,'Cotizador 3D');
@@ -478,6 +502,24 @@ test('with the account, Drive and Calendar work directly with Google permissions
     await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);await desktop.page.waitForTimeout(300);
     cloud.records['orders:order-0']=Object.assign({},cloud.records['orders:order-0'],{value:null,deleted:true});
     await expectEventually(()=>Object.keys(g.events).length===0);
+    // Vence el permiso opcional. Guardar, navegar y recargar no deben abrir OAuth.
+    const requests=g.requests;
+    await desktop.page.evaluate(()=>sessionStorage.setItem('quiron-cotizador-3d-google',JSON.stringify({tok:'expired',exp:Date.now()-1})));
+    await desktop.page.reload();await readyOrders(desktop.page,1);
+    await desktop.page.locator('#gNotice').waitFor({state:'visible'});
+    assert.match(await desktop.page.locator('#gNoticeText').textContent(),/no necesitan este permiso/);
+    await add(desktop.page,'Pieza sin reconectar');
+    await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
+    await expectEventually(()=>Object.values(cloud.records).some(r=>r.group==='list'&&r.value?.name==='Pieza sin reconectar'));
+    assert.equal(g.requests,requests,'ordinary saving must not trigger OAuth');
+    await desktop.page.locator('#gNoticeHide').click();
+    await desktop.page.reload();await readyOrders(desktop.page,1);
+    assert.equal(g.requests,requests);assert.equal(await desktop.page.locator('#gNotice').isHidden(),true);
+    // La reconexión sí funciona al pedirla desde Mi cuenta.
+    await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountPerms summary').click();
+    await desktop.page.locator('#permBtn').click();
+    await desktop.page.waitForFunction(()=>CotizadorGoogle.status().connected);
+    assert.equal(g.requests,requests+1);
     assert.deepEqual(desktop.errors,[]);
   }finally{await desktop.context.close();}
 });

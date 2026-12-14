@@ -101,3 +101,10 @@ La lectura de archivos usa `js/file-worker.js` y `js/file-parser.js`; `css/desig
 La página independiente `/recuperar` examina y descarga copias locales sin escribir, autenticar ni sincronizar. Ver [Recuperación segura](RECUPERACION.md) antes de intervenir ante una pérdida aparente. La copia hacia una planilla se pausa si la fuente remota tiene registros faltantes o más recientes; no se vuelven a inferir borrados por ausencia y los pedidos usan la condición de versión del servidor. Caché v34.
 
 El propietario pidió eliminar Apps Script y claves del flujo normal y evitar autorizaciones repetidas. [Simplificar el guardado](SIMPLIFICAR_GUARDADO.md) registra el alcance, la separación de fases y las condiciones de aceptación. La renovación OAuth del lado del servidor y la conexión directa a Sheets son trabajo pendiente; no afirmar que esta entrega ya las implementa. No migrar la identidad ni las fuentes durante una recuperación.
+
+
+### Primera etapa de simplificación (caché v35)
+
+El acceso de cuenta ya no abre una introducción de Drive/Calendar ni intenta renovar OAuth en clics comunes de guardar/confirmar. Las funciones opcionales y la planilla anterior están en desplegables de Mi cuenta. Los permisos nunca concedidos no muestran un aviso de funcionamiento incompleto; un permiso vencido avisa que el guardado principal continúa y se reconecta solo por un botón explícito. La copia local/archivo y las conexiones antiguas se conservan.
+
+No se cambió persistencia, proyecto, UID, Firestore ni Apps Script. Auth sigue recordando la sesión mediante Firebase. La conexión directa a Sheets y el broker de renovación siguen pendientes. No introducir de nuevo una autorización opcional como requisito para guardar los registros de la cuenta. La prueba del flujo de Google cubre esta separación, incluida expiración y reconexión voluntaria.
