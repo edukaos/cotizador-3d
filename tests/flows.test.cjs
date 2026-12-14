@@ -371,7 +371,7 @@ test('with the account open, the sheet can be connected without signing out and 
     });
     await desktop.page.reload();await readyOrders(desktop.page,1);
     await desktop.page.locator('#nav-clients').click();
-    await desktop.page.locator('#openAccount').click();await desktop.page.locator('#accountSheetBtn').click();
+    await desktop.page.locator('#openAccount').click();assert.equal(await desktop.page.locator('#accountSheet').evaluate(el=>el.open),false);await desktop.page.locator('#accountSheet summary').click();await desktop.page.locator('#accountSheetBtn').click();
     await desktop.page.locator('#c-url').fill('https://script.google.com/macros/s/sheet/exec');await desktop.page.locator('#c-key').fill('mala');await desktop.page.locator('#c-on').click();
     await desktop.page.getByText('La clave no coincide con la del script.').waitFor();
     await desktop.page.locator('#c-key').fill('clave-buena');await desktop.page.locator('#c-on').click();
