@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Revisar copias · Cotizador 3D</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="css/quiron.css">
+<link rel="stylesheet" href="css/recuperar.css">
+<script src="js/recuperar.js" defer></script>
+</head>
+<body>
+<main>
+  <p class="eyebrow">QUIRÓN 3D · RECUPERACIÓN</p>
+  <h1>Busquemos tus datos guardados</h1>
+  <p>Esta revisión lee las copias de este navegador. No inicia sesión, no sincroniza con Google y no reemplaza ni elimina datos.</p>
+  <div class="notice"><strong>Primero, conservá un resguardo.</strong> Después podremos comparar las copias y elegir qué recuperar. Estos resguardos no se importan directamente en el cotizador.</div>
+  <p class="context" id="context"></p>
+  <p class="context" id="identity"></p>
+  <div class="actions"><button id="download" type="button" disabled>Descargar resguardo de este navegador</button><button id="rescan" type="button" class="secondary">Volver a revisar</button></div>
+  <p id="status" role="status" aria-live="polite">Revisando las copias guardadas…</p>
+  <div id="warnings" class="warning" role="alert" hidden></div>
+  <section aria-labelledby="copies-title">
+    <div class="section-heading"><h2 id="copies-title">Copias encontradas</h2><button id="summary" type="button" class="secondary" disabled>Mostrar resumen para compartir</button></div>
+    <label class="search-label" for="search">Buscar un cliente o una pieza que recuerdes</label>
+    <input id="search" type="search" placeholder="Escribí un nombre" autocomplete="off">
+    <p id="filterStatus" role="status" aria-live="polite"></p>
+    <div id="copies"></div>
+    <div class="notice" id="empty" hidden>No encontramos copias examinables aquí. Esto no confirma que se hayan perdido: comprobá el navegador, su perfil y la dirección del sitio. También podemos revisar tu cuenta, la planilla o un archivo de PC.</div>
+    <label id="summaryWrap" hidden>Resumen de la revisión<textarea id="summaryText" readonly rows="8"></textarea></label>
+  </section>
+  <section class="file-section" aria-labelledby="file-title">
+    <h2 id="file-title">¿Tenés una copia en un archivo de tu PC?</h2>
+    <p>Podés elegir un archivo JSON para ver qué contiene. Solo se lee; no se restaura ni se modifica el archivo.</p>
+    <label class="file-label" for="file">Examinar archivo JSON</label><input id="file" type="file" accept=".json,application/json" multiple>
+    <p id="fileStatus" role="status" aria-live="polite"></p>
+  </section>
+  <p class="footnote">La revisión solo muestra lo guardado en este navegador y los archivos que elijas. Los datos se quedan en tu computadora. Guardá el resguardo en un lugar privado.</p>
+</main>
+</body>
+</html>

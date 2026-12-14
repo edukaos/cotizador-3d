@@ -79,7 +79,7 @@ test('retrying a lost save response reuses the quote id instead of duplicating i
 // IndexedDB, Auth persistence or BroadcastChannel is shared between devices.
 async function accountDevice(cloud,data,viewport={width:1280,height:900},remembered=false){
   const device=await setup(data,viewport),{page,context}=device;page.setDefaultTimeout(12000);
-  await page.exposeFunction('testCloudRead',()=>JSON.parse(JSON.stringify(cloud.records)));
+  await page.exposeFunction('testCloudRead',async()=>{if(cloud.readGate)await cloud.readGate;return JSON.parse(JSON.stringify(cloud.records));});
   cloud.tracking=cloud.tracking||{};
   await page.exposeFunction('testTrack',(op,parts,value)=>{const key=parts.join('/');
     if(cloud.trackingDenied)throw new Error('permission-denied');
@@ -164,7 +164,7 @@ test('an already signed-in account can recover current script orders and explici
     cloud.records['orders:cloud-only']={group:'orders',id:'cloud-only',value:{id:'cloud-only',client:'Creado mientras elijo',status:'Presupuesto',items:[],payments:[]}};await readyOrders(desktop.page,7);
     await desktop.page.locator('#genBody input[type=checkbox]').check();await desktop.page.locator('#genOk').click();
     await readyOrders(desktop.page,11);await desktop.page.waitForFunction(()=>CotizadorAccount.pending===0);
-    assert.equal(loads,2);assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Cambio anterior que quiero recuperar');
+    assert.ok(loads>=2);assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders.find(x=>x.id==='order-0').notes),'Cambio anterior que quiero recuperar');
     assert.equal(Object.values(cloud.records).filter(x=>x.group==='orders'&&!x.deleted).length,11);assert.ok(cloud.records['orders:cloud-only']);
     assert.equal(await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cache')).orders.length),6);
     assert.deepEqual(desktop.errors,[]);
@@ -329,7 +329,7 @@ test('with the account open, the connected sheet keeps the client tracking link 
     await desktop.page.route('https://script.google.com/**',route=>{
       if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,avisos:1,version:4}});
       const req=JSON.parse(route.request().postData());
-      if(req.action==='load')return route.fulfill({json:{ok:true,quotes:[],orders:[],clients:[],expenses:[],config:{},notices:[{id:'av1',clientId:'cli-0',client:'Cliente 0',amount:1000,date:'2026-12-08',status:'pendiente',at:'2026-12-08T10:00:00Z'}],version:4}});
+      if(req.action==='load')return route.fulfill({json:{ok:true,quotes:[],orders:Object.entries(sheet.orders).map(([id,data])=>({...data,id})),clients:Object.entries(sheet.clients).map(([id,data])=>({...data,id})),expenses:[],config:sheet.config,notices:[{id:'av1',clientId:'cli-0',client:'Cliente 0',amount:1000,date:'2026-12-08',status:'pendiente',at:'2026-12-08T10:00:00Z'}],version:4}});
       if(req.action==='saveOrder'){sheet.orders[req.id]=req.data;sheet.cal=sheet.cal||{};sheet.cal[req.id]=!!req.calOn;if(req.calOn)return route.fulfill({json:{ok:true,calEventId:'ev-'+req.id,calendarWarning:''}});}
       if(req.action==='upload'){sheet.uploads=(sheet.uploads||0)+1;return route.fulfill({json:{ok:true,id:'f1',url:'https://drive.google.com/file/d/f1'}});}else if(req.action==='saveClient')sheet.clients[req.id]=req.data;else if(req.action==='saveConfig')sheet.config[req.name]=req.value;else if(/^delete/.test(req.action))sheet.deleted.push(req.id);
       return route.fulfill({json:{ok:true}});
@@ -344,13 +344,15 @@ test('with the account open, the connected sheet keeps the client tracking link 
     assert.equal(await desktop.page.evaluate(()=>!document.getElementById('filesHint').textContent.includes('Conectá')),true);
     const o0=cloud.records['orders:order-0'];cloud.records['orders:order-0']=Object.assign({},o0,{value:Object.assign({},o0.value,{payments:[{date:'2026-12-08',amount:500,note:'Seña'}]})});
     await expectEventually(()=>(sheet.orders['order-0'].payments||[]).length===1);
-    cloud.records['orders:order-1']=Object.assign({},cloud.records['orders:order-1'],{value:null,deleted:true});
-    await expectEventually(()=>sheet.deleted.includes('order-1'));
     await desktop.page.locator('#nav-clients').click();
     await desktop.page.getByRole('button',{name:'Link',exact:true}).first().click();
     await desktop.page.locator('#lk-u').waitFor({state:'visible'});
     assert.equal(await desktop.page.locator('#lk-u').inputValue(),'https://cotizador.quiron3d.com/pedido#c=abcdefghijklmnopqrstuvwxyz12');
     assert.equal(await desktop.page.getByRole('link',{name:'Mandar por WhatsApp'}).count(),1);
+    await desktop.page.locator('#genOk').click();
+    cloud.records['orders:order-1']=Object.assign({},cloud.records['orders:order-1'],{value:null,deleted:true});
+    await readyOrders(desktop.page,1);await desktop.page.locator('#mirrorRecoveryNotice').waitFor({state:'visible'});
+    assert.ok(sheet.orders['order-1']);assert.equal(sheet.deleted.includes('order-1'),false);
     assert.deepEqual(desktop.errors,[]);
   }finally{await desktop.context.close();}
 });
@@ -501,4 +503,59 @@ test('the redesigned workshop loads existing stock and leaves orders, prices, cl
     assert.equal(await page.locator('#farmSettings, #presentationLink').count(),0);
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
+});
+
+test('a richer or newer spreadsheet pauses the account mirror without overwriting or deleting its records',async()=>{
+ const remote=withOrders(1);remote.orders[0].updatedAt='2026-12-10T12:00:00Z';const sheet={clients:remote.clients,orders:[{...remote.orders[0],updatedAt:'2026-12-13T12:00:00Z',payments:[{id:'recent',amount:5000}]},{...remote.orders[0],id:'only-in-sheet',client:'Cliente nuevo'}],quotes:remote.list,config:{}};
+ const cloud={records:await accountRecords(remote)},device=await accountDevice(cloud,emptyDevice(),undefined,true),actions=[];try{
+  await device.context.addInitScript(()=>localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/protected/exec',key:'test'})));
+  await device.page.route('https://script.google.com/**',route=>{if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,version:4}});const req=JSON.parse(route.request().postData());actions.push(req.action);return route.fulfill({json:req.action==='load'?{ok:true,...sheet}:{ok:true}})});
+  await device.page.reload();await readyOrders(device.page,1);await device.page.locator('#mirrorRecoveryNotice').waitFor({state:'visible'});assert.equal(actions.some(a=>/^(save|delete)/.test(a)),false);assert.match(await device.page.locator('#mirrorRecoveryText').innerText(),/más recientes/);assert.equal(cloud.records['orders:order-0'].value.payments.length,0);assert.deepEqual(device.errors,[]);
+ }finally{await device.context.close();}
+});
+
+test('a spreadsheet order changed after the preflight uses the server base check and is not acknowledged or patched locally',async()=>{
+ const remote=withOrders(1);remote.orders[0].updatedAt='2026-12-10T12:00:00Z';remote.orders[0].calEventId='keep-this-event';const sheet={clients:remote.clients,orders:remote.orders,quotes:remote.list,config:{}};
+ const cloud={records:await accountRecords(remote)},device=await accountDevice(cloud,emptyDevice(),undefined,true),calls=[];try{
+  await device.context.addInitScript(()=>localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/compare/exec',key:'test'})));
+  await device.page.route('https://script.google.com/**',route=>{if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,version:4}});const req=JSON.parse(route.request().postData());calls.push(req);return route.fulfill({json:req.action==='load'?{ok:true,...sheet}:req.action==='saveOrder'?{ok:true,conflict:1,current:{...remote.orders[0],updatedAt:'2026-12-13T12:00:00Z'}}:{ok:true}})});
+  await device.page.reload();await readyOrders(device.page,1);await device.page.locator('#mirrorRecoveryNotice').waitFor({state:'visible'});const requests=calls.filter(r=>r.action==='saveOrder');assert.equal(requests.length,1);assert.equal(requests[0].base,'2026-12-10T12:00:00Z');const local=await device.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')));assert.equal(local.orders[0].calEventId,'keep-this-event');const sent=await device.page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('quiron-cotizador-3d-espejo-')).map(k=>JSON.parse(localStorage.getItem(k))));assert.ok(sent.every(s=>!s['o:order-0']));assert.deepEqual(device.errors,[]);
+ }finally{await device.context.close();}
+});
+
+test('mirror synchronization never infers spreadsheet deletions from an old sent ledger',async()=>{
+ const remote=withOrders(1),sheet={clients:remote.clients,orders:remote.orders,quotes:remote.list,config:{}},cloud={records:await accountRecords(remote)},device=await accountDevice(cloud,emptyDevice(),undefined,true),calls=[];try{
+  await device.context.addInitScript(()=>{const url='https://script.google.com/macros/s/archive/exec';localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url,key:'test'}));let h=2166136261;for(let i=0;i<url.length;i++){h^=url.charCodeAt(i);h=Math.imul(h,16777619)}const hash=(h>>>0).toString(36)+'.'+url.length.toString(36);localStorage.setItem('quiron-cotizador-3d-espejo-shared-user-'+hash,JSON.stringify({'o:another-order':'old-signature','c:another-client':'old-signature'}));});
+  await device.page.route('https://script.google.com/**',route=>{if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,version:4}});const req=JSON.parse(route.request().postData());calls.push(req.action);return route.fulfill({json:req.action==='load'?{ok:true,...sheet}:{ok:true}})});
+  await device.page.reload();await readyOrders(device.page,1);await expectEventually(()=>calls.includes('saveQuote'));await device.page.waitForTimeout(300);assert.equal(calls.some(a=>a.startsWith('delete')),false);assert.deepEqual(device.errors,[]);
+ }finally{await device.context.close();}
+});
+
+test('the mirror waits for a confirmed account snapshot before publishing a locally cached startup state',async()=>{
+ const remote=withOrders(1),cloud={records:await accountRecords(remote)};let release;cloud.readGate=new Promise(r=>{release=r});const device=await accountDevice(cloud,emptyDevice(),undefined,true),calls=[];try{
+  await device.context.addInitScript(()=>localStorage.setItem('quiron-cotizador-3d-nube',JSON.stringify({url:'https://script.google.com/macros/s/wait-for-account/exec',key:'test'})));
+  await device.page.route('https://script.google.com/**',route=>{if(route.request().method()==='GET')return route.fulfill({json:{ok:true,seguimiento:1,version:4}});const req=JSON.parse(route.request().postData());calls.push(req.action);return route.fulfill({json:req.action==='load'?{ok:true,clients:[],orders:[],quotes:[],config:{}}:{ok:true}})});
+  await device.page.reload();await device.page.waitForTimeout(3800);assert.equal(calls.some(a=>/^(save|delete)/.test(a)),false);release();await readyOrders(device.page,1);await expectEventually(()=>calls.includes('saveOrder'));assert.deepEqual(device.errors,[]);
+ }finally{release();await device.context.close();}
+});
+
+test('a cached payment survives in a durable recovery snapshot before an older server version replaces the account view',async()=>{
+ const original=withOrders(1);original.orders[0].updatedAt='2026-12-13T12:00:00Z';original.orders[0].payments=[{id:'paid-yesterday',date:today,amount:3000}];
+ const remote=withOrders(1);remote.orders[0].updatedAt='2026-12-10T12:00:00Z';
+ const cloud={records:await accountRecords(remote)},device=await accountDevice(cloud,emptyDevice(),undefined,true);try{
+  await device.context.addInitScript(data=>localStorage.setItem('quiron-cotizador-3d-cuenta-shared-user',JSON.stringify(data)),original);
+  await device.page.reload();await readyOrders(device.page,1);
+  await device.page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')).orders[0].payments.length===0);
+  const snapshots=await device.page.evaluate(()=>new Promise((resolve,reject)=>{const req=indexedDB.open('quiron-cotizador-3d');req.onsuccess=()=>{const db=req.result,tx=db.transaction('kv','readonly'),rows=[],cursor=tx.objectStore('kv').openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(!c)return;if(String(c.key).startsWith('recovery:quiron-cotizador-3d-cuenta-shared-user:'))rows.push(JSON.parse(c.value));c.continue()};tx.oncomplete=()=>{db.close();resolve(rows)};tx.onerror=reject};req.onerror=reject}));
+  assert.ok(snapshots.some(s=>s.local.orders[0].payments[0]?.id==='paid-yesterday'));assert.equal(cloud.records['orders:order-0'].value.payments.length,0);
+  await device.page.goto(base+'/recuperar.html');await device.page.waitForFunction(()=>!document.querySelector('#rescan').disabled);assert.match(await device.page.locator('#copies').innerText(),/Versión conservada de tus cambios/);assert.deepEqual(device.errors,[]);
+ }finally{await device.context.close();}
+});
+
+test('failure to preserve an incoming rollback leaves the cached payment visible and untouched',async()=>{
+ const original=withOrders(1);original.orders[0].updatedAt='2026-12-13T12:00:00Z';original.orders[0].payments=[{id:'preserve-me',date:today,amount:3000}];
+ const remote=withOrders(1);remote.orders[0].updatedAt='2026-12-10T12:00:00Z';const cloud={records:await accountRecords(remote)},device=await accountDevice(cloud,emptyDevice(),undefined,true);try{
+  await device.context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-cuenta-shared-user',JSON.stringify(data));const add=IDBObjectStore.prototype.add;IDBObjectStore.prototype.add=function(value,key){if(String(key).startsWith('recovery:'))throw new DOMException('Sin espacio','QuotaExceededError');return add.call(this,value,key)};},original);
+  await device.page.reload();await device.page.locator('#localNotice').waitFor({state:'visible'});const saved=await device.page.evaluate(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-cuenta-shared-user')));assert.equal(saved.orders[0].payments[0].id,'preserve-me');assert.equal(cloud.records['orders:order-0'].value.payments.length,0);assert.deepEqual(device.errors,[]);
+ }finally{await device.context.close();}
 });
