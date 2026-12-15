@@ -1,0 +1,178 @@
+/* PROPUESTA DE REDISEÑO (solo vista previa, 15/12/2026).
+   Se activa con ?estilo=grafito | pizarra | cuaderno  (y ?estilo=actual para volver).
+   Sin parámetro la app queda exactamente igual. Ver js/propuesta-rediseno.js. */
+
+@font-face{font-family:"Figtree P";font-style:normal;font-weight:300 900;font-display:swap;src:url(../../fonts/propuesta/figtree-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Manrope P";font-style:normal;font-weight:200 800;font-display:swap;src:url(../../fonts/propuesta/manrope-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito P";font-style:normal;font-weight:200 1000;font-display:swap;src:url(../../fonts/propuesta/nunito-latin-wght-normal.woff2) format("woff2")}
+
+/* ================= Paletas ================= */
+/* Grafito: gris carbón neutro, un solo acento ámbar */
+html:root[data-estilo=grafito]{
+ --p-font:"Figtree P";--p-radius:16px;--p-radius-sm:10px;
+ --bg:#E6E6E3;--card:#F2F2EF;--field:#F8F8F6;--line:#D5D4CF;--fieldline:#BEBDB7;
+ --ink:#1D1E21;--ink2:#3A3C40;--muted:#66686D;--accent:#E3A72F;--accentInk:#8A5A06;--p-on-accent:#241A06;
+ --panel:#25272B;--panelInk:#F2F2EF;--panelMuted:#B4B3AE;--panelLine:#3A3C41;--bar:#3A3C41;--viewer:#E0DFDB;
+ --p-shadow:0 1px 2px rgba(20,20,20,.05),0 6px 18px -8px rgba(20,20,20,.12);
+}
+html:root[data-estilo=grafito][data-modo=oscuro]{
+ --bg:#141517;--card:#1D1F22;--field:#18191C;--line:#2D2F33;--fieldline:#3E4045;
+ --ink:#ECEBE7;--ink2:#CBCAC5;--muted:#9B9B96;--accent:#E8B14A;--accentInk:#F0C46A;--p-on-accent:#241A06;
+ --panel:#24262A;--panelInk:#ECEBE7;--panelMuted:#A3A39E;--panelLine:#34363B;--bar:#34363B;--viewer:#111214;
+ --p-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 26px -12px rgba(0,0,0,.6);
+}
+/* Pizarra: gris azulado frío, acento verde agua */
+html:root[data-estilo=pizarra]{
+ --p-font:"Manrope P";--p-radius:14px;--p-radius-sm:9px;
+ --bg:#E2E6EA;--card:#EDF0F3;--field:#F5F7F9;--line:#CCD3DA;--fieldline:#B3BCC6;
+ --ink:#17212B;--ink2:#334250;--muted:#5B6976;--accent:#3E8E7E;--accentInk:#2A6B5E;--p-on-accent:#F5FBF9;
+ --panel:#1E2933;--panelInk:#EDF0F3;--panelMuted:#A9B6C2;--panelLine:#33414E;--bar:#33414E;--viewer:#DCE1E6;
+ --p-shadow:0 1px 2px rgba(20,30,40,.05),0 6px 18px -8px rgba(20,30,40,.14);
+}
+html:root[data-estilo=pizarra][data-modo=oscuro]{
+ --bg:#11161B;--card:#192028;--field:#151B21;--line:#28313B;--fieldline:#3A4552;
+ --ink:#E5EAEF;--ink2:#C3CCD5;--muted:#93A1AE;--accent:#6CC3AE;--accentInk:#8FD6C4;--p-on-accent:#0D2420;
+ --panel:#1E2731;--panelInk:#E5EAEF;--panelMuted:#9DAAB7;--panelLine:#2F3A46;--bar:#2F3A46;--viewer:#0E1317;
+ --p-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 26px -12px rgba(0,0,0,.6);
+}
+/* Cuaderno: papel cálido y tierra, acento terracota, todo más redondeado */
+html:root[data-estilo=cuaderno]{
+ --p-font:"Nunito P";--p-radius:22px;--p-radius-sm:14px;
+ --bg:#E9E5DE;--card:#F3F0EA;--field:#F9F7F3;--line:#D8D1C5;--fieldline:#C2B9AA;
+ --ink:#2A241E;--ink2:#463D34;--muted:#73675A;--accent:#D9774B;--accentInk:#A4532D;--p-on-accent:#FFF8F3;
+ --panel:#322A22;--panelInk:#F3F0EA;--panelMuted:#BDB1A2;--panelLine:#4A4036;--bar:#4A4036;--viewer:#E2DDD4;
+ --p-shadow:0 1px 2px rgba(60,40,20,.05),0 8px 22px -10px rgba(60,40,20,.16);
+}
+html:root[data-estilo=cuaderno][data-modo=oscuro]{
+ --bg:#191714;--card:#221F1B;--field:#1D1A17;--line:#332F29;--fieldline:#4A443C;
+ --ink:#EEE8DF;--ink2:#D2C9BC;--muted:#A69B8D;--accent:#E38B5F;--accentInk:#F0A47E;--p-on-accent:#2A140A;
+ --panel:#2A2622;--panelInk:#EEE8DF;--panelMuted:#ADA294;--panelLine:#3B3630;--bar:#3B3630;--viewer:#131210;
+ --p-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 26px -12px rgba(0,0,0,.6);
+}
+
+/* Estados y colores de clientes: apagados, sin rosas ni magentas */
+html:root[data-estilo]{
+ --st-presupuesto:#8A8C90;--st-confirmado:#4F79A8;--st-produccion:#C98A1E;--st-listo:#2F8A5C;--st-entregado:#9A9C9F;--st-cancelado:#B0493E;
+ --positive-bg:#E2EEE5;--positive-ink:#2A6B44;--negative-bg:#F4E3DE;--negative-ink:#A2402F;--ok:#2F8A5C;--danger:#B0493E;
+ --client-0:#3E5675;--client-soft-0:#D9E1EC;--client-1:#3F6A4C;--client-soft-1:#DAE7DD;--client-2:#7A5C22;--client-soft-2:#ECE3CF;
+ --client-3:#2F6663;--client-soft-3:#D6E7E5;--client-4:#80513A;--client-soft-4:#EEDDD3;
+ --glass:var(--card);--glassEdge:var(--line);--glassShadow:var(--p-shadow);--e-glass:var(--card);--e-edge:var(--line);
+ --e-shadow:var(--p-shadow);--e-shadow-hi:var(--p-shadow);--design-shadow:var(--p-shadow);
+}
+html:root[data-estilo][data-modo=oscuro]{
+ --st-presupuesto:#8E9094;--st-confirmado:#7FA3CC;--st-produccion:#E0A845;--st-listo:#5DBA88;--st-entregado:#75777B;--st-cancelado:#D27467;
+ --positive-bg:#1C2E23;--positive-ink:#8FD3A9;--negative-bg:#33221E;--negative-ink:#EBA191;--ok:#5DBA88;--danger:#D27467;
+ --client-0:#B7C7DD;--client-soft-0:#29323E;--client-1:#B3D1BC;--client-soft-1:#26332A;--client-2:#E0C993;--client-soft-2:#383122;
+ --client-3:#A6D3CF;--client-soft-3:#21343A;--client-4:#E2BBA6;--client-soft-4:#3A2C25;
+}
+
+/* Letra única para textos y números (pisa Poppins + IBM Plex Mono) */
+html:root[data-estilo]{--mono:var(--p-font),system-ui,sans-serif;--sans:var(--p-font),system-ui,sans-serif}
+
+/* ================= Base: plano, con aire, sin vidrio ni manchas ================= */
+html[data-estilo] body{background:var(--bg);font-family:var(--sans);font-feature-settings:"tnum" 1,"lnum" 1;font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--ink)}
+html[data-estilo] body::before{display:none}
+html[data-estilo] .wrap{gap:28px;padding-top:32px}
+html[data-estilo] h1{font-weight:750;letter-spacing:-.02em}
+html[data-estilo] .eyebrow{letter-spacing:.12em;font-weight:700;font-size:12px}
+html[data-estilo] .card,html[data-estilo] .ocard,html[data-estilo] .list,html[data-estilo] #view-prices,
+html[data-estilo] .month-debts,html[data-estilo] .tops>.dsec,html[data-estilo] .appnav,html[data-estilo] .stat,
+html[data-estilo] #stats .stat:not(:first-child),html[data-estilo] #mStats .stat{
+ background:var(--card);border:1px solid var(--line);box-shadow:var(--p-shadow);
+ -webkit-backdrop-filter:none;backdrop-filter:none;border-radius:var(--p-radius)}
+html[data-estilo] .list{padding:30px}
+html[data-estilo] .lh h2{font-size:30px;font-weight:750;letter-spacing:-.025em}
+html[data-estilo] .hint{color:var(--muted)}
+html[data-estilo] .card h2,html[data-estilo] .card h3{font-weight:700;font-size:18px}
+
+/* Navegación: solapas con subrayado de acento en vez de bloque */
+html[data-estilo] .appnav{padding:6px;gap:4px}
+html[data-estilo] .appnav button{font-weight:600;color:var(--muted);border-radius:calc(var(--p-radius) - 6px)}
+html[data-estilo] .appnav button:hover{color:var(--ink);background:var(--field)}
+html[data-estilo] .appnav button[aria-selected=true]{background:var(--field);color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent),0 0 0 1px var(--line)}
+html[data-estilo] .appnav button[aria-selected=true] .navcount{background:var(--accent);color:var(--p-on-accent)}
+html[data-estilo] .navcount{background:var(--line);color:var(--ink2);border-radius:99px;padding:1px 7px;font-weight:700}
+
+/* Botones y campos */
+html[data-estilo] .btn{border-radius:var(--p-radius-sm);font-weight:650}
+html[data-estilo] .btn:not(.primary){background:transparent;border:1px solid var(--fieldline);color:var(--ink);box-shadow:none}
+html[data-estilo] .btn:not(.primary):hover{background:var(--field)}
+html[data-estilo] .btn.primary,html[data-estilo] .res .btn.primary,html[data-estilo] .mbar .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--p-on-accent);box-shadow:none}
+html[data-estilo] .box,html[data-estilo] .sel,html[data-estilo] .search,html[data-estilo] .ta{background:var(--field);border-color:var(--line);border-radius:var(--p-radius-sm)}
+html[data-estilo] .box:focus-within,html[data-estilo] .sel:focus-visible,html[data-estilo] .ta:focus-visible,html[data-estilo] .search:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent);outline:0}
+html[data-estilo] .seg,html[data-estilo] .filters{background:var(--field)}
+
+/* Panel de precio */
+html[data-estilo] .res{background:var(--panel);border:1px solid var(--panelLine);box-shadow:var(--p-shadow);border-radius:var(--p-radius)}
+html[data-estilo] .res .big{font-weight:800;letter-spacing:-.03em}
+
+/* Indicadores */
+html[data-estilo] .stat{padding:18px 20px}
+html[data-estilo] .stat .hint{font-size:13px;font-weight:600;letter-spacing:.01em}
+html[data-estilo] .stat .v{font-family:var(--sans);font-weight:750;letter-spacing:-.02em;font-size:26px}
+html[data-estilo] #stats .stat:first-child{background:color-mix(in srgb,var(--negative-ink) 9%,var(--card));border-color:color-mix(in srgb,var(--negative-ink) 25%,var(--line))}
+
+/* ================= Tarjeta de pedido ================= */
+html[data-estilo] .ogrid{gap:20px}
+html[data-estilo] .ocard{--st:var(--st-presupuesto);position:relative;padding:22px 22px 18px 26px;gap:16px;overflow:hidden;transition:box-shadow .2s,border-color .2s}
+html[data-estilo] .ocard:hover{transform:none;border-color:var(--fieldline)}
+html[data-estilo] .ocard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--st)}
+html[data-estilo] .ocard[data-status="Confirmado"]{--st:var(--st-confirmado)}
+html[data-estilo] .ocard[data-status="En producción"]{--st:var(--st-produccion)}
+html[data-estilo] .ocard[data-status="Listo"]{--st:var(--st-listo)}
+html[data-estilo] .ocard[data-status="Entregado"]{--st:var(--st-entregado)}
+html[data-estilo] .ocard[data-status="Cancelado"]{--st:var(--st-cancelado)}
+html[data-estilo] .ocard .top{align-items:center;gap:12px;flex-wrap:nowrap}
+html[data-estilo] .ocard .top>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+html[data-estilo] .ocard .top>div>.cl{flex:1 1 0;min-width:0}
+html[data-estilo] .ocard .top>div>.meta{flex-basis:100%;margin-left:52px;margin-top:-10px}
+html[data-estilo] .ocard .cl.client-identity,html[data-estilo] .crow .cn.client-identity{background:none;color:var(--ink);padding:0;min-height:0;font:750 18px/1.25 var(--sans);letter-spacing:-.01em}
+html[data-estilo] .ocard .cl.client-identity:hover{text-decoration:underline;text-underline-offset:3px}
+html[data-estilo] .ocard .top>.sel{appearance:none;-webkit-appearance:none;min-height:34px;height:34px;padding:0 28px 0 12px;border-radius:99px;font-weight:700;font-size:13px;
+ border:1px solid color-mix(in srgb,var(--st) 45%,transparent);background:color-mix(in srgb,var(--st) 16%,var(--card)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;color:var(--ink)}
+html[data-estilo] .ocard .due{font-size:14px;font-weight:650;color:var(--ink2);background:var(--field);border-radius:var(--p-radius-sm);padding:8px 12px;align-self:flex-start}
+html[data-estilo] .ocard .due.late{color:var(--danger);background:color-mix(in srgb,var(--danger) 11%,var(--card))}
+html[data-estilo] .ocard .due.soon{color:var(--accentInk);background:color-mix(in srgb,var(--accent) 15%,var(--card))}
+html[data-estilo] .ocard ul{gap:12px;font-size:15px}
+html[data-estilo] .ocard li .mono{font-weight:650}
+html[data-estilo] .ocard .pu{font-size:13px;color:var(--muted);margin-top:2px}
+html[data-estilo] .ocard .money{position:relative;border-top:0;padding-top:20px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--muted);text-transform:uppercase}
+html[data-estilo] .ocard .money::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;border-radius:99px;
+ background:linear-gradient(90deg,var(--ok) 0 var(--pago,0%),var(--line) var(--pago,0%) 100%)}
+html[data-estilo] .ocard .money b{font-family:var(--sans);font-size:20px;font-weight:750;letter-spacing:-.015em;text-transform:none;margin-top:2px}
+html[data-estilo] .ocard .money .has-balance b{color:var(--negative-ink)}
+html[data-estilo] .ocard .acts{padding-top:14px;border-top:1px solid var(--line)}
+html[data-estilo] .ocard .acts .ib{border-radius:var(--p-radius-sm);color:var(--muted)}
+html[data-estilo] .ocard .acts .ib:hover{background:var(--field);color:var(--ink)}
+
+/* Avatar con iniciales (lo agrega js/propuesta-rediseno.js) */
+html[data-estilo] .p-av{flex:none;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;
+ background:var(--client-soft,var(--field));color:var(--client-ink,var(--ink2));font:800 14px/1 var(--sans);letter-spacing:.02em}
+html[data-estilo=cuaderno] .p-av{border-radius:14px}
+html[data-estilo=pizarra] .p-av{border-radius:11px}
+
+/* ================= Tarjeta de cliente ================= */
+html[data-estilo] #view-clients .clist{gap:20px}
+html[data-estilo] #view-clients .crow{background:var(--card);border:1px solid var(--line);box-shadow:var(--p-shadow);border-radius:var(--p-radius);padding:24px;gap:18px}
+html[data-estilo] .crow .p-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+html[data-estilo] .crow .p-head .p-av{width:48px;height:48px;font-size:16px}
+html[data-estilo] #view-clients .crow .cn{margin:0;font-size:19px}
+html[data-estilo] #view-clients .crow .cm{font-size:14px;color:var(--muted);line-height:1.65}
+html[data-estilo] .client-balance{display:inline-block;font:700 14px var(--sans);margin-top:14px;padding:6px 12px;border-radius:99px;background:var(--field);color:var(--muted)}
+html[data-estilo] .client-balance.has-balance{background:color-mix(in srgb,var(--negative-ink) 12%,var(--card));color:var(--negative-ink)}
+html[data-estilo] #view-clients .crow .ca{padding-top:14px;border-top:1px solid var(--line);width:100%}
+html[data-estilo] .ib.del,html[data-estilo] .ib[class*=del]{color:var(--muted)}
+
+/* Cuaderno: un toque más blando */
+html[data-estilo=cuaderno] .ocard::before{width:6px}
+html[data-estilo=cuaderno] h1,html[data-estilo=cuaderno] .lh h2{font-weight:800}
+/* Pizarra: títulos más compactos */
+html[data-estilo=pizarra] .lh h2{letter-spacing:-.035em}
+
+/* Selector flotante de la vista previa */
+.p-pick{position:fixed;right:14px;bottom:14px;z-index:9999;display:flex;gap:6px;align-items:center;padding:8px 10px;border-radius:14px;
+ background:var(--panel,#222);color:var(--panelInk,#fff);font:600 13px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.p-pick select{font:inherit;padding:4px 6px;border-radius:8px}
+@media(max-width:700px){.p-pick{left:8px;right:8px;bottom:8px;justify-content:center;flex-wrap:wrap}}
+@media(max-width:700px){html[data-estilo] .list{padding:20px 16px}html[data-estilo] .ocard{padding:18px 16px 16px 20px}}
+html[data-estilo] .bkwarn{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--ink)}

@@ -400,6 +400,8 @@ dialog.sheet{border-radius:24px 0 0 24px}
 <link rel="stylesheet" href="css/design.css">
 <link rel="stylesheet" href="css/aurora.css">
 <link rel="stylesheet" href="css/taller.css">
+<!-- Propuesta de rediseño (solo vista previa): ?estilo=grafito|pizarra|cuaderno, ?estilo=actual vuelve. Sin parámetro no hace nada. -->
+<script>(function(){try{var k="quiron-cotizador-propuesta",m=/[?&]estilo=([a-z]+)/.exec(location.search),v=m?m[1]:localStorage.getItem(k);if(m){if(/^(grafito|pizarra|cuaderno)$/.test(v))localStorage.setItem(k,v);else localStorage.removeItem(k);}if(/^(grafito|pizarra|cuaderno)$/.test(v||"")){document.documentElement.setAttribute("data-estilo",v);document.write('<link rel="stylesheet" href="css/propuesta/rediseno.css"><script src="js/propuesta-rediseno.js"><\/script>');}}catch(e){}})();</script>
 </head>
 <body>
 <div id="bootStatus" class="boot-status" role="status" hidden>Preparando tus datos…</div>
@@ -2127,7 +2129,7 @@ function renderOrders(){
           function(){if(context!==workspaceEpoch)return;state.orders=prev;renderOrders();toast('No se pudo eliminar en tu Google.');});});};
       right.appendChild(eb);right.appendChild(repeat);right.appendChild(db_);
     }
-    g.appendChild(el('article',{class:'ocard','aria-label':'Pedido de '+o.client},[
+    g.appendChild(el('article',{class:'ocard','aria-label':'Pedido de '+o.client,'data-status':o.status||'Presupuesto',style:'--pago:'+(t.total>0?Math.max(0,Math.min(100,Math.round(t.paid/t.total*100))):0)+'%'},[
       el('div',{class:'top'},[el('div',null,[cl,o.contact?el('div',{class:'meta',text:o.contact}):null]),st]),
       el('div',{class:'due'+(active&&dl!=null?(dl<0?' late':dl<=2?' soon':''):'')},[dueTxt,o.calEventId&&gas&&!o.calendarPending?el('span',{class:'cal',text:'· en tu Calendar'}):null]),
       o.calendarPending&&gas?el('div',{class:'warn',text:o.calendarPending}):null,
