@@ -660,6 +660,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
         <button type="button" class="btn sm" id="mCsv" title="Descargar el mes en una planilla (CSV)">Descargar</button>
       </div>
     </div>
+    <div class="order-focus" id="mFeeFix" hidden><span id="mFeeFixText"></span><button type="button" class="btn sm" id="mFeeFixBtn">Aplicar a todos</button></div>
     <div class="stats" id="mStats"></div>
     <div class="mviz" id="mViz" hidden>
       <section class="mviz-card" aria-labelledby="pie-title"><h3 class="lbl" id="pie-title">A dónde va la plata</h3><p class="hint">Cómo se reparte lo que vendiste este mes.</p><div id="mPie"></div></section>
@@ -2977,6 +2978,9 @@ function renderMonth(){
   if(!state.month)state.month=monthKey(new Date());
   var mk=state.month,p=mk.split('-');
   var ml=new Date(+p[0],+p[1]-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});$('mLabel').textContent=ml.charAt(0).toUpperCase()+ml.slice(1);
+  // Si hay pedidos con otra comisión que la de Mi taller (y no puesta a mano), se ofrece igualarlos desde acá.
+  var feeV=Math.min(90,num(state.t.feePct)),feeOff=state.orders.filter(function(o){return !o.feeManual&&Math.min(90,num(o.feePct))!==feeV;}).length;
+  $('mFeeFix').hidden=!(feeOff&&canWrite);$('mFeeFixText').textContent=feeOff?(feeOff===1?'1 pedido tiene':feeOff+' pedidos tienen')+' otra comisión de cobro que la de Mi taller ('+num(feeV)+'%).':'';
   var M=monthNums(mk),os=M.os,sales=M.sales,cost=M.cost,labor=M.labor,fees=M.fees,units=M.units,cobr=M.cobr,hours=M.hours,saldo=M.saldo,gastos=M.gastos,gain=M.gain;
   var pieces=Object.create(null),cls=Object.create(null);
   os.forEach(function(o){var t=oTotals(o);
@@ -3025,6 +3029,7 @@ function renderMonth(){
     .forEach(function(r){tc.appendChild(el('li',null,[el('span',{class:'client-identity '+clientColor(r[0]),text:r[0]}),el('span',{class:'mono',text:money(r[1])})]));});
   if(!tc.children.length)tc.appendChild(el('li',null,[el('span',{class:'hint',text:'Sin ventas este mes'})]));
 }
+$('mFeeFixBtn').onclick=function(){offerFeeForOrders();};
 function showMonthDebt(name){state.orderMonth=state.month;state.statFilter='unpaid';state.oquery=name||'';$('oq').value=state.oquery;setView('orders');setFilter('all',true);}
 $('monthUnpaid').onclick=function(){showMonthDebt();};
 $('clearOrderFocus').onclick=function(){setFilter('all');};
@@ -3144,7 +3149,7 @@ function buildTaller(){
     T_FIELDS[gid].forEach(function(d){
       var i=el('input',{id:'t-'+d[0],type:'number',step:'any',min:'0',inputmode:'decimal'});
       i.addEventListener('input',function(){state.t[d[0]]=i.value;onTallerChange();});
-      if(d[0]==='feePct')i.addEventListener('change',function(){offerFeeForOrders();});
+      if(d[0]==='feePct'){i.addEventListener('change',function(){offerFeeForOrders();});i.addEventListener('blur',function(){offerFeeForOrders();});}
       g.appendChild(el('div',{class:'f'},[el('label',{for:'t-'+d[0],text:d[1]}),el('div',{class:'box'},[i,el('span',{text:d[2]})])]));
     });
   });

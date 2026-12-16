@@ -85,3 +85,16 @@ test('changing the workshop fee offers to apply it to every order except manual 
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test('the summary offers to fix orders whose fee differs from the workshop even without retyping it',async()=>{
+ const data=fixture();data.t.feePct='0';
+ data.orders=[{id:'a1',client:'Ana',due:today,status:'Entregado',deliveredAt:today,feePct:8,items:[{name:'Soporte',qty:1,priceUnit:10000,costUnit:4000}],payments:[]}];
+ const{context,page,errors}=await setup(data);try{
+  await page.locator('#nav-summary').click();assert.equal(await stat(page,'Comisiones'),money(800));
+  await page.locator('#mFeeFix').waitFor({state:'visible'});assert.match(await page.locator('#mFeeFixText').innerText(),/1 pedido tiene otra comisión/);
+  await page.locator('#mFeeFixBtn').click();await page.locator('#genDlg').waitFor({state:'visible'});await page.locator('#genOk').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('quiron-cotizador-3d-v3')).orders[0].feePct===0);
+  await page.waitForFunction(()=>document.getElementById('mFeeFix').hidden);assert.equal(await stat(page,'Comisiones'),money(0));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
