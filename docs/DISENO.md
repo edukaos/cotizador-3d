@@ -62,3 +62,7 @@ Reemplaza a Aurora (se borró `css/aurora.css`). Edu lo eligió entre tres propu
 - `js/grafito.js` solo agrega presentación: íconos de trazo (estilo Lucide, ISC) en solapas, títulos, botones, indicadores, estado y entrega del pedido, contacto del cliente; avatar con iniciales; leyenda de cuánto se cobró. No cambia datos ni acciones.
 - `index.html` agrega `data-status` y `--pago` a cada tarjeta de pedido (borde por estado y barra de cobro).
 - Caché v37.
+- **Resumen:** variación ▲▼ contra el mes anterior en cada indicador (en costos, subir cuenta como peor), torta «A dónde va la plata» y barras «Quién compró más» (reemplaza la lista de mejores clientes, que queda oculta).
+- **Páginas enteras:** Mis datos, guardado, conexión con Google, configuración inicial, catálogo y resumen para el cliente son `dialog.page` a pantalla completa; el botón que cerraba pasa a ser «Volver».
+- **Logo del taller:** `state.t.bizLogo` (data URL, máx. 320×160 y ~45 KB). Cabecera, imágenes para el cliente (`headLogo`) y link de seguimiento (`logo` en los datos públicos, validado en `js/pedido.js`). Sin logo: iniciales; con el nombre por defecto (Quirón 3D): logo de Quirón. La planilla con script no envía el logo al link (Codigo.gs no cambia).
+- **Campanita:** `bellAlerts()` arma alertas de solo lectura (atrasos, entregas de hoy/mañana, listos, filamento bajo, saldos de entregados, presupuestos vencidos, avisos de pago). «Ya lo vi» se guarda en el navegador por alerta y firma; vuelve si cambia. Los avisos de pago salen de `#notices` y pasan a la campanita.

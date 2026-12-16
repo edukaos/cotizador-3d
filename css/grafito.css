@@ -259,3 +259,32 @@ html[data-estilo] .stock-amount{font-family:var(--display)}
 .biz-logo-field .btn input{position:absolute;width:1px;height:1px;opacity:0}
 .biz-logo-field label.btn{position:relative;cursor:pointer}
 header div:has(> .biz-head:not(.is-default))>.brandrow{display:none}
+
+/* ================= Campanita de alertas ================= */
+.bell-wrap{position:relative}
+.btn.bell{position:relative;min-width:46px;padding-inline:12px}
+.btn.bell.has svg{color:var(--accentInk)}
+html[data-modo=oscuro] .btn.bell.has svg{color:var(--accent)}
+.bell-n{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font:800 11.5px/20px var(--sans);text-align:center;box-shadow:0 0 0 2px var(--bg)}
+.bell-panel{position:absolute;right:0;top:calc(100% + 10px);z-index:60;width:min(420px,calc(100vw - 24px));max-height:min(70vh,620px);overflow:auto;padding:8px;border-radius:var(--p-radius,16px);
+ background:var(--card);border:1px solid var(--line);box-shadow:0 24px 60px -12px rgba(0,0,0,.35);text-align:left}
+.bell-hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 8px;font-size:15px}
+.bell-hd strong{font-family:var(--display,var(--sans));font-size:18px}
+.bell-row{display:flex;gap:12px;padding:12px;border-radius:12px}
+.bell-row+.bell-row{border-top:1px solid var(--line)}
+.bell-row.old{opacity:.6}
+.bell-ic{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:var(--field);color:var(--muted)}
+.bell-ic.bad{background:color-mix(in srgb,var(--danger) 14%,var(--card));color:var(--danger)}
+.bell-ic.warn{background:color-mix(in srgb,var(--accent) 18%,var(--card));color:var(--accentInk)}
+html[data-modo=oscuro] .bell-ic.warn{color:var(--accent)}
+.bell-ic.ok{background:color-mix(in srgb,var(--ok) 14%,var(--card));color:var(--ok)}
+.bell-tx{display:grid;gap:3px;min-width:0;font-size:14px}
+.bell-tx b{font-weight:700;overflow-wrap:anywhere}
+.bell-tx>span{color:var(--muted);font-size:13px}
+.bell-acts{display:flex;align-items:center;gap:12px;margin-top:6px}
+.bell-acts .linkbtn,.bell-hd .linkbtn{background:none;border:0;padding:0;color:var(--muted);font:600 13px var(--sans);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.bell-old{padding:4px 12px 8px}.bell-old summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600;padding:8px 0}
+.bell-empty{margin:0;padding:18px 12px 22px;color:var(--muted);font-size:14px}
+@media(max-width:700px){.bell-panel{left:0;right:auto;width:calc(100vw - 48px)}}
+/* Los avisos de pago ahora viven en la campanita */
+html[data-estilo] #notices{display:none!important}
