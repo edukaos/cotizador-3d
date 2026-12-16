@@ -118,3 +118,14 @@ El pie del cotizador, `/pedido` (lo ven los clientes) y `/recuperar` enlazan las
 ## Rediseño Grafito (caché v38)
 
 Publicado el 16 de diciembre de 2026 con el OK de Edu (PR #31, fusionado después del PR #32 de páginas legales). Reemplaza Aurora por `css/grafito.css` + `js/grafito.js` (íconos, avatares, letras Figtree y Bricolage Grotesque), y suma: gráficos del Resumen, páginas enteras en lugar de ventanas grandes, logo y nombre del taller, campanita de alertas, firma de Quirón en las imágenes (se puede sacar), vista 3D tipo estudio con color del filamento y vistas rápidas, imagen grande y ficha propia de cada pieza. Detalle en [DISENO.md](DISENO.md#estilo-grafito-publicado-el-16-de-diciembre-de-2026). No cambia `Codigo.gs` ni las reglas de Firebase; los materiales pueden traer un campo nuevo `color` (texto `#rrggbb`).
+
+## Cuentas del resumen del mes (diciembre de 2026)
+
+Edu puso la comisión en 0 en Mi taller y el resumen siguió restando comisiones: cada pedido guarda su propia comisión (`feePct`) y su costo (`costUnit`) del día en que se armó, y no había forma de cambiarla. Cambios (rama `claude/project-thread-eabjnz`):
+
+- **Comisión por pedido:** campo «Comisión de cobro» en el formulario del pedido (arranca con la de Mi taller). Si difiere, el pedido queda con `feeManual: true`.
+- **Cambio global:** al cambiar la comisión en Mi taller (evento `change`), se ofrece aplicarla a todos los pedidos guardados, entregados incluidos, salvo los `feeManual`. Los precios de la lista siguen con «Actualizar precios».
+- **Tu trabajo aparte:** cada pieza nueva guarda `laborUnit` (tu hora × postproceso, con su parte del fallo). En pedidos viejos se estima con la proporción de la pieza de la lista. El resumen muestra «Costo de producción» sin trabajo, «Tu trabajo», y «Con tu trabajo» bajo la ganancia; la torta y el CSV también.
+- **Una sola cuenta:** `monthNums()` calcula todo el mes; tarjetas, torta, gráfico de 6 meses y CSV la usan. La comisión ahora se calcula sobre lo que paga el cliente (piezas + envío).
+- Aviso en gastos cuyo concepto parece filamento (se restaría dos veces: el material ya está en el costo).
+- Pruebas: `tests/summary-math.test.cjs`. No cambia `Codigo.gs` ni las reglas de Firebase (los campos nuevos viajan dentro del JSON del pedido).
