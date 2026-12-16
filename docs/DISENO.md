@@ -52,3 +52,13 @@ El propietario eligió «Aurora» entre tres propuestas (Niebla, Taller, Aurora)
 - Con «reducir transparencia» vuelve a fondos sólidos; con «reducir movimiento» las tarjetas no se elevan.
 
 No cambia datos, funciones ni `Codigo.gs`. Caché del service worker: **v22**.
+
+## Estilo Grafito (16 de diciembre de 2026, en vista previa)
+
+Reemplaza a Aurora (se borró `css/aurora.css`). Edu lo eligió entre tres propuestas (Grafito, Pizarra, Cuaderno) y pidió además cambios de interfaz, no solo de color.
+
+- `css/grafito.css`: gris carbón neutro, acento ámbar, superficies planas sin vidrio ni manchas, sin rosas. Claro en grises (`#E6E6E3`), no blanco puro. Activado por `<html data-estilo="grafito">`; `data-modo` (claro/oscuro) lo pone `js/grafito.js` según el tema.
+- Letras: Figtree para textos y números (reemplaza Poppins + IBM Plex Mono en la app) y Bricolage Grotesque para títulos y montos. Ambas OFL, servidas desde `fonts/` y en la caché.
+- `js/grafito.js` solo agrega presentación: íconos de trazo (estilo Lucide, ISC) en solapas, títulos, botones, indicadores, estado y entrega del pedido, contacto del cliente; avatar con iniciales; leyenda de cuánto se cobró. No cambia datos ni acciones.
+- `index.html` agrega `data-status` y `--pago` a cada tarjeta de pedido (borde por estado y barra de cobro).
+- Caché v37.
