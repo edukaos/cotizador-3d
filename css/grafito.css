@@ -342,3 +342,22 @@ dialog.lightbox figcaption{font-size:14px;color:#D9D8D4}
 .lb-x:hover,.lb-nav:hover{background:rgba(255,255,255,.24)}
 .lb-x{top:14px;right:14px}.lb-prev{left:14px;top:50%;transform:translateY(-50%)}.lb-next{right:14px;top:50%;transform:translateY(-50%)}
 .lb-nav[hidden]{display:none}
+
+/* ---------- Catálogo: elegir piezas ---------- */
+.cat-layout{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:24px;align-items:start}
+.cat-pick{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--card);position:sticky;top:0;max-height:calc(100vh - 140px);display:flex;flex-direction:column}
+.cat-pick h3{margin:0 0 4px;font-family:var(--display,inherit);font-size:16px}
+.cat-pick>.hint{margin:0 0 10px;font-size:13px}
+.cat-tools{display:flex;gap:6px;align-items:center}
+.cat-tools .box{flex:1 1 auto;min-width:0}
+.cat-count{margin:8px 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+.cat-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1 1 auto;min-height:120px}
+.cat-list li label{display:grid;grid-template-columns:auto 44px 1fr auto;gap:10px;align-items:center;padding:7px 4px;border-radius:10px;cursor:pointer}
+.cat-list li label:hover{background:color-mix(in srgb,var(--ink,#000) 5%,transparent)}
+.cat-list li.off .cn,.cat-list li.off .cp{color:var(--muted);text-decoration:line-through}
+.cat-list li.off .cth{opacity:.45}
+.cat-list .cth{width:44px;height:33px;border-radius:6px;object-fit:cover;background:#E3E3DF;display:block}
+.cat-list .cn{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat-list .cp{font-size:13px}
+.cat-out #catImg[hidden]{display:none}
+@media (max-width:760px){.cat-layout{grid-template-columns:1fr}.cat-pick{position:static;max-height:none}.cat-list{max-height:320px}}
