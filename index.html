@@ -478,6 +478,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
           <div class="viewer" id="viewer" role="img" aria-label="Vista 3D de la pieza. Arrastrá para girar, rueda para acercar.">
             <span class="vh">Arrastrá para girar · rueda para zoom</span>
             <button type="button" class="btn sm vbtn" id="snapBtn">Usar esta vista como imagen</button>
+            <div class="v3dviews" id="v3dViews" role="group" aria-label="Vistas de la pieza"><button type="button" data-v="front">Frente</button><button type="button" data-v="side">Costado</button><button type="button" data-v="top">Arriba</button><button type="button" data-v="iso">3/4</button><button type="button" data-v="spin" id="v3dSpin" aria-pressed="false">Girar</button></div>
           </div>
           <div class="stlinfo">
             <dl class="kv mono" id="stlKv"></dl>
@@ -881,6 +882,53 @@ dialog.sheet{border-radius:24px 0 0 24px}
 </dialog>
 
 <!-- Catálogo -->
+<dialog class="modal wide page" id="pieceDlg" aria-labelledby="pc-title">
+  <div class="dhd"><h2 id="pc-title">Pieza</h2><button type="button" class="ib" data-close aria-label="Cerrar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dbd">
+    <div class="pc-layout">
+      <div class="pc-side">
+        <button type="button" class="pc-photo" id="pcPhoto" aria-label="Ver la imagen más grande"><img id="pcImg" alt=""><span class="pc-noimg" id="pcNoImg">Sin imagen</span><span class="pc-zoom" aria-hidden="true">Ver grande</span></button>
+        <div class="pc-price">
+          <span class="pc-k">Precio por unidad</span>
+          <strong class="big" id="pcPrice">—</strong>
+          <span class="pm" id="pcCost"></span>
+          <dl class="pc-brk" id="pcBrk"></dl>
+        </div>
+      </div>
+      <div class="pc-main">
+        <section class="pc-block"><h3>Pieza</h3><div class="grid">
+          <div class="f wide"><label for="pc-name">Nombre</label><div class="box"><input id="pc-name" type="text" autocomplete="off"></div></div>
+          <div class="f"><label for="pc-mat">Material</label><select id="pc-mat" class="sel"></select></div>
+          <div class="f" id="pcPrnField"><label for="pc-printer">Impresora</label><select id="pc-printer" class="sel"></select></div>
+        </div></section>
+        <section class="pc-block"><h3>Impresión</h3><div class="grid">
+          <div class="f"><label for="pc-grams">Peso</label><div class="box"><input id="pc-grams" type="number" step="any" min="0" inputmode="decimal" placeholder="0"><span>g</span></div></div>
+          <div class="f"><label for="pc-perPlate">Piezas en la placa</label><div class="box"><input id="pc-perPlate" type="number" step="1" min="0" inputmode="decimal" placeholder="1"><span>u.</span></div></div>
+          <div class="f"><label for="pc-hours">Horas de impresión</label><div class="box"><input id="pc-hours" type="number" step="1" min="0" inputmode="decimal" placeholder="0"><span>h</span></div></div>
+          <div class="f"><label for="pc-minutes">Minutos</label><div class="box"><input id="pc-minutes" type="number" step="1" min="0" inputmode="decimal" placeholder="0"><span>min</span></div></div>
+        </div></section>
+        <section class="pc-block"><h3>Costos</h3><div class="grid">
+          <div class="f"><label for="pc-postMin">Postproceso por pieza</label><div class="box"><input id="pc-postMin" type="number" step="any" min="0" inputmode="decimal" placeholder="0"><span>min</span></div></div>
+          <div class="f"><label for="pc-extras">Insumos extra por pieza</label><div class="box"><input id="pc-extras" type="number" step="any" min="0" inputmode="decimal" placeholder="0"><span>$</span></div></div>
+          <div class="f"><label for="pc-marginPct">Ganancia sobre el costo</label><div class="box"><input id="pc-marginPct" type="number" step="any" min="0" inputmode="decimal" placeholder="0"><span>%</span></div></div>
+        </div><p class="hint">Ganancia vacía = la de tu taller. Para cambiar el archivo de la pieza, usá «Abrir en Cotizar».</p></section>
+        <p class="hint" id="pcFiles"></p>
+      </div>
+    </div>
+    <div class="dfoot pc-foot">
+      <button type="button" class="btn" data-close>Cancelar</button>
+      <button type="button" class="btn" id="pcQuote">Abrir en Cotizar</button>
+      <button type="button" class="btn" id="pcOrder">Agregar a un pedido</button>
+      <button type="button" class="btn primary" id="pcSave">Guardar cambios</button>
+    </div>
+  </div>
+</dialog>
+<dialog class="lightbox" id="lightDlg" aria-label="Imagen de la pieza">
+  <button type="button" class="lb-x" data-close aria-label="Cerrar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button type="button" class="lb-nav lb-prev" id="lbPrev" aria-label="Imagen anterior"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <figure><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+  <button type="button" class="lb-nav lb-next" id="lbNext" aria-label="Imagen siguiente"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+</dialog>
 <dialog class="modal wide page" id="catDlg" aria-labelledby="cat-title">
   <div class="dhd"><h2 id="cat-title">Catálogo para compartir</h2><button type="button" class="ib" data-close aria-label="Cerrar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dbd">
@@ -1063,12 +1111,13 @@ $('genDlg').addEventListener('close',function(){if($('genDlg').open)return;genFi
 // ================= pricing =================
 function curMat(){return state.mats.find(function(m){return m.id===state.q.materialId;})||state.mats[0]||null;}
 function curPrn(){return state.printers.find(function(p){return p.id===state.q.printerId;})||state.printers[0]||null;}
-function flat(){
-  var m=curMat(),p=curPrn();
+function flat(q){
+  q=q||state.q;
+  var m=state.mats.find(function(x){return x.id===q.materialId;})||state.mats[0]||null,p=state.printers.find(function(x){return x.id===q.printerId;})||state.printers[0]||null;
   var f=Object.assign({},state.t,
     {watts:p?p.watts:'0',printerCost:p?p.printerCost:'0',lifeHours:p?p.lifeHours:'0',printer:p?p.name:''},
-    {kgPrice:m?m.kgPrice:'',density:m?m.density:'1.24',material:m?m.name:''},state.q);
-  if(String(state.q.marginPct).trim()==='')f.marginPct=state.t.marginPct;
+    {kgPrice:m?m.kgPrice:'',density:m?m.density:'1.24',material:m?m.name:''},q);
+  if(String(q.marginPct==null?'':q.marginPct).trim()==='')f.marginPct=state.t.marginPct;
   return f;
 }
 function calc(f){
@@ -1106,7 +1155,7 @@ function renderPrnSelect(){
 }
 QF.forEach(function(k){$('q-'+k).addEventListener('input',function(){state.q[k]=$('q-'+k).value;renderResult();});});
 $('q-margin').addEventListener('input',function(){state.q.marginPct=$('q-margin').value;renderResult();});
-$('q-mat').addEventListener('change',function(){state.q.materialId=$('q-mat').value;renderResult();});
+$('q-mat').addEventListener('change',function(){state.q.materialId=$('q-mat').value;renderResult();recolorModel();});
 $('q-printer').addEventListener('change',function(){state.q.printerId=$('q-printer').value;renderResult();});
 
 function renderResult(){
@@ -1270,8 +1319,8 @@ var drop=$('drop');
 drop.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files);});
 
 // --- image ---
-/* Fondo de las imágenes de las piezas: azul noche en degradado, como la vista 3D. */
-function thumbBg(x,W,H){var g=x.createRadialGradient(W/2,H*0.42,H*0.08,W/2,H/2,Math.max(W,H)*0.75);g.addColorStop(0,'#24406A');g.addColorStop(1,'#0C1729');x.fillStyle=g;x.fillRect(0,0,W,H);}
+/* Fondo de las imágenes de las piezas: gris claro de estudio, para que se vea bien el color del filamento. */
+function thumbBg(x,W,H){var g=x.createRadialGradient(W/2,H*0.4,H*0.06,W/2,H*0.55,Math.max(W,H)*0.8);g.addColorStop(0,'#F7F7F4');g.addColorStop(0.6,'#E3E3DF');g.addColorStop(1,'#C9C9C4');x.fillStyle=g;x.fillRect(0,0,W,H);}
 function setThumb(src,source){
   var context=workspaceEpoch,analysis=fileAnalysisEpoch;
   return new Promise(function(res){
@@ -1293,34 +1342,34 @@ function renderThumb(){
   if(thumb){$('pvImg').src=thumb;$('pvSrc').textContent=thumbSrc==='slicer'?'Vista del slicer':thumbSrc==='saved'?'Imagen guardada':'Vista 3D';}
 }
 function gcodeThumb(t){return CotizadorFileParser.gcodeThumb(t);}
-function snapshot(){
+function snapshot(keepZoom){
   if(!three||!three.mesh||!window.THREE)return;
   var T=window.THREE;
-  if(!three.r2){three.r2=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});three.r2.setPixelRatio(1);three.r2.setSize(640,480,false);}
+  if(!three.r2){three.r2=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});three.r2.setPixelRatio(1);three.r2.outputEncoding=T.sRGBEncoding;three.r2.setSize(640,480,false);}
   var cam=three.camera,a=cam.aspect;
-  cam.aspect=4/3;cam.position.set(0,0,three.dist*0.85);cam.lookAt(0,0,0);cam.updateProjectionMatrix();
+  cam.aspect=4/3;cam.updateProjectionMatrix();cam.position.set(0,0,fitDist(three.box,three.rx,three.ry,cam)*(keepZoom?three.zoom:1));cam.lookAt(0,0,0);
   three.pivot.rotation.set(three.rx,0,three.ry);three.r2.render(three.scene,cam);
   var url=three.r2.domElement.toDataURL('image/png');
   cam.aspect=a;cam.updateProjectionMatrix();three.draw();
   return setThumb(url,'render');
 }
-$('snapBtn').addEventListener('click',function(){snapshot();toast('Imagen actualizada con esta vista');});
+$('snapBtn').addEventListener('click',function(){snapshot(true);toast('Imagen actualizada con esta vista');});
 /* Imagen chica para una pieza de un pedido, desde una foto, un gcode, un 3MF o un STL. Devuelve un JPEG en data URL o null. */
 function shrinkThumb(src){return loadImg(src).then(function(img){if(!img)return null;
   var W=240,H=180,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
   thumbBg(x,W,H);var k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;
   x.drawImage(img,(W-w)/2,(H-h)/2,w,h);return c.toDataURL('image/jpeg',0.75);});}
-async function renderMeshImg(positions,lines){
+async function renderMeshImg(positions,lines,color){
   var T=await loadScript(THREE_URL,'THREE');
-  var r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(480,360,false);
-  var scene=new T.Scene(),cam=new T.PerspectiveCamera(35,4/3,0.1,100000);
-  scene.add(new T.HemisphereLight(0xffffff,0x444444,0.9));var dl=new T.DirectionalLight(0xffffff,0.7);dl.position.set(1,2,3);cam.add(dl);scene.add(cam);
+  var r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(480,360,false);r.outputEncoding=T.sRGBEncoding;
+  var scene=new T.Scene(),cam=new T.PerspectiveCamera(35,4/3,0.1,100000);studioLights(T,scene,cam);
   var g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(positions,3));if(!lines)g.computeVertexNormals();g.computeBoundingBox();
-  var c=new T.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingSphere();
+  var c=new T.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingBox();g.computeBoundingSphere();
   if(lines)g.setAttribute('color',new T.BufferAttribute(pathColors(g),3));
-  var piv=new T.Group();piv.add(lines?new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true})):new T.Mesh(g,new T.MeshStandardMaterial({color:0xF2B84B,roughness:0.55,metalness:0.05})));piv.rotation.set(-0.9,0,0.6);scene.add(piv);
-  cam.position.set(0,0,g.boundingSphere.radius*2.7);cam.lookAt(0,0,0);r.render(scene,cam);
-  var url=r.domElement.toDataURL('image/png');g.dispose();r.dispose();return url;
+  var piv=new T.Group();piv.add(lines?new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true})):new T.Mesh(g,pieceMaterial(T,color||matColor(curMat()))));
+  var sh=groundShadow(T,g.boundingBox);piv.add(sh);piv.rotation.set(-0.9,0,0.6);scene.add(piv);
+  cam.position.set(0,0,fitDist(g.boundingBox,-0.9,0.6,cam));cam.lookAt(0,0,0);r.render(scene,cam);
+  var url=r.domElement.toDataURL('image/png');g.dispose();sh.geometry.dispose();sh.material.map.dispose();sh.material.dispose();r.dispose();return url;
 }
 async function fileToThumb(file){
   try{
@@ -1344,6 +1393,39 @@ function pathColors(g){
   for(var i=0;i<n;i++){var t=(p[i*3+2]-z0)/h,k=0.55+0.45*t;out[i*3]=0.95*k+0.05;out[i*3+1]=0.72*k;out[i*3+2]=0.29*k;}
   return out;
 }
+/* Luces de estudio: una principal, una de relleno y una de contorno que siguen a la cámara, más luz ambiente. */
+function studioLights(T,scene,camera){
+  scene.add(new T.HemisphereLight(0xffffff,0x6f6c66,0.42));
+  var key=new T.DirectionalLight(0xfff6ea,0.72);key.position.set(2,3,4);camera.add(key);
+  var fill=new T.DirectionalLight(0xeaf0ff,0.22);fill.position.set(-4,0.5,2);camera.add(fill);
+  var rim=new T.DirectionalLight(0xffffff,0.45);rim.position.set(-1,3,-5);camera.add(rim);
+  scene.add(camera);
+}
+/* Color del modelo: el del material elegido (se cambia en Mi taller › Materiales). */
+var MAT_3D=[['PETG','#4F8FD6'],['PLA','#E6A03A'],['TPU','#3FB47E'],['ASA','#E07A3F'],['ABS','#8A94A6'],['NYLON','#D9D2C3']];
+function matColor(m){var c=m&&String(m.color||'');if(/^#[0-9a-f]{6}$/i.test(c))return c;var key=String(m&&m.name||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return (MAT_3D.find(function(x){return key.startsWith(x[0]);})||['','#E6A03A'])[1];}
+function pieceMaterial(T,hex){var col=new T.Color(hex);col.convertSRGBToLinear();return new T.MeshStandardMaterial({color:col,roughness:0.58,metalness:0.0});}
+/* Sombra suave debajo de la pieza, sobre la cama de impresión (la cara de abajo del modelo). */
+function groundShadow(T,box){
+  var cv=document.createElement('canvas');cv.width=cv.height=128;var x=cv.getContext('2d'),gr=x.createRadialGradient(64,64,4,64,64,64);
+  gr.addColorStop(0,'rgba(0,0,0,0.34)');gr.addColorStop(0.55,'rgba(0,0,0,0.14)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);
+  var sx=(box.max.x-box.min.x)*1.45||1,sy=(box.max.y-box.min.y)*1.45||1;
+  var m=new T.Mesh(new T.PlaneGeometry(sx,sy),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,side:T.DoubleSide}));
+  m.position.z=box.min.z-Math.max(0.01,(box.max.z-box.min.z)*0.004);m.renderOrder=-1;return m;
+}
+/* Distancia de cámara para que la pieza entre entera con un poco de aire, según cómo está girada. */
+function fitDist(box,rx,ry,cam){
+  var T=window.THREE,e=new T.Euler(rx,0,ry),v=new T.Vector3(),tv=Math.tan(cam.fov*Math.PI/360),th=tv*cam.aspect,d=0;
+  [box.min.x,box.max.x].forEach(function(px){[box.min.y,box.max.y].forEach(function(py){[box.min.z,box.max.z].forEach(function(pz){
+    v.set(px,py,pz).applyEuler(e);d=Math.max(d,v.z+Math.abs(v.y)/tv,v.z+Math.abs(v.x)/th);});});});
+  return (d||100)*1.12;
+}
+var VIEWS={front:[-Math.PI/2,0],side:[-Math.PI/2,-Math.PI/2],top:[0,0],iso:[-0.9,0.6]};
+function setView3d(name){if(!three||!three.mesh)return;stopSpin();var v=VIEWS[name];three.rx=v[0];three.ry=v[1];three.zoom=1;three.draw();}
+function stopSpin(){if(three&&three.spin){cancelAnimationFrame(three.spin);three.spin=0;var b=$('v3dSpin');if(b)b.setAttribute('aria-pressed','false');}}
+function toggleSpin(){if(!three||!three.mesh)return;if(three.spin){stopSpin();return;}var b=$('v3dSpin');if(b)b.setAttribute('aria-pressed','true');var last=0;
+  (function step(t){if(!three.spin&&last)return;if(last)three.ry+=Math.min(0.05,(t-last)/1000*0.9);last=t;three.draw();if(!$('viewer').isConnected||$('stlBox').hidden){stopSpin();return;}three.spin=requestAnimationFrame(step);})(performance.now());}
+function recolorModel(){if(!three||!three.mesh||three.lines||!window.THREE)return;var old=three.mesh.material;three.mesh.material=pieceMaterial(window.THREE,matColor(curMat()));old.dispose();three.draw();if(thumbSrc==='render')snapshot();}
 function showModel(positions,lines){
   var context=workspaceEpoch,analysis=fileAnalysisEpoch;
   return loadScript(THREE_URL,'THREE').then(function(THREE){
@@ -1351,31 +1433,34 @@ function showModel(positions,lines){
     var v=$('viewer');
     if(!three){
       var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-      renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+      renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputEncoding=THREE.sRGBEncoding;
       v.insertBefore(renderer.domElement,v.firstChild);
       var scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,0.1,100000);
-      scene.add(new THREE.HemisphereLight(0xffffff,0x444444,0.9));
-      var dl=new THREE.DirectionalLight(0xffffff,0.7);dl.position.set(1,2,3);camera.add(dl);scene.add(camera);
+      studioLights(THREE,scene,camera);
       var pivot=new THREE.Group();scene.add(pivot);
-      three={renderer:renderer,scene:scene,camera:camera,pivot:pivot,mesh:null,dist:100,rx:-0.9,ry:0.6};
-      three.draw=function(){var w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-        camera.position.set(0,0,three.dist);camera.lookAt(0,0,0);pivot.rotation.set(three.rx,0,three.ry);renderer.render(scene,camera);};
+      three={renderer:renderer,scene:scene,camera:camera,pivot:pivot,mesh:null,shadow:null,box:null,zoom:1,rx:-0.9,ry:0.6,spin:0};
+      three.draw=function(){var w=v.clientWidth,h=v.clientHeight;if(!w||!h||!three.box)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+        three.dist=fitDist(three.box,three.rx,three.ry,camera)*three.zoom;camera.position.set(0,0,three.dist);camera.lookAt(0,0,0);pivot.rotation.set(three.rx,0,three.ry);renderer.render(scene,camera);};
       var drag=null;
-      v.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY};v.setPointerCapture(e.pointerId);v.style.cursor='grabbing';});
+      v.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('button'))return;stopSpin();drag={x:e.clientX,y:e.clientY};v.setPointerCapture(e.pointerId);v.style.cursor='grabbing';});
       v.addEventListener('pointermove',function(e){if(!drag)return;three.ry+=(e.clientX-drag.x)*0.01;three.rx+=(e.clientY-drag.y)*0.01;drag={x:e.clientX,y:e.clientY};three.draw();});
       v.addEventListener('pointerup',function(){drag=null;v.style.cursor='';});
-      v.addEventListener('wheel',function(e){e.preventDefault();three.dist*=e.deltaY>0?1.1:0.9;three.draw();},{passive:false});
+      v.addEventListener('wheel',function(e){e.preventDefault();three.zoom=Math.min(6,Math.max(0.25,three.zoom*(e.deltaY>0?1.1:0.9)));three.draw();},{passive:false});
       if(window.ResizeObserver)new ResizeObserver(function(){three.draw();}).observe(v);
     }
-    if(three.mesh){three.pivot.remove(three.mesh);three.mesh.geometry.dispose();}
+    stopSpin();
+    if(three.mesh){three.pivot.remove(three.mesh);three.mesh.geometry.dispose();three.mesh.material.dispose();}
+    if(three.shadow){three.pivot.remove(three.shadow);three.shadow.geometry.dispose();three.shadow.material.map.dispose();three.shadow.material.dispose();}
     var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(positions,3));
-    if(!lines)g.computeVertexNormals();g.computeBoundingBox();var c=new THREE.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingSphere();
-    var mesh=lines?new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true})):new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xF2B84B,roughness:0.55,metalness:0.05}));
+    if(!lines)g.computeVertexNormals();g.computeBoundingBox();var c=new THREE.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingBox();g.computeBoundingSphere();
+    var mesh=lines?new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true})):new THREE.Mesh(g,pieceMaterial(THREE,matColor(curMat())));
     if(lines)g.setAttribute('color',new THREE.BufferAttribute(pathColors(g),3));
-    three.pivot.add(mesh);three.mesh=mesh;three.dist=g.boundingSphere.radius*3.2;three.rx=-0.9;three.ry=0.6;three.draw();
+    three.shadow=groundShadow(THREE,g.boundingBox);three.pivot.add(three.shadow);
+    three.pivot.add(mesh);three.mesh=mesh;three.lines=!!lines;three.box=g.boundingBox;three.zoom=1;three.rx=-0.9;three.ry=0.6;three.draw();
     if(thumbSrc!=='slicer')snapshot();
   }).catch(function(){toast('No se pudo cargar la vista 3D; el cálculo funciona igual.');});
 }
+$('v3dViews').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(!b)return;if(b.dataset.v==='spin')toggleSpin();else setView3d(b.dataset.v);});
 
 // ================= Google Apps Script =================
 async function api(action,payload,connection){
@@ -1681,7 +1766,7 @@ function renderList(){
     var acts=el('td',{class:'r c-act',style:'padding:6px 8px;white-space:nowrap'});
     if(canWrite){
       var ob=iconBtn('','Agregar '+it.name+' a un pedido','order');ob.onclick=function(){openToOrder(function(){return state.list.find(function(x){return x.id===it.id;})||null;},it.name);};
-      var eb=iconBtn('','Editar '+it.name,'edit');eb.onclick=function(){editQuote(it,false);};
+      var eb=iconBtn('','Editar '+it.name,'edit');eb.onclick=function(){openPiece(it);};
       var du=iconBtn('','Duplicar '+it.name,'dup');du.onclick=function(){editQuote(it,true);};
       var dbt=iconBtn('del','Eliminar '+it.name,'del');
       dbt.onclick=function(){armConfirm(dbt,it.id,'Tocá de nuevo para eliminar «'+it.name+'». Los pedidos que la incluyen no cambian.',function(){deleteQuote(it);});};
@@ -1714,6 +1799,69 @@ function editQuote(it,dup){
   thumb=it.thumb||null;thumbSrc='saved';renderThumb();fillQuote();renderResult();window.scrollTo({top:0,behavior:'smooth'});
   if(dup){toast('Copia lista: cambiá lo que necesites y agregala a la lista.');setTimeout(function(){$('q-name').focus();$('q-name').select();},400);}
 }
+/* ================= ficha de una pieza (página propia) =================
+   El lápiz de Precios abre esta página: foto grande, datos en bloques y el precio al costado, recalculado al tipear.
+   Para cambiar el archivo (STL, 3MF, gcode) se sigue usando «Abrir en Cotizar». */
+var PC_KEYS=['grams','perPlate','hours','minutes','postMin','extras','marginPct'],pc=null;
+function pcFill(sel,arr,val){sel.innerHTML='';arr.forEach(function(x){sel.appendChild(el('option',{value:x.id,text:x.name||'Sin nombre'}));});sel.value=val;}
+function openPiece(it){
+  var q=pieceFrom(it);pc={id:it.id,q:q,start:JSON.stringify(q)};
+  $('pc-title').textContent=it.name||'Pieza';$('pc-name').value=q.name||'';
+  pcFill($('pc-mat'),state.mats,q.materialId);pcFill($('pc-printer'),state.printers,q.printerId);$('pcPrnField').hidden=state.printers.length<2;
+  PC_KEYS.forEach(function(k){$('pc-'+k).value=q[k]==null?'':q[k];});$('pc-marginPct').placeholder=state.t.marginPct+' (taller)';
+  $('pcImg').src=it.thumb||'';$('pcImg').hidden=!it.thumb;$('pcNoImg').hidden=!!it.thumb;$('pcPhoto').disabled=!it.thumb;
+  var info=[];if(it.date)info.push('Guardada el '+it.date);if(it.slice)info.push('tiempo y peso del slicer');else if(it.stl&&it.stl.dims)info.push(it.stl.dims.map(function(d){return Math.round(d);}).join('×')+' mm');if(it.attachments&&it.attachments.length)info.push(it.attachments.length+' archivo'+(it.attachments.length>1?'s':''));
+  $('pcFiles').textContent=info.join(' · ');
+  ['pcSave','pcOrder','pcQuote'].forEach(function(id){$(id).hidden=!canWrite;});
+  pcCalc();$('pieceDlg').showModal();
+}
+function pcRead(){if(!pc)return null;var q=pc.q;q.name=$('pc-name').value;q.materialId=$('pc-mat').value;q.printerId=$('pc-printer').value;PC_KEYS.forEach(function(k){q[k]=$('pc-'+k).value;});return q;}
+function pcCalc(){
+  var q=pcRead();if(!q)return;var c=calc(flat(q));
+  $('pcPrice').textContent=c.price>0?money(c.price):'—';$('pcCost').textContent=c.price>0?'Costo '+money(c.cost)+' · ganás '+money(c.price-c.cost-c.feeAmt):'';
+  var rows=[['Material',c.material],['Luz',c.energy],['Desgaste de la impresora',c.amort],['Postproceso',c.labor],['Insumos extra',c.extras],['Margen de fallo',c.failAmt]];if(c.feeAmt>0.5)rows.push(['Comisión de cobro',c.feeAmt]);
+  var dl=$('pcBrk');dl.innerHTML='';rows.forEach(function(r){if(r[1]>0.5){dl.appendChild(el('dt',{text:r[0]}));dl.appendChild(el('dd',{class:'mono',text:money(r[1])}));}});
+  $('pcSave').disabled=JSON.stringify(q)===pc.start;
+}
+$('pieceDlg').addEventListener('input',function(e){if(e.target.matches('input,select'))pcCalc();});
+$('pieceDlg').addEventListener('change',function(e){if(e.target.matches('select'))pcCalc();});
+$('pieceDlg').addEventListener('close',function(){pc=null;});
+async function pcSaveNow(){
+  var it=pc&&state.list.find(function(x){return x.id===pc.id;});if(!it)return null;
+  var q=pcRead();if(JSON.stringify(q)===pc.start)return it;
+  var f=flat(q),m=state.mats.find(function(x){return x.id===q.materialId;}),p=state.printers.find(function(x){return x.id===q.printerId;});
+  if(!(num(f.grams)>0)&&!(num(f.hours)+num(f.minutes)>0)){toast('Cargá el peso o el tiempo de impresión.');return null;}
+  var before=calc(it.form),entry=Object.assign({},it,{name:String(q.name||'').trim()||it.name,material:m?m.name:'',materialId:m?m.id:null,printer:p?p.name:'',printerId:p?p.id:null,form:snapForm(f),updatedAt:new Date().toISOString()});
+  var btn=$('pcSave');btn.disabled=true;
+  try{await writeQuote(it.id,entry);}catch(e){btn.disabled=false;toast(e&&e.code==='quota_exceeded'?'Se llegó al máximo de registros. Eliminá cotizaciones viejas.':'No se pudo guardar. Probá de nuevo.');return null;}
+  entry.id=it.id;if(pc){pc.start=JSON.stringify(q);$('pc-title').textContent=entry.name;}
+  var c=calc(entry.form);if(Math.round(c.price)!==Math.round(before.price)||entry.name!==it.name){var ch={};ch[it.id]={price:Math.round(c.price),cost:Math.round(c.cost),hours:c.hours,name:entry.name};offerOrderUpdate(ch);}
+  return entry;
+}
+$('pcSave').addEventListener('click',async function(){var e=await pcSaveNow();if(e){$('pieceDlg').close();toast('Cambios guardados en «'+e.name+'»');}});
+$('pcOrder').addEventListener('click',async function(){var e=await pcSaveNow();if(!e)return;var id=e.id;$('pieceDlg').close();openToOrder(function(){return state.list.find(function(x){return x.id===id;})||null;},e.name);});
+$('pcQuote').addEventListener('click',function(){var it=pc&&state.list.find(function(x){return x.id===pc.id;});if(!it)return;$('pieceDlg').close();editQuote(it,false);});
+$('pcPhoto').addEventListener('click',function(){var it=pc&&state.list.find(function(x){return x.id===pc.id;});if(it&&it.thumb)openLightbox([{src:it.thumb,cap:it.name}],0);});
+
+/* ================= ver la imagen grande =================
+   Tocar cualquier miniatura (Precios, pedidos, la imagen de Cotizar) la abre a pantalla completa, con flechas para pasar entre las piezas de esa lista. */
+var lb={items:[],i:0};
+function openLightbox(items,i){if(!items.length)return;lb.items=items;lb.i=i||0;lbShow();if(!$('lightDlg').open)$('lightDlg').showModal();}
+function lbShow(){var it=lb.items[lb.i];$('lbImg').src=it.src;$('lbImg').alt=it.cap||'Imagen de la pieza';$('lbCap').textContent=(it.cap||'')+(lb.items.length>1?'  ·  '+(lb.i+1)+' de '+lb.items.length:'');
+  var many=lb.items.length>1;$('lbPrev').hidden=!many;$('lbNext').hidden=!many;}
+function lbStep(d){if(lb.items.length<2)return;lb.i=(lb.i+d+lb.items.length)%lb.items.length;lbShow();}
+$('lbPrev').addEventListener('click',function(){lbStep(-1);});$('lbNext').addEventListener('click',function(){lbStep(1);});
+$('lightDlg').addEventListener('keydown',function(e){if(e.key==='ArrowLeft'){e.preventDefault();lbStep(-1);}else if(e.key==='ArrowRight'){e.preventDefault();lbStep(1);}});
+$('lightDlg').addEventListener('click',function(e){if(e.target===$('lightDlg')||e.target.tagName==='FIGURE')$('lightDlg').close();});
+(function(){var sx=null;$('lightDlg').addEventListener('touchstart',function(e){sx=e.touches[0].clientX;},{passive:true});$('lightDlg').addEventListener('touchend',function(e){if(sx==null)return;var dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)lbStep(dx<0?1:-1);});})();
+function thumbCap(img){var box=img.closest('.pn');var t=box&&box.querySelector('div>div,span>span');return t?t.textContent.trim():'';}
+document.addEventListener('click',function(e){
+  var img=e.target.closest&&e.target.closest('img.th,#pvImg');if(!img||!img.src)return;
+  e.preventDefault();e.stopPropagation();
+  if(img.id==='pvImg'){openLightbox([{src:img.src,cap:String(state.q.name||'').trim()||'Vista de la pieza'}],0);return;}
+  var scope=img.closest('tbody,ul,.dbd,main')||document,all=Array.prototype.filter.call(scope.querySelectorAll('img.th'),function(x){return x.src&&x.offsetParent!==null;});
+  openLightbox(all.map(function(x){return {src:x.src,cap:thumbCap(x)};}),Math.max(0,all.indexOf(img)));
+},true);
 function deleteQuote(it){
   var context=workspaceEpoch;
   delete state.sel[it.id];
@@ -2994,8 +3142,16 @@ function materialTone(name){
   var named=[['PETG','#c5a5ff'],['PLA','#ffd166'],['TPU','#69dfa7'],['ASA','#ffad72'],['ABS','#69d6f2'],['NYLON','#eab6da']];
   return (named.find(function(x){return key.startsWith(x[0]);})||['','#a6b8dc'])[1];
 }
+/* Puntito de color del material: al tocarlo se elige el color del filamento (lo usa la vista 3D). */
+function matSwatch(m,onChange){
+  var inp=el('input',{type:'color',class:'mat-color','aria-label':'Color de '+(m.name||'material')+' en la vista 3D'});inp.value=matColor(m);
+  var dot=el('i',{class:'material-dot','aria-hidden':'true'});dot.style.setProperty('--material-tone',inp.value);
+  inp.addEventListener('input',function(){m.color=inp.value;dot.style.setProperty('--material-tone',inp.value);});
+  inp.addEventListener('change',function(){m.color=inp.value;onChange();recolorModel();});
+  return el('label',{class:'material-tag mat-pick',title:'Color del filamento'},[dot,inp]);
+}
 function materialTag(m,text){
-  var dot=el('i',{class:'material-dot','aria-hidden':'true'});dot.style.setProperty('--material-tone',materialTone(m.name));
+  var dot=el('i',{class:'material-dot','aria-hidden':'true'});dot.style.setProperty('--material-tone',matColor(m));
   return el('span',{class:'material-tag'},[dot,text==null?m.name:text]);
 }
 function stockBalance(id){return state.inventory.filter(function(x){return x.materialId===id;}).reduce(function(n,x){return n+(Number(x.delta)||0);},0);}
@@ -3013,7 +3169,7 @@ function renderInventory(){
       el('div',{class:'taller-stock-head'},[materialTag(m),el('span',{class:'stock-status',text:status})]),
       amount,el('div',{class:'tools'},[incoming,outgoing]),
       el('label',{class:'hint stock-threshold'},['Avisar con menos de ',threshold,' g'])]);
-    card.style.setProperty('--material-tone',materialTone(m.name));list.appendChild(card);
+    card.style.setProperty('--material-tone',matColor(m));list.appendChild(card);
   });
   var history=$('stockHistory');history.innerHTML='';state.inventory.slice().sort(function(a,b){return(b.at||'').localeCompare(a.at||'');}).slice(0,30).forEach(function(x){history.appendChild(el('li',null,[materialTag({name:x.materialName},(x.materialName||'Material')+' · '+(x.note||'Movimiento')),el('b',{class:'mono',text:(x.delta>0?'+':'')+dec(x.delta,0)+' g'}),el('small',{text:new Date(x.at).toLocaleString('es-AR')})]));});
 }
@@ -3036,7 +3192,7 @@ function renderEditRows(tbId,arr,cols,noun,onChange){
   var tb=$(tbId);tb.innerHTML='';
   arr.forEach(function(m){
     var tds=cols.map(function(c){var i=el('input',{type:c[1],step:'any',min:'0',inputmode:c[1]==='number'?'decimal':null,'aria-label':c[2]+' de '+(m.name||noun)});i.value=m[c[0]]||'';
-      i.addEventListener('input',function(){m[c[0]]=i.value;if(c[0]==='kgPrice')m.priceAt=today();onChange();});return el('td',null,[el('div',{class:'box'},noun==='material'&&c[0]==='name'?[materialTag(m,''),i]:[i])]);});
+      i.addEventListener('input',function(){m[c[0]]=i.value;if(c[0]==='kgPrice')m.priceAt=today();onChange();});return el('td',null,[el('div',{class:'box'},noun==='material'&&c[0]==='name'?[matSwatch(m,onChange),i]:[i])]);});
     var rm=iconBtn('del','Quitar '+(m.name||noun),'del');
     rm.onclick=function(){if(arr.length<=1)return toast(noun==='material'?'Tiene que quedar al menos un material.':'Tiene que quedar al menos una impresora.');
       armConfirm(rm,m.id,'Tocá de nuevo para quitar '+(m.name||'la '+noun),function(){var ix=arr.indexOf(m);if(ix>=0)arr.splice(ix,1);fillTaller();onChange();});};
@@ -3215,7 +3371,7 @@ function validateBackup(data){
   var keys=['materials','printers','quotes','orders','clients','expenses','inventory'];
   for(var k of keys){var rows=data[k];if(rows===undefined)continue;if(!Array.isArray(rows))return invalid;var ids=new Set();for(var row of rows){if(!object(row)||typeof row.id!=='string'||!row.id||ids.has(row.id))return 'La copia tiene registros inválidos o repetidos. No se cambió ningún dato.';ids.add(row.id);}}
   if(data.taller!==undefined){if(!object(data.taller)||!texts(data.taller,['bizName','bizContact','payInfo','gcalCal'])||!numbers(data.taller,Object.keys(T_DEFAULT).filter(function(k){return !['bizName','bizContact','payInfo','gcalCal'].includes(k);}))||data.taller.profileReady!==undefined&&typeof data.taller.profileReady!=='boolean')return 'La configuración de taller de la copia no es válida.';}
-  for(var m of data.materials||[])if(typeof m.name!=='string'||!m.name.trim()||!texts(m,['priceAt'])||!numbers(m,['kgPrice','density','stockLow']))return invalid;
+  for(var m of data.materials||[])if(typeof m.name!=='string'||!m.name.trim()||!texts(m,['priceAt','color'])||!numbers(m,['kgPrice','density','stockLow']))return invalid;
   for(var prn of data.printers||[])if(typeof prn.name!=='string'||!prn.name.trim()||!numbers(prn,['watts','printerCost','lifeHours']))return invalid;
   for(var q of data.quotes||[]){if(typeof q.name!=='string'||!q.name.trim()||!object(q.form)||!texts(q,['material','materialId','printer','printerId','thumb','date','createdAt','updatedAt'])||!numbers(q.form,['grams','hours','minutes','postMin','extras','kgPrice','watts','kwh','printerCost','lifeHours','laborRate','failPct','marginPct','feePct','minPrice','roundTo','perPlate'])||!texts(q.form,['name','material','printer','materialId','printerId']))return 'Hay una pieza con un formato inválido.';if(q.attachments!==undefined&&(!Array.isArray(q.attachments)||!q.attachments.every(function(a){return object(a)&&texts(a,['name','url','id','kind','mime'])&&number(a.size,false);})))return invalid;}
   for(var o of data.orders||[])if(!order(o))return 'Hay un pedido con un formato inválido.';
