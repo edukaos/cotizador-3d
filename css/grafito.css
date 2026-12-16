@@ -243,3 +243,19 @@ html[data-estilo] .taller-panel>.dsec{background:var(--card);border-radius:var(-
 html[data-estilo] .taller-panel h3{font-family:var(--display);letter-spacing:-.01em;text-transform:none}
 html[data-estilo] .taller-workspace .stock-card{background:var(--field);border:1px solid var(--line);border-top:3px solid var(--material-tone);border-radius:var(--p-radius-sm)}
 html[data-estilo] .stock-amount{font-family:var(--display)}
+
+/* ================= Logo y nombre del taller ================= */
+.biz-head{display:flex;align-items:center;gap:16px}
+.biz-mark{display:inline-grid;place-items:center;flex:none}
+.biz-mark:empty{display:none}
+.biz-mark img{height:56px;max-width:160px;width:auto;object-fit:contain;border-radius:12px}
+.biz-mark .biz-ini{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--accent);color:var(--p-on-accent,#241A06);font:800 20px var(--display,var(--sans))}
+.biz-sub{display:block;font-size:13px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+.biz-head.is-default .biz-sub{display:none}
+.biz-logo-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.biz-logo-prev{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--field);border:1px dashed var(--fieldline);overflow:hidden}
+.biz-logo-prev img{max-width:100%;max-height:100%;object-fit:contain}
+.biz-logo-prev span{font:800 20px var(--display,var(--sans));color:var(--muted)}
+.biz-logo-field .btn input{position:absolute;width:1px;height:1px;opacity:0}
+.biz-logo-field label.btn{position:relative;cursor:pointer}
+header div:has(> .biz-head:not(.is-default))>.brandrow{display:none}
