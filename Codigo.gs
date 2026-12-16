@@ -98,7 +98,8 @@ function avisarPago(req) {
     const plata = '$ ' + amount.toLocaleString('es-AR');
     if (yo) MailApp.sendEmail(yo, cli.name + ' te avisó un pago de ' + plata,
       cli.name + ' avisó desde su link que te pagó ' + plata + ' el ' + date + '.' + (note ? '\nNota: ' + note : '') +
-      '\n\nComprobante: ' + f.getUrl() + '\n\nRevisalo en Mercado Pago o en tu banco y después aceptalo o rechazalo en el cotizador. Hasta que lo aceptes, no se descuenta del saldo.');
+      '\n\nComprobante: ' + f.getUrl() + '\n\nRevisalo en Mercado Pago o en tu banco y después aceptalo o rechazalo en el cotizador. Hasta que lo aceptes, no se descuenta del saldo.' +
+      '\n\n—\nCotizador 3D, una app de Quirón 3D · https://cotizador.quiron3d.com');
   } catch (err) {}
   return { ok: true };
 }
