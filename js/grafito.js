@@ -41,6 +41,7 @@
     link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
     book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     refresh:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M8 16H3v5"/>',
+    back:'<path d="m15 18-6-6 6-6"/>',
     dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'
   };
   function ic(n,cls){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.setAttribute('class','p-i'+(cls?' '+cls:''));
@@ -58,7 +59,17 @@
     [/costo/i,'layers'],[/comisi/i,'pct'],[/gastos/i,'receipt'],[/cobrado/i,'check'],[/pedidos/i,'pkg'],[/filamento/i,'cube']];
   var ST={'Presupuesto':'doc','Confirmado':'check','En producción':'flame','Listo':'pkg','Entregado':'truck','Cancelado':'xc'};
 
+  /* Ventanas grandes (dialog.page) se ven como página entera: botón «Volver» arriba a la izquierda. */
+  function pages(){
+    document.querySelectorAll('dialog.page').forEach(function(d){
+      var hd=d.querySelector('.dhd');if(!hd||hd.querySelector('.p-back'))return;
+      var b=hd.querySelector('[data-close]');if(!b)return;
+      b.className='btn p-back';b.textContent='';b.removeAttribute('aria-label');b.appendChild(ic('back'));b.appendChild(document.createTextNode('Volver'));
+      hd.insertBefore(b,hd.firstChild);
+    });
+  }
   function decorate(){
+    pages();
     Object.keys(NAV).forEach(function(id){var b=$(id);if(b&&!b.querySelector('.p-navi')){var w=document.createElement('span');w.className='p-navi';w.appendChild(ic(NAV[id]));b.insertBefore(w,b.firstChild);}});
     Object.keys(TITLES).forEach(function(id){var h=$(id);if(h&&!h.querySelector('.p-tile')){h.classList.add('p-title');h.insertBefore(tile(TITLES[id]),h.firstChild);}});
     lead($('newOrder'),'plus');lead($('newClient'),'plus');lead($('mkOrder'),'pkg');lead($('catBtn'),'book');lead($('repriceBtn'),'refresh');lead($('mCsv'),'dl');
