@@ -108,3 +108,9 @@ El propietario pidió eliminar Apps Script y claves del flujo normal y evitar au
 El acceso de cuenta ya no abre una introducción de Drive/Calendar ni intenta renovar OAuth en clics comunes de guardar/confirmar. Las funciones opcionales y la planilla anterior están en desplegables de Mi cuenta. Los permisos nunca concedidos no muestran un aviso de funcionamiento incompleto; un permiso vencido avisa que el guardado principal continúa y se reconecta solo por un botón explícito. La copia local/archivo y las conexiones antiguas se conservan.
 
 No se cambió persistencia, proyecto, UID, Firestore ni Apps Script. Auth sigue recordando la sesión mediante Firebase. La conexión directa a Sheets y el broker de renovación siguen pendientes. No introducir de nuevo una autorización opcional como requisito para guardar los registros de la cuenta. La prueba del flujo de Google cubre esta separación, incluida expiración y reconexión voluntaria.
+
+## Páginas legales y firma de Quirón (caché v36)
+
+Páginas estáticas sin JavaScript con estilo compartido `css/legal.css`: `/acerca`, `/terminos`, `/descargo` y `/privacidad` (actualizada: navegador, datos de clientes, planilla propia, registros técnicos; los permisos de Drive/Calendar se piden desde Mi cuenta). Se conservó intacta la sección de Google de la política de privacidad, que usa la verificación OAuth, y la sección `#condiciones` como resumen con enlace a los términos.
+
+El pie del cotizador, `/pedido` (lo ven los clientes) y `/recuperar` enlazan las páginas y nombran a Quirón 3D como desarrollador. `Codigo.gs` suma una firma al mail de aviso de pago: requiere pegar el script y crear una nueva versión de la implementación (sin permisos nuevos). Los textos legales los escribió Claude y conviene que los revise un abogado.

@@ -1,0 +1,26 @@
+/* Páginas legales y «Acerca de» del Cotizador 3D (Quirón 3D). Sin JavaScript ni recursos externos. */
+@font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/poppins-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Poppins;font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/poppins-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#F3F6FB;--ink:#10213A;--mut:#5A6C86;--line:#DCE3ED;--card:#fff;--navy:#10213A;--sun:#F5C451}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1626;--ink:#E8EEF7;--mut:#9DB0C9;--line:#22344F;--card:#12223A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Poppins",system-ui,-apple-system,sans-serif}
+.hd{background:var(--navy);color:#fff;padding:22px 18px 30px}
+.hd>div,.wrap{max-width:760px;margin:0 auto}
+.hd a{color:#fff}
+.hd p{margin:4px 0 0;color:#B9C7DB;font-size:14px}
+h1{margin:14px 0 0;font-size:30px;line-height:1.15;letter-spacing:-.02em}
+main{padding:8px 18px 40px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 20px 14px;margin-top:16px}
+h2{font-size:20px;margin:16px 0 6px}
+h3{font-size:16px;margin:14px 0 4px}
+p,li{color:var(--ink)}
+.mut{color:var(--mut);font-size:14px}
+a{color:inherit}
+nav{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:14px}
+.legal-nav{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}
+.legal-nav a{text-decoration:none;opacity:.8}
+.legal-nav a:hover,.legal-nav a[aria-current=page]{opacity:1;text-decoration:underline;text-underline-offset:4px}
+.note{border-left:4px solid var(--sun);padding:2px 0 2px 14px}
+.legal-foot{max-width:760px;margin:0 auto;padding:0 18px 36px;color:var(--mut);font-size:14px;text-align:center}
+.legal-foot a{color:var(--mut)}
