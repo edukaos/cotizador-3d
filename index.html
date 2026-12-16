@@ -730,6 +730,7 @@ dialog.sheet{border-radius:24px 0 0 24px}
       </div>
       <div class="grid" id="tg-msg"></div>
       <p class="hint">La seña y la validez aparecen en el presupuesto y en el mensaje. Dejá la seña en 0 para no pedirla.</p>
+      <label class="swl"><input type="checkbox" class="chk" id="signOn"> Mostrar «Hecho con Cotizador 3D · Quirón 3D» al pie de presupuestos, lista de precios y resúmenes</label>
     </div>
 </section><section class="taller-panel" data-taller-panel="settings" id="taller-settings" aria-label="Preferencias y copias" hidden><div class="dsec">
       <h3>Apariencia</h3>
@@ -2246,7 +2247,11 @@ function drawHead(x,W,P,logo,label,title,sub){
   x.fillStyle='#FFFFFF';x.font='700 50px '+SANS;x.fillText(fit(x,title,W-2*P),P,162);
   x.fillStyle='#AFC5E6';x.font='400 26px '+SANS;x.fillText(fit(x,sub,W-2*P),P,206);
 }
-function finishCanvas(c,h){var o=document.createElement('canvas');o.width=c.width;o.height=Math.ceil(h);o.getContext('2d').drawImage(c,0,0);return o.toDataURL('image/png');}
+/* Firma chica de Quirón al pie (se apaga en Mi taller › Datos para presupuestos). */
+var SIGN_TEXT='Hecho con Cotizador 3D · Quirón 3D · cotizador.quiron3d.com';
+function withSign(c,h){h=Math.ceil(h);var S=state.t.signOff==='1'?0:56,o=document.createElement('canvas');o.width=c.width;o.height=h+S;var x=o.getContext('2d');x.fillStyle='#FFFFFF';x.fillRect(0,0,o.width,o.height);x.drawImage(c,0,0,c.width,h,0,0,c.width,h);
+  if(S){x.fillStyle='#8193AB';x.font='400 19px "Poppins",system-ui,sans-serif';x.textAlign='center';x.fillText(SIGN_TEXT,o.width/2,h+32);x.textAlign='left';}return o;}
+function finishCanvas(c,h){return withSign(c,h).toDataURL('image/png');}
 async function drawBudget(o){
   await fontsReady();
   var t=oTotals(o),imgs=await Promise.all(o.items.map(function(i){return loadImg(iThumb(i));})),logo=await headLogo();
@@ -2536,7 +2541,7 @@ async function drawSummary(orders){
   if((state.t.payInfo||'').trim()){x.fillStyle='#33496A';x.font='400 26px '+SANS;x.fillText(fit(x,'Formas de pago: '+state.t.payInfo.trim(),W-2*P),P,y+30);y+=46;}
   y+=30;x.fillStyle=BR.line;x.fillRect(0,y,W,1);
   x.fillStyle=BR.muted;x.font='400 24px '+SANS;x.fillText(fit(x,'¡Gracias por tu pedido!'+(state.t.bizContact?' · '+state.t.bizContact:''),W-2*P),P,y+54);
-  var H=Math.ceil(y+90),out=document.createElement('canvas');out.width=W;out.height=H;var ox=out.getContext('2d');ox.drawImage(c,0,0);
+  var out=withSign(c,y+90);
   return {canvas:out,url:out.toDataURL('image/png'),breaks:breaks,client:client};
 }
 /* PDF hecho a mano (sin librerías, anda sin conexión): A4, una imagen JPEG por página, cortando entre pedidos. */
@@ -2944,11 +2949,13 @@ function buildTaller(){
   $('bizLogoFile').onchange=async function(){var f=this.files&&this.files[0];this.value='';if(!f)return;
     try{var data=await shrinkLogo(f);if(!data){toast('No se pudo leer esa imagen. Probá con un PNG o JPG.');return;}state.t.bizLogo=data;onTallerChange();renderBizBrand();toast('Logo guardado');}catch(e){toast('No se pudo leer esa imagen. Probá con un PNG o JPG.');}};
   $('bizLogoDel').onclick=function(){delete state.t.bizLogo;onTallerChange();renderBizBrand();toast('Logo quitado');};
+  $('signOn').addEventListener('change',function(){if($('signOn').checked)delete state.t.signOff;else state.t.signOff='1';saveTallerSoon();});
   $('t-calOn').addEventListener('change',function(){state.t.calOn=$('t-calOn').checked?'1':'0';refreshAlert();saveTallerSoon();});
 }
 function fillTaller(){
   Object.keys(state.t).forEach(function(k){var i=$('t-'+k);if(i&&i.type!=='checkbox')i.value=state.t[k]??'';});
   $('t-calOn').checked=state.t.calOn==='1';
+  $('signOn').checked=state.t.signOff!=='1';
   renderBizBrand();
   renderEditRows('matRows',state.mats,[['name','text','Nombre'],['kgPrice','number','Precio'],['density','number','Densidad']],'material',function(){renderMatSelect();renderResult();saveListSoon('mats');});
   renderEditRows('prnRows',state.printers,[['name','text','Nombre'],['watts','number','Consumo'],['printerCost','number','Costo'],['lifeHours','number','Vida útil']],'impresora',function(){renderPrnSelect();renderResult();saveListSoon('printers');});
