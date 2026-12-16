@@ -240,6 +240,26 @@ td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
 .stat .sub{font-size:12.5px;color:var(--muted);margin-top:2px}.stat .sub .up{color:var(--ok)}.stat .sub .dn{color:var(--danger)}
 .mchart{padding:14px 16px 10px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
 .mchart svg{display:block;width:100%;height:auto}
+:root{--viz-cost:#8C8F96;--viz-fees:#B9A27A;--viz-exp:#C8734F;--viz-gain:#2F8A5C}
+.mviz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px}
+.mviz-card{padding:22px;border-radius:18px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.mviz-card h3{margin:0}.mviz-card>.hint{margin:0 0 10px;font-size:13px}
+.pie-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.pie-wrap svg{width:170px;height:170px;flex:none}
+.pie-legend{list-style:none;margin:0;padding:0;display:grid;gap:9px;flex:1 1 180px;font-size:14px}
+.pie-legend li{display:grid;grid-template-columns:12px 1fr auto 40px;align-items:center;gap:10px}
+.pie-legend i{width:12px;height:12px;border-radius:4px}.pie-legend .pc{color:var(--muted);text-align:right;font-size:13px}
+.pie-legend li.loss{color:var(--negative-ink)}
+.cbar{display:grid;gap:5px;padding:8px 0}.cbar+.cbar{border-top:1px solid var(--line)}
+.cbar-h{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}.cbar-n{overflow-wrap:anywhere}
+.cbar-t{height:10px;border-radius:99px;background:var(--field);overflow:hidden}
+.cbar-t span{display:block;height:100%;border-radius:99px;background:var(--client-ink,var(--accent))}
+.cbar .hint{font-size:12px}
+.stat .delta{display:inline-flex;align-items:center;gap:2px;margin-top:6px;padding:3px 9px;border-radius:99px;font-size:12.5px;font-weight:700;background:var(--field);color:var(--muted);width:fit-content}
+.stat .delta .vs{font-weight:500;opacity:.8}
+.stat .delta.good{background:var(--positive-bg,#EDF8F1);color:var(--positive-ink,#166B4A)}
+.stat .delta.bad{background:var(--negative-bg,#FFF0EF);color:var(--negative-ink,#AD3740)}
+.monthly-sales .delta.good,.monthly-sales .delta.bad,.monthly-sales .delta.flat{background:rgba(255,255,255,.12);color:inherit}
 .mchart .lg{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}.mchart .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .xhd{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tops li .xa{display:flex;align-items:center;gap:6px}.tops li .ib{width:28px;height:28px}
@@ -638,11 +658,15 @@ dialog.sheet{border-radius:24px 0 0 24px}
       </div>
     </div>
     <div class="stats" id="mStats"></div>
+    <div class="mviz" id="mViz" hidden>
+      <section class="mviz-card" aria-labelledby="pie-title"><h3 class="lbl" id="pie-title">A dónde va la plata</h3><p class="hint">Cómo se reparte lo que vendiste este mes.</p><div id="mPie"></div></section>
+      <section class="mviz-card" aria-labelledby="bars-title"><h3 class="lbl" id="bars-title">Quién compró más</h3><p class="hint">Los 5 clientes con más ventas del mes.</p><div id="mBars"></div></section>
+    </div>
     <section class="month-debts" id="monthDebts" hidden aria-labelledby="month-debts-title"><div class="xhd"><h3 id="month-debts-title">A quién cobrar</h3><button type="button" class="btn sm" id="monthUnpaid">Ver pedidos con saldo</button></div><div id="mDebts"></div></section>
     <div class="mchart" id="mChart"></div>
     <div class="tops">
       <div class="dsec"><h3 class="lbl" style="margin:0">Piezas más vendidas</h3><ol id="mTopP"></ol></div>
-      <div class="dsec"><h3 class="lbl" style="margin:0">Mejores clientes</h3><ol id="mTopC"></ol></div>
+      <div class="dsec" hidden><h3 class="lbl" style="margin:0">Mejores clientes</h3><ol id="mTopC"></ol></div>
       <div class="dsec"><h3 class="lbl" style="margin:0">Filamento usado</h3><ol id="mFil"></ol></div>
       <div class="dsec"><div class="xhd"><h3 class="lbl" style="margin:0">Gastos del taller</h3><button type="button" class="btn sm" id="addExp">Agregar gasto</button></div><ol id="mExp"></ol><p class="err" id="expOld" hidden>Para guardar los gastos en tu Google, actualizá el script (Codigo.gs). Mientras tanto quedan en este navegador.</p></div>
     </div>
@@ -2761,23 +2785,23 @@ function renderMonth(){
   var exps=state.expenses.filter(function(x){return (x.date||'').slice(0,7)===mk;}).sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
   var gastos=exps.reduce(function(a,x){return a+num(x.amount);},0);
   var gain=sales-cost-fees-gastos,prev=monthNums(shiftKey(mk,-1)),pl=monthName(shiftKey(mk,-1),true);
-  function vs(cur,old){if(!old)return null;var d=Math.round((cur-old)/Math.abs(old)*100);return [el('span',{class:d>=0?'up':'dn',text:(d>=0?'▲ ':'▼ ')+Math.abs(d)+'%'}),' vs. '+pl];}
-  var gsub=[];if(sales)gsub.push('Margen '+Math.round(gain/sales*100)+'%');var gv=vs(gain,prev.gain);if(gv){if(gsub.length)gsub.push(' · ');gsub=gsub.concat(gv);}
+  var gsub=[];if(sales)gsub.push('Margen '+Math.round(gain/sales*100)+'%');
   var s=$('mStats');s.innerHTML='';
-  [['Ventas',money(sales),'monthly-sales',vs(sales,prev.sales),'Ventas de pedidos confirmados del mes, sin envío'],
-   ['Ganancia',money(gain),'monthly-profit'+(gain<0?' loss':gain===0?' flat':''),gsub.length?gsub:null,'Después de costos, comisiones y gastos'],
+  [['Ventas',money(sales),'monthly-sales',null,'Ventas de pedidos confirmados del mes, sin envío',deltaBadge(sales,prev.sales,true,pl)],
+   ['Ganancia',money(gain),'monthly-profit'+(gain<0?' loss':gain===0?' flat':''),gsub.length?gsub:null,'Después de costos, comisiones y gastos',deltaBadge(gain,prev.gain,true,pl)],
    ['Por cobrar',money(saldo),'monthly-receivable'+(saldo<=0?' settled':''),['Saldo de los pedidos de este mes']],
-   ['Costo de producción',money(cost),'monthly-secondary'],['Comisiones',money(fees),'monthly-secondary'],['Gastos del taller',money(gastos),'monthly-secondary'],
-   ['Cobrado en el mes',money(cobr),'monthly-secondary',null,'Pagos recibidos en este mes, aunque el pedido sea de otro mes'],
+   ['Costo de producción',money(cost),'monthly-secondary',null,null,deltaBadge(cost,prev.cost,false,pl)],['Comisiones',money(fees),'monthly-secondary',null,null,deltaBadge(fees,prev.fees,false,pl)],['Gastos del taller',money(gastos),'monthly-secondary',null,null,deltaBadge(gastos,prev.gastos,false,pl)],
+   ['Cobrado en el mes',money(cobr),'monthly-secondary',null,'Pagos recibidos en este mes, aunque el pedido sea de otro mes',deltaBadge(cobr,prev.cobr,true,pl)],
    ['Ganancia por hora de impresión',hours?money(gain/hours):'—','monthly-secondary',hours?[fmtTime(hours)+' de impresión']:null],
-   ['Pedidos · piezas',os.length+' · '+units,'monthly-secondary']].forEach(function(x){
-    var node=el('div',{class:'stat '+x[2]},[el('div',{class:'hint',text:x[0]}),el('div',{class:'v',text:x[1]}),x[4]?el('p',{class:'metric-context',text:x[4]}):null,x[3]?el('div',{class:'sub'},x[3]):null]);
+   ['Pedidos · piezas',os.length+' · '+units,'monthly-secondary',null,null,deltaBadge(os.length,prev.orders,true,pl)]].forEach(function(x){
+    var node=el('div',{class:'stat '+x[2]},[el('div',{class:'hint',text:x[0]}),el('div',{class:'v',text:x[1]}),x[5]||null,x[4]?el('p',{class:'metric-context',text:x[4]}):null,x[3]?el('div',{class:'sub'},x[3]):null]);
     if(x[2].indexOf('monthly-receivable')===0){var show=el('button',{type:'button',class:'month-debt-action',text:saldo>0?'Ver pedidos con saldo →':'Sin saldos pendientes'});show.disabled=saldo<=0;show.onclick=function(){showMonthDebt();};node.appendChild(show);}s.appendChild(node);
   });
   var debts=new Map();os.forEach(function(o){var amount=oTotals(o).saldo;if(amount<=0)return;var c=o.clientId&&state.clients.find(function(c){return c.id===o.clientId;})||findClient(o.client),key=c?c.id:o.clientId||normName(o.client),d=debts.get(key)||{name:o.client,id:c?c.id:o.clientId,amount:0,count:0};d.amount+=amount;d.count++;debts.set(key,d);});
   var db=$('mDebts');db.innerHTML='';$('monthDebts').hidden=!debts.size;
   Array.from(debts.values()).sort(function(a,b){return b.amount-a.amount;}).forEach(function(d){var button=el('button',{type:'button',class:'client-identity '+clientColor(d.name,d.id),text:d.name});button.onclick=function(){showMonthDebt(d.name);};db.appendChild(el('div',{class:'month-debt-row'},[el('div',null,[button,el('p',{class:'hint',text:d.count+(d.count===1?' pedido con saldo':' pedidos con saldo')})]),el('strong',{class:'mono',text:money(d.amount)})]));});
   renderChart(mk);
+  renderMonthViz({sales:sales,cost:cost,fees:fees,gastos:gastos,gain:gain},os);
   var xl=$('mExp');xl.innerHTML='';
   exps.forEach(function(x){
     var db_=iconBtn('del','Borrar el gasto «'+x.concept+'»','del');db_.onclick=function(){armConfirm(db_,x.id,'Tocá de nuevo para borrar «'+x.concept+'»',function(){removeExpense(x);});};
@@ -2804,7 +2828,33 @@ function monthName(mk,short){var p=mk.split('-');return new Date(+p[0],+p[1]-1,1
 function monthNums(mk){
   var sales=0,cost=0,fees=0;state.orders.forEach(function(o){if(o.status==='Cancelado'||o.status==='Presupuesto'||oMonth(o)!==mk)return;var t=oTotals(o);sales+=t.items;cost+=t.cost;fees+=t.items*num(o.feePct)/100;});
   var g=state.expenses.reduce(function(a,x){return a+((x.date||'').slice(0,7)===mk?num(x.amount):0);},0);
-  return {sales:sales,gain:sales-cost-fees-g};
+  var n=0,cobr=0;state.orders.forEach(function(o){if(o.status==='Cancelado')return;if(o.status!=='Presupuesto'&&oMonth(o)===mk)n++;payments(o).forEach(function(pp){if((pp.date||'').slice(0,7)===mk)cobr+=num(pp.amount);});});
+  return {sales:sales,gain:sales-cost-fees-g,cost:cost,fees:fees,gastos:g,orders:n,cobr:cobr};
+}
+/* Variación contra el mes anterior: ▲/▼ con %, verde si mejora y rojo si empeora (en costos, subir es peor). */
+function deltaBadge(cur,old,upIsGood,label){
+  if(!old||!isFinite(cur))return null;var d=Math.round((cur-old)/Math.abs(old)*100);
+  var good=d===0?'flat':(d>0)===upIsGood?'good':'bad';
+  return el('span',{class:'delta '+good,title:'Contra '+label},[(d>0?'▲ ':d<0?'▼ ':'= ')+(d?Math.abs(d)+' %':'igual'),el('span',{class:'vs',text:' vs. '+label})]);
+}
+/* Torta «a dónde va la plata» y barras de los 5 clientes con más ventas del mes. */
+function renderMonthViz(m,os){
+  var box=$('mViz'),pie=$('mPie'),bars=$('mBars');pie.innerHTML='';bars.innerHTML='';box.hidden=!(m.sales>0);if(!(m.sales>0))return;
+  var NS='http://www.w3.org/2000/svg';function sv(tag,at,txt){var e=document.createElementNS(NS,tag);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  var parts=[['Costo de producción',m.cost,'var(--viz-cost)'],['Comisiones',m.fees,'var(--viz-fees)'],['Gastos del taller',m.gastos,'var(--viz-exp)'],['Ganancia',Math.max(0,m.gain),'var(--viz-gain)']].filter(function(x){return x[1]>0;});
+  var tot=parts.reduce(function(a,x){return a+x[1];},0)||1,R=70,C=2*Math.PI*R,off=0;
+  var svg=sv('svg',{viewBox:'0 0 200 200',role:'img','aria-label':'Reparto de las ventas: '+parts.map(function(x){return x[0]+' '+Math.round(x[1]/tot*100)+'%';}).join(', ')});
+  svg.appendChild(sv('circle',{cx:100,cy:100,r:R,fill:'none',stroke:'var(--line)','stroke-width':30}));
+  parts.forEach(function(x){var len=C*x[1]/tot,c=sv('circle',{cx:100,cy:100,r:R,fill:'none',stroke:x[2],'stroke-width':30,'stroke-dasharray':Math.max(0,len-2)+' '+(C-Math.max(0,len-2)),'stroke-dashoffset':-off,transform:'rotate(-90 100 100)'});c.appendChild(sv('title',{},x[0]+': '+money(x[1])));svg.appendChild(c);off+=len;});
+  var pct=m.sales?Math.round(m.gain/m.sales*100):0;
+  svg.appendChild(sv('text',{x:100,y:96,'text-anchor':'middle','font-size':30,'font-weight':700,fill:m.gain<0?'var(--negative-ink)':'var(--ink)','font-family':'var(--display,var(--sans))'},pct+'%'));
+  svg.appendChild(sv('text',{x:100,y:120,'text-anchor':'middle','font-size':13,fill:'var(--muted)','font-family':'var(--sans)'},m.gain<0?'de pérdida':'te queda'));
+  var lg=el('ul',{class:'pie-legend'});parts.forEach(function(x){lg.appendChild(el('li',null,[el('i',{style:'background:'+x[2]}),el('span',{text:x[0]}),el('b',{class:'mono',text:money(x[1])}),el('span',{class:'pc',text:Math.round(x[1]/tot*100)+'%'})]));});
+  if(m.gain<0)lg.appendChild(el('li',{class:'loss'},[el('i'),el('span',{text:'Pérdida del mes'}),el('b',{class:'mono',text:money(m.gain)}),el('span')]));
+  pie.appendChild(el('div',{class:'pie-wrap'},[svg,lg]));
+  var cl=new Map();os.forEach(function(o){var t=oTotals(o),c=o.clientId&&state.clients.find(function(c){return c.id===o.clientId;})||findClient(o.client),key=c?c.id:o.clientId||normName(o.client)||'?',d=cl.get(key)||{name:(o.client||'').trim()||'Sin nombre',id:c?c.id:o.clientId,v:0,n:0};d.v+=t.total;d.n++;cl.set(key,d);});
+  var top=Array.from(cl.values()).sort(function(a,b){return b.v-a.v;}).slice(0,5),max=top.length?top[0].v:1;
+  top.forEach(function(d){bars.appendChild(el('div',{class:'cbar '+clientColor(d.name,d.id)},[el('div',{class:'cbar-h'},[el('span',{class:'cbar-n',text:d.name}),el('b',{class:'mono',text:money(d.v)})]),el('div',{class:'cbar-t'},[el('span',{style:'width:'+Math.max(3,Math.round(d.v/max*100))+'%'})]),el('span',{class:'hint',text:d.n+(d.n===1?' pedido':' pedidos')})]));});
 }
 function renderChart(mk){
   var box=$('mChart'),ks=[];for(var i=5;i>=0;i--)ks.push(shiftKey(mk,-i));
