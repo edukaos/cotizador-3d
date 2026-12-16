@@ -22,7 +22,7 @@ function N(v){var n=Number(v);return isFinite(n)?n:0;}
 function S(v){return v==null?'':String(v);}
 function clean(r){
   var th={};if(r.thumbs&&typeof r.thumbs==='object')Object.keys(r.thumbs).forEach(function(k){var v=safeImg(S(r.thumbs[k]));if(v)th[k]=v;});
-  return {client:S(r.client),biz:S(r.biz),contact:S(r.contact),payInfo:S(r.payInfo),notify:!!r.notify,at:S(r.at),thumbs:th,
+  return {client:S(r.client),biz:S(r.biz),logo:safeImg(S(r.logo)),contact:S(r.contact),payInfo:S(r.payInfo),notify:!!r.notify,at:S(r.at),thumbs:th,
     notices:(Array.isArray(r.notices)?r.notices:[]).map(function(n){return {amount:N(n.amount),date:S(n.date),note:S(n.note),status:n.status==='pendiente'?'pendiente':'rechazado'};}),
     orders:r.orders.map(function(o){return {id:S(o.id),status:S(o.status)||'Presupuesto',due:S(o.due),created:S(o.created),delivered:S(o.delivered),shipping:N(o.shipping),
       items:(Array.isArray(o.items)?o.items:[]).map(function(i){return {name:S(i.name),qty:Math.max(1,Math.round(N(i.qty))),unit:N(i.unit),disc:N(i.disc),line:N(i.line),img:S(i.img)};}),
@@ -44,6 +44,7 @@ function card(o){
 function render(){
   var d=data,os=d.orders.slice();
   document.getElementById('biz').textContent=d.biz||'Tus pedidos';
+  var bi=document.querySelector('.brand i');if(bi&&d.logo){var li=document.createElement('img');li.className='blogo';li.alt='';li.src=d.logo;bi.replaceWith(li);}
   var fn=String(d.client||'').trim().split(/\s+/)[0]||'';document.getElementById('hi').textContent=fn?'Hola, '+fn:'Hola';
   document.getElementById('sub').textContent='Tus pedidos de impresión 3D';
   document.title='Tus pedidos'+(d.biz?' · '+d.biz:'');

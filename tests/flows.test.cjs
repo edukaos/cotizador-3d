@@ -422,7 +422,7 @@ test('with only the Google account, the client link is published in the account 
     await desktop.page.evaluate(()=>trackNotices(true)).catch(()=>{});
     await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden,null,{timeout:15000}).catch(async e=>{await desktop.page.reload();await readyOrders(desktop.page,2);await desktop.page.waitForFunction(()=>!document.getElementById('notices').hidden,null,{timeout:15000});});
     assert.match(await desktop.page.locator('#notices').textContent(),/Cliente 0 avisó un pago/);
-    await desktop.page.locator('#notices').getByRole('button',{name:'Revisar'}).click();
+    await desktop.page.locator('#bellBtn').click();await desktop.page.locator('#bellPanel').getByRole('button',{name:'Revisar'}).click();
     await desktop.page.locator('#genOk').click();
     await expectEventually(()=>cloud.tracking[doc+'/notices/n1'].status==='aceptado');
     await expectEventually(()=>JSON.parse(cloud.tracking[doc].data).orders[0].payments.length===3);

@@ -52,3 +52,23 @@ El propietario eligió «Aurora» entre tres propuestas (Niebla, Taller, Aurora)
 - Con «reducir transparencia» vuelve a fondos sólidos; con «reducir movimiento» las tarjetas no se elevan.
 
 No cambia datos, funciones ni `Codigo.gs`. Caché del service worker: **v22**.
+
+## Estilo Grafito (publicado el 16 de diciembre de 2026)
+
+Reemplaza a Aurora (se borró `css/aurora.css`). Edu lo eligió entre tres propuestas (Grafito, Pizarra, Cuaderno) y pidió además cambios de interfaz, no solo de color.
+
+- `css/grafito.css`: gris carbón neutro, acento ámbar, superficies planas sin vidrio ni manchas, sin rosas. Claro en grises (`#E6E6E3`), no blanco puro. Activado por `<html data-estilo="grafito">`; `data-modo` (claro/oscuro) lo pone `js/grafito.js` según el tema.
+- Letras: Figtree para textos y números (reemplaza Poppins + IBM Plex Mono en la app) y Bricolage Grotesque para títulos y montos. Ambas OFL, servidas desde `fonts/` y en la caché.
+- `js/grafito.js` solo agrega presentación: íconos de trazo (estilo Lucide, ISC) en solapas, títulos, botones, indicadores, estado y entrega del pedido, contacto del cliente; avatar con iniciales; leyenda de cuánto se cobró. No cambia datos ni acciones.
+- `index.html` agrega `data-status` y `--pago` a cada tarjeta de pedido (borde por estado y barra de cobro).
+- Caché v38 (se publicó junto con las páginas legales, v36).
+- **Resumen:** variación ▲▼ contra el mes anterior en cada indicador (en costos, subir cuenta como peor), torta «A dónde va la plata» y barras «Quién compró más» (reemplaza la lista de mejores clientes, que queda oculta).
+- **Páginas enteras:** Mis datos, guardado, conexión con Google, configuración inicial, catálogo y resumen para el cliente son `dialog.page` a pantalla completa; el botón que cerraba pasa a ser «Volver».
+- **Logo del taller:** `state.t.bizLogo` (data URL, máx. 320×160 y ~45 KB). Cabecera, imágenes para el cliente (`headLogo`) y link de seguimiento (`logo` en los datos públicos, validado en `js/pedido.js`). Sin logo: iniciales; con el nombre por defecto (Quirón 3D): logo de Quirón. La planilla con script no envía el logo al link (Codigo.gs no cambia).
+- **Campanita:** `bellAlerts()` arma alertas de solo lectura (atrasos, entregas de hoy/mañana, listos, filamento bajo, saldos de entregados, presupuestos vencidos, avisos de pago). «Ya lo vi» se guarda en el navegador por alerta y firma; vuelve si cambia. Los avisos de pago salen de `#notices` y pasan a la campanita.
+- **Firma de Quirón:** «Hecho con Cotizador 3D · Quirón 3D · cotizador.quiron3d.com» al pie de presupuestos, lista de precios y resumen (`withSign`). Prendida por defecto; Mi taller › Datos del taller tiene la casilla para sacarla (`state.t.signOff='1'`).
+- **Vista 3D tipo estudio:** fondo gris claro (también en las imágenes guardadas, `thumbBg`), luces principal, de relleno y de contorno (`studioLights`), salida sRGB, sombra suave sobre la cama (`groundShadow`) y encuadre que calcula la distancia para que la pieza entre entera según el giro (`fitDist`). La rueda cambia `three.zoom`.
+- **Color del filamento:** `matColor(m)` usa `m.color` (se elige tocando el puntito del material en Mi taller › Materiales) o un color por tipo (PLA ámbar, PETG azul, TPU verde…). Cambiar el material en Cotizar recolorea la vista y la imagen.
+- **Vistas rápidas:** Frente, Costado, Arriba, 3/4 y Girar (giro continuo que se corta al arrastrar).
+- **Imagen grande:** tocar una miniatura (Precios, pedidos, la imagen de Cotizar o la ficha) abre `#lightDlg` a pantalla completa, con flechas, teclado y deslizar para pasar entre las piezas de esa lista.
+- **Ficha de la pieza:** el lápiz de Precios abre `#pieceDlg` (página entera): foto grande, bloques Pieza / Impresión / Costos, precio con desglose al costado recalculado al tipear, y «Guardar cambios», «Agregar a un pedido», «Abrir en Cotizar» (para cambiar el archivo) y «Cancelar». Guardar usa `writeQuote` y ofrece actualizar los pedidos activos si cambió el precio.
