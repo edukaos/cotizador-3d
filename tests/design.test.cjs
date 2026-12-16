@@ -89,7 +89,7 @@ test('installed service worker keeps the file analyzer available offline on its 
  await context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-v3',JSON.stringify(data));localStorage.setItem('quiron-cotizador-3d-copia',JSON.stringify({prompted:true}));},fixture());
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v38-grafito')),true);
+  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v39-catalogo')),true);
   await context.setOffline(true);await page.locator('#fileIn').setInputFiles({name:'Sin conexión.3mf',mimeType:'application/octet-stream',buffer:await modelZip()});await page.waitForFunction(()=>document.querySelector('#fileProgress').dataset.state==='done');assert.equal(await page.locator('#q-grams').inputValue(),'100');assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
@@ -105,4 +105,20 @@ test('workshop forms align contact and name at desktop width and keep payment on
     await page.locator('[data-taller-tab=delivery]').click();
     assert.equal(await page.locator('#taller-delivery').isVisible(),true);
   }finally{await context.close();}
+});
+
+test('catalog lets you untick pieces, redraws and remembers the excluded ones',async()=>{
+ const data=fixture();data.list=[{...quote,id:'a1',name:'Maceta'},{...quote,id:'t1',name:'Prueba'}];
+ const{context,page,errors}=await setup(data);try{
+  await page.locator('#nav-prices').click();await page.locator('#catBtn').click();
+  await page.waitForFunction(()=>(document.getElementById('catImg').alt||'').includes('2 piezas'));
+  await page.getByRole('checkbox',{name:'Mostrar Prueba en el catálogo'}).uncheck();
+  await page.waitForFunction(()=>(document.getElementById('catImg').alt||'').includes('con 1 pieza '));
+  assert.match(await page.locator('#catCount').innerText(),/1 de 2/);
+  await page.waitForTimeout(1500);assert.equal((await read(page)).t.catHide,'t1');
+  await page.reload();await page.locator('#nav-prices').click();await page.locator('#catBtn').click();
+  assert.equal(await page.getByRole('checkbox',{name:'Mostrar Prueba en el catálogo'}).isChecked(),false);
+  await page.locator('#catAll').click();await page.waitForFunction(()=>(document.getElementById('catImg').alt||'').includes('2 piezas'));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
 });
