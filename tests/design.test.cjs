@@ -67,10 +67,38 @@ test('invalid file displays a lasting error and allows retry without duplicating
  }finally{await context.close();}
 });
 
-test('five mobile tabs and all workspaces fit at 320px with real records in both themes',async()=>{
- const data=fixture();data.orders=[{id:'current',client:'Ana',clientId:'a',due:today,status:'Confirmado',items:[{name:'Soporte',qty:2,priceUnit:10000,costUnit:3000}],feePct:5,payments:[]}];
- const{context,page,errors}=await setup(data,{width:320,height:900});try{
-  for(const theme of ['light','dark']){await page.locator('#openTaller').click();await page.locator('[data-taller-tab=settings]').click();await page.locator('#themeSel').selectOption(theme);await page.locator('#closeTaller').click();for(const view of ['quote','prices','orders','clients','summary']){await page.locator('#nav-'+view).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' '+view);}}
+test('mobile tabs stay below the quote actions and all workspaces fit at 320px',async()=>{
+ const data=fixture();data.orders=[{id:'current',client:'Ana',clientId:'a',due:today,status:'Confirmado',items:[{name:'Soporte',qty:2,priceUnit:10000,costUnit:3000}],payments:[]}];
+ const{context,page,errors}=await setup(data,{width:320,height:720});try{
+  for(const theme of ['light','dark']){
+   await page.locator('#openTaller').click();await page.locator('[data-taller-tab=settings]').click();
+   await page.locator('#themeSel').selectOption(theme);await page.locator('#closeTaller').click();
+   for(const view of ['quote','prices','orders','clients','summary']){
+    await page.locator('#nav-'+view).click();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' '+view);
+   }
+   await page.locator('#nav-quote').click();
+   await page.locator('#q-name').fill('Soporte de pared');
+   await page.locator('#q-grams').fill('63');
+   await page.locator('#q-hours').fill('2');
+   await page.locator('#mAdd').waitFor({state:'visible'});
+   const dockFits=await page.evaluate(()=>{
+    window.scrollTo(0,document.body.scrollHeight);
+    const nav=document.querySelector('.appnav').getBoundingClientRect(), price=document.getElementById('mbar').getBoundingClientRect();
+    const footer=document.querySelector('.qfoot').getBoundingClientRect(), dock=document.getElementById('appDock').getBoundingClientRect();
+    return price.bottom<=nav.top && nav.bottom<=innerHeight && footer.bottom<=dock.top;
+   });
+   assert.equal(dockFits,true,theme+' dock overlaps the quote or footer');
+   await page.locator('#nav-prices').click();
+   assert.equal(await page.locator('#mbar').isVisible(),false);
+   await page.locator('#nav-quote').click();
+   assert.equal(await page.locator('#mbar').isVisible(),true);
+  }
+  await page.locator('#quoteSettings summary').click();
+  await page.locator('#q-extras').fill('250');
+  await page.locator('#mAdd').click();
+  await page.waitForFunction(()=>document.getElementById('quoteHeading').textContent==='Nueva cotización');
+  assert.equal((await read(page)).list.some(item=>item.name==='Soporte de pared'),true);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
@@ -89,7 +117,7 @@ test('installed service worker keeps the file analyzer available offline on its 
  await context.addInitScript(data=>{localStorage.setItem('quiron-cotizador-3d-v3',JSON.stringify(data));localStorage.setItem('quiron-cotizador-3d-copia',JSON.stringify({prompted:true}));},fixture());
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v41-cuentas')),true);
+  await page.goto(base);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.evaluate(()=>navigator.serviceWorker.ready);assert.equal(await page.evaluate(()=>caches.has('cotizador-3d-v42-mesa-impresion')),true);
   await context.setOffline(true);await page.locator('#fileIn').setInputFiles({name:'Sin conexión.3mf',mimeType:'application/octet-stream',buffer:await modelZip()});await page.waitForFunction(()=>document.querySelector('#fileProgress').dataset.state==='done');assert.equal(await page.locator('#q-grams').inputValue(),'100');assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
