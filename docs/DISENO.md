@@ -73,3 +73,11 @@ Reemplaza a Aurora (se borró `css/aurora.css`). Edu lo eligió entre tres propu
 - **Imagen grande:** tocar una miniatura (Precios, pedidos, la imagen de Cotizar o la ficha) abre `#lightDlg` a pantalla completa, con flechas, teclado y deslizar para pasar entre las piezas de esa lista.
 - **Ficha de la pieza:** el lápiz de Precios abre `#pieceDlg` (página entera): foto grande, bloques Pieza / Impresión / Costos, precio con desglose al costado recalculado al tipear, y «Guardar cambios», «Agregar a un pedido», «Abrir en Cotizar» (para cambiar el archivo) y «Cancelar». Guardar usa `writeQuote` y ofrece actualizar los pedidos activos si cambió el precio.
 - **Catálogo con piezas elegidas (v39):** la página del catálogo tiene la lista de piezas con casillas, buscador, «Todas» y «Ninguna»; la imagen se rearma sola. Las destildadas se recuerdan en `state.t.catHide` (ids separados por espacios) y las piezas nuevas entran tildadas. Ya no usa las tildes de Precios (esas son para «Crear pedido»).
+
+## Mesa de impresión (18 de diciembre de 2026)
+
+Edu eligió la propuesta C y pidió la navegación abajo en celular. La pantalla Cotizar organiza archivo y visor 3D, datos de impresión y precio en tres columnas anchas. El visor muestra el archivo cuando hay geometría. El diseño usa azul petróleo y dorado, con variantes clara y oscura suave. Si falta una preferencia guardada, se abre en oscuro.
+
+Hasta 959 px, las cinco solapas con sus íconos quedan fijas abajo. Mientras hay peso, tiempo o trabajo cargado en Cotizar, el precio y «Agregar a la lista» quedan justo arriba. Los avisos se ubican por encima de las barras. El nombre, el peso y el tiempo están visibles y el resto de los ajustes se despliega. Se conserva la navegación por teclado. La caché de la app instalada pasa a v42.
+
+Para revisar en un celular, abrir un 3MF laminado, comprobar el visor, recorrer el formulario y agregar la pieza a la lista. Cambiar de solapa para comprobar que se ocultan las acciones de cotización y que el menú sigue visible. Los cálculos y la estructura de los datos conservan el mismo contrato.

@@ -129,3 +129,7 @@ Edu puso la comisión en 0 en Mi taller y el resumen siguió restando comisiones
 - **Una sola cuenta:** `monthNums()` calcula todo el mes; tarjetas, torta, gráfico de 6 meses y CSV la usan. La comisión ahora se calcula sobre lo que paga el cliente (piezas + envío).
 - Aviso en gastos cuyo concepto parece filamento (se restaría dos veces: el material ya está en el costo).
 - Pruebas: `tests/summary-math.test.cjs`. No cambia `Codigo.gs` ni las reglas de Firebase (los campos nuevos viajan dentro del JSON del pedido).
+
+## Mesa de impresión (caché v42)
+
+[La revisión de diseño](DISENO.md#mesa-de-impresión-18-de-diciembre-de-2026) describe la pantalla de cotización en azul petróleo, el visor 3D con más espacio y la navegación inferior en celular. `js/mesa-impresion.js` mide la barra inferior para reservar espacio de desplazamiento y acomodar avisos. La prueba móvil de `tests/design.test.cjs` verifica posición, navegación, cambios de tema y guardado desde la barra. Validar el tacto y las áreas seguras en un dispositivo físico antes de promover la vista previa.
